@@ -344,7 +344,7 @@ jobs:
           } > pr-comment.md
 
       - name: Upsert PR comment
-        uses: marocchino/sticky-pull-request-comment@v3
+        uses: marocchino/sticky-pull-request-comment@v4
         with:
           header: pr-checks-report
           recreate: true
