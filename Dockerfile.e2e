@@ -1,9 +1,10 @@
 # ─────────────────────────────────────────────
 # Stage 1: Builder - install deps & build packages
 # ─────────────────────────────────────────────
-ARG PLAYWRIGHT_IMAGE_TAG=v1.59.1-noble
+ARG PLAYWRIGHT_IMAGE_TAG=v1.64.1-noble
 
 FROM mcr.microsoft.com/playwright:${PLAYWRIGHT_IMAGE_TAG} AS builder
+ARG PLAYWRIGHT_IMAGE_TAG
 
 RUN corepack enable && corepack prepare pnpm@10.19.0 --activate
 
@@ -26,7 +27,8 @@ COPY packages/shared/package.json ./packages/shared/
 COPY packages/ui/package.json ./packages/ui/
 COPY website/package.json ./website/
 
-RUN pnpm install --frozen-lockfile --ignore-scripts
+RUN pnpm install --frozen-lockfile --ignore-scripts && \
+    node -e "const { version } = require('./apps/web/node_modules/@playwright/test/package.json'); require('node:assert/strict').equal(process.env.PLAYWRIGHT_IMAGE_TAG, 'v' + version + '-noble', 'Match the Playwright image to the locked browser runner')"
 
 # Layer 2: Source code + build packages
 COPY . .
