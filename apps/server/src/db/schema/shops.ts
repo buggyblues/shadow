@@ -167,6 +167,9 @@ export const shopFiles = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     uploadKey: varchar('upload_key', { length: 200 }).notNull(),
+    purpose: varchar('purpose', { length: 12, enum: ['delivery', 'image'] })
+      .notNull()
+      .default('delivery'),
     filename: text('filename').notNull(),
     size: integer('size').notNull(),
     manifest: jsonb('manifest').notNull(),
@@ -288,6 +291,7 @@ export const productMedia = pgTable(
   },
   (t) => ({
     productMediaProductIdIdx: index('product_media_product_id_idx').on(t.productId),
+    gallery: index('product_media_shop_image').using('hash', t.url).where(sql`${t.type} = 'image'`),
   }),
 )
 

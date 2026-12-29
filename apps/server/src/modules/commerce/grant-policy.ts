@@ -39,7 +39,7 @@ type Value = SQLWrapper | string
 function issuerOwnsResource(shop: Value, kind: Value, resource: Value) {
   return sql<boolean>`case ${kind}::text
   when 'shop_file' then exists (
-    select 1 from ${shopFiles} delivery where delivery.shop_id=${shop}
+    select 1 from ${shopFiles} delivery where delivery.shop_id=${shop} and delivery.purpose='delivery'
       and delivery.id::text=${resource}::text)
   when 'workspace_file' then exists (
     select 1 from ${shops} issuer
@@ -71,7 +71,13 @@ export async function requireGrantIssuer(
     const [row] = await tx
       .select({ id: shopFiles.id })
       .from(shopFiles)
-      .where(and(eq(shopFiles.shopId, shopId), sql`${shopFiles.id}::text = ${resource.resourceId}`))
+      .where(
+        and(
+          eq(shopFiles.shopId, shopId),
+          eq(shopFiles.purpose, 'delivery'),
+          sql`${shopFiles.id}::text = ${resource.resourceId}`,
+        ),
+      )
       .for('share')
     if (!row) throw apiError('ENTITLEMENT_ISSUER_FORBIDDEN', 403)
     return

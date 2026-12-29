@@ -195,6 +195,7 @@
     },
     "Catalog": {
       "items": "Product[]",
+      "tags": "string[]?",
       "total": "integer",
       "nextOffset": "integer?"
     },
@@ -321,6 +322,7 @@
       "limit": "integer?",
       "offset": "integer?",
       "keyword": "string?",
+      "tag": "string?",
       "categoryId": "id?",
       "status": "string?"
     },
@@ -2792,6 +2794,18 @@
     "ShopFilePage": {
       "items": "ShopFile[]",
       "nextOffset": "integer?"
+    },
+    "ShopFileQuery": {
+      "limit": "integer?",
+      "offset": "integer?",
+      "purpose": "string?"
+    },
+    "ShopImage": {
+      "id": "id",
+      "name": "string",
+      "size": "integer",
+      "createdAt": "string",
+      "url": "string"
     }
   },
   "operations": [
@@ -4771,7 +4785,7 @@
       "method": "GET",
       "path": "/shops/:shopId/files",
       "response": "ShopFilePage",
-      "query": "PageQuery"
+      "query": "ShopFileQuery"
     },
     {
       "name": "uploadShopFile",
@@ -4790,6 +4804,24 @@
       "method": "DELETE",
       "path": "/shops/:shopId/files/:fileId",
       "response": "Action"
+    },
+    {
+      "name": "uploadShopImage",
+      "source": "shop",
+      "method": "POST",
+      "path": "/shops/:shopId/images",
+      "response": "ShopImage",
+      "body": "ShopFileUpload",
+      "status": 201,
+      "multipart": true,
+      "maxFileBytes": 8388608
+    },
+    {
+      "name": "shopImage",
+      "source": "shop",
+      "method": "GET",
+      "path": "/shops/:shopId/images/:fileId",
+      "response": "binary"
     }
   ],
   "events": {

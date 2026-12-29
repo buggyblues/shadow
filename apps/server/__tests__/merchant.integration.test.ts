@@ -113,12 +113,29 @@ describe.runIf(process.env.DATABASE_URL)(
         }),
         403,
       )
+      const hidden = 'draft-' + tag
+      await json(seller.request(catalog(), 'POST', { ...draft(), tags: [hidden] }), 201)
       const path = '/discover/marketplace/products?tag=' + tag
       const browse = async () => json(buyer.request(path))
       const publish = async (visibility: string) =>
         json(seller.request('/me/shop', 'POST', { name: tag, visibility }))
       expect((await browse()).total).toBe(0)
       await publish('public')
+      const filtered = catalog() + '?tag=' + tag + '&keyword=' + tag
+      expect(await json(buyer.request(filtered))).toMatchObject({
+        total: 1,
+        items: [{ id: record.id }],
+        tags: [tag],
+      })
+      expect(await json(buyer.request(filtered + '&offset=1'))).toMatchObject({
+        total: 1,
+        items: [],
+        tags: [tag],
+      })
+      const absent = await json(buyer.request(catalog() + '?tag=' + hidden))
+      expect(absent.total).toBe(0)
+      expect(absent.tags).not.toContain(hidden)
+      expect(absent.tags).toContain(tag)
       const {
         products: [card],
         total,
@@ -448,6 +465,77 @@ describe.runIf(process.env.DATABASE_URL)(
       expect(delegated.settlements).toHaveLength(0)
     })
 
+    it.runIf(process.env.SHADOW_TEST_OBJECT_STORE === '1')(
+      'serves only verified gallery images linked from visible products',
+      async () => {
+        const dispose = await messageBucket()
+        try {
+          const { default: sharp } = await import('sharp')
+          const pictures = '/shops/' + shop + '/images'
+          const files = '/shops/' + shop + '/files'
+          const pixels = await sharp({
+            create: { width: 60, height: 40, channels: 3, background: '#ee6600' },
+          })
+            .png()
+            .withExif({ IFD0: { Artist: 'confidential' } })
+            .toBuffer()
+          const send = (
+            file: BlobPart,
+            idempotencyKey = randomUUID(),
+            actor = seller,
+            destination = pictures,
+          ) => {
+            const data = new FormData()
+            data.set('message', JSON.stringify({ idempotencyKey }))
+            data.set('file', new File([file], 'image.png', { type: 'image/png' }))
+            return actor.request(destination, 'POST', data)
+          }
+          const raw = new Uint8Array(pixels)
+          await json(send(raw, randomUUID(), peer), 403)
+          await json(send('<svg/>'), 415)
+          const key = randomUUID()
+          const hero = await json(send(raw, key), 201)
+          expect(await json(send(raw, key), 201)).toEqual(hero)
+          expect(hero.url).toBe('/api/v1/business' + pictures + '/' + hero.id)
+          await json(send(raw, key, seller, files), 409)
+          const privateFile = await json(send(raw, randomUUID(), seller, files), 201)
+          expect((await json(seller.request(files + '?purpose=image'))).items[0].id).toBe(hero.id)
+          expect(
+            (await json(seller.request(files))).items.some(
+              (row: { id: string }) => row.id === hero.id,
+            ),
+          ).toBe(false)
+          await json(seller.request(pictures + '/' + privateFile.id), 404)
+          const view = pictures + '/' + hero.id
+          await json(seller.request('/me/shop', 'POST', { visibility: 'public' }))
+          const post = (url: string) =>
+            json(
+              seller.request(catalog(), 'POST', { ...draft(), media: [{ url }] }),
+              url === hero.url ? 201 : 400,
+            )
+          await post('/api/v1/business' + pictures + '/' + privateFile.id)
+          const item = await post(hero.url)
+          const manager = await seller.request(view)
+          expect(manager.headers.get('content-type')).toBe('image/webp')
+          await manager.arrayBuffer()
+          await json(buyer.request(view), 404)
+          await json(seller.request(files + '/' + hero.id, 'DELETE'), 409)
+          await update(item.id, { status: 'active', globalPublic: true })
+          const res = await buyer.request(view)
+          expect(res.headers.get('content-disposition')).toBe('inline')
+          const checked = await sharp(Buffer.from(await res.arrayBuffer())).metadata()
+          expect(checked).toMatchObject({ format: 'webp', width: 60, height: 40 })
+          expect(checked.exif).toBeUndefined()
+          await update(item.id, { status: 'draft' })
+          await json(buyer.request(view), 404)
+          await update(item.id, { media: [] })
+          await json(seller.request(files + '/' + hero.id, 'DELETE'))
+          await json(seller.request(view), 404)
+        } finally {
+          await dispose()
+        }
+      },
+    )
     it.runIf(process.env.SHADOW_TEST_OBJECT_STORE === '1')(
       'delivers private shop uploads only to the active buyer, retaining the purchased version',
       async () => {

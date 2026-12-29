@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { galleryIds, imageURL } from '../src/modules/commerce/shop-images'
 import {
   createProductSchema,
   updateProductSchema,
@@ -31,4 +32,19 @@ it('allows shop downloads only by immutable upload id, including in draft bundle
   expect(valid({ ...grant, resourceId: undefined })).toBe(false)
   expect(valid([grant, { ...grant, capability: 'use' }])).toBe(false)
   expect(valid({ resourceType: 'service' })).toBe(true)
+})
+
+it('accepts only canonical, same-store image paths without reinterpreting other media', () => {
+  const shop = '20da50b6-69b4-46dc-8103-4f98397f34af'
+  const id = 'ae96f50f-beba-4700-8279-4bfa10e019d6'
+  const hero = { type: 'image', url: imageURL(shop, id) }
+  expect(galleryIds(shop, [hero, hero, { type: 'video', url: '/clip.mp4' }])).toEqual([id])
+  for (const bad of [
+    { ...hero, url: imageURL(id, id) },
+    { ...hero, url: hero.url + '?q=1' },
+    { ...hero, type: 'video' },
+    { ...hero, url: imageURL(shop, '../' + id) },
+  ]) {
+    expect(() => galleryIds(shop, [hero, bad])).toThrow('INVALID_SHOP_IMAGE')
+  }
 })

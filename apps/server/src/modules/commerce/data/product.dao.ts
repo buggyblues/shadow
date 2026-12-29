@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, inArray, notInArray, sql, count } from 'drizzle-orm'
+import { and, count, desc, eq, ilike, inArray, notInArray, or, sql } from 'drizzle-orm'
 import type { Database, DatabaseTransaction } from '../../../db'
 import { productMedia, products, skus } from '../../../db/schema'
 
@@ -30,6 +30,7 @@ export class ProductDao {
       status?: 'draft' | 'active' | 'archived'
       categoryId?: string
       keyword?: string
+      tag?: string
       limit?: number
       offset?: number
     },
@@ -37,7 +38,26 @@ export class ProductDao {
     const conditions = [eq(products.shopId, shopId)]
     if (opts?.status) conditions.push(eq(products.status, opts.status))
     if (opts?.categoryId) conditions.push(eq(products.categoryId, opts.categoryId))
-    if (opts?.keyword) conditions.push(ilike(products.name, `%${opts.keyword}%`))
+    if (opts?.keyword) {
+      const query = `%${opts.keyword}%`
+      const match = or(
+        ilike(products.name, query),
+        ilike(products.summary, query),
+        ilike(products.description, query),
+        sql`${products.tags}::text ilike ${query}`,
+      )
+      if (match) conditions.push(match)
+    }
+    // The first tag is the product family. Compute choices from the same
+    // visible shop and status, before applying this choice or paginating.
+    const primary = sql<string>`${products.tags}->>0`
+    const choices = this.db
+      .selectDistinct({ name: primary })
+      .from(products)
+      .where(and(...conditions, sql`length(${primary}) between 1 and 80`))
+      .orderBy(primary)
+      .limit(100)
+    if (opts?.tag) conditions.push(sql`${primary}=${opts.tag}`)
 
     const limit = opts?.limit ?? 50
     const offset = opts?.offset ?? 0
@@ -55,15 +75,23 @@ export class ProductDao {
       .limit(limit)
       .offset(offset)
       .as('page')
-    const rows = await this.db
-      .select()
-      .from(totals)
-      .leftJoin(page, sql`true`)
-      .orderBy(desc(page.createdAt), desc(page.id))
+    const [keys, rows] = await Promise.all([
+      choices,
+      this.db
+        .select()
+        .from(totals)
+        .leftJoin(page, sql`true`)
+        .orderBy(desc(page.createdAt), desc(page.id)),
+    ])
     const total = rows[0]?.totals.total ?? 0
     const items = rows.flatMap((row) => (row.page?.id ? [row.page] : []))
     const next = offset + items.length
-    return { items, total, nextOffset: next < total ? next : null }
+    return {
+      items,
+      total,
+      tags: keys.map((row) => row.name),
+      nextOffset: next < total ? next : null,
+    }
   }
 
   async create(data: {

@@ -234,6 +234,7 @@ export interface BusinessProduct {
 
 export interface BusinessCatalog {
   items: BusinessProduct[]
+  tags?: string[] | null
   total: number
   nextOffset?: number | null
 }
@@ -374,6 +375,7 @@ export interface BusinessCatalogQuery {
   limit?: number
   offset?: number
   keyword?: string
+  tag?: string
   categoryId?: string
   status?: string
 }
@@ -3184,6 +3186,20 @@ export interface BusinessShopFilePage {
   nextOffset?: number | null
 }
 
+export interface BusinessShopFileQuery {
+  limit?: number
+  offset?: number
+  purpose?: string
+}
+
+export interface BusinessShopImage {
+  id: string
+  name: string
+  size: number
+  createdAt: string
+  url: string
+}
+
 export class BusinessClient {
   constructor(
     private readonly invoke: Send,
@@ -5190,7 +5206,7 @@ export class BusinessClient {
       signal,
     )
   }
-  listShopFiles(shopId: string, input: BusinessPageQuery = {}, signal?: AbortSignal) {
+  listShopFiles(shopId: string, input: BusinessShopFileQuery = {}, signal?: AbortSignal) {
     return this.invoke<BusinessShopFilePage>(
       '/api/v1/business/shops/' + segment(shopId) + '/files' + search(input),
       'GET',
@@ -5211,6 +5227,20 @@ export class BusinessClient {
       '/api/v1/business/shops/' + segment(shopId) + '/files/' + segment(fileId),
       'DELETE',
       undefined,
+      signal,
+    )
+  }
+  uploadShopImage(shopId: string, input: BusinessShopFileUpload, file: File, signal?: AbortSignal) {
+    return this.invoke<BusinessShopImage>(
+      '/api/v1/business/shops/' + segment(shopId) + '/images',
+      'POST',
+      attachmentBody(input, file, 8388608),
+      signal,
+    )
+  }
+  shopImage(shopId: string, fileId: string, signal?: AbortSignal) {
+    return this.download(
+      '/api/v1/business/shops/' + segment(shopId) + '/images/' + segment(fileId),
       signal,
     )
   }

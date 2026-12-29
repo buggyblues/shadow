@@ -10,6 +10,7 @@ import { ProductDao, ProductMediaDao, SkuDao } from '../data/product.dao'
 import { syncDefaultOffer } from '../default-offer'
 import { requireGrantIssuer } from '../grant-policy'
 import { lockMerchant } from '../merchant-policy'
+import { requireShopImages } from '../shop-images'
 import type { createProductSchema, updateProductSchema } from '../validation/shop.schema'
 import { resolveProductEntitlementResource } from './entitlement-resource'
 import { ProductService } from './product.service'
@@ -27,6 +28,7 @@ function catalog(tx: DatabaseTransaction) {
 }
 
 async function validateListing(tx: DatabaseTransaction, product: Detail) {
+  await requireShopImages(tx, product.shopId, product.media)
   if (product.status === 'archived') return
   if (product.categoryId) {
     const [category] = await tx

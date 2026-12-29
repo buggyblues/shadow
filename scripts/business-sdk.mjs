@@ -104,7 +104,7 @@ const docs = [
   '',
   '重复提交同一次购买或充值须复用原 `idempotencyKey`。更换商品、币种或选项需要新键。余额不足返回 402，权限不足返回 403，并发冲突返回 409。分页每页 1 到 100 条，订单返回 nextOffset，消息使用 cursor。',
   '',
-  '下载商品文件时，当前会话必须仍持有该文件的有效权益。下载会话附件要求当前仍有频道访问权。下载响应采用 application/octet-stream，浏览器及 TypeScript 获取 Response，Python 获取原始字节。资源查询须使用可信目录提供的 shopId，店铺间同名资源互不授权。',
+  '下载商品文件时，当前会话必须仍持有该文件的有效权益。下载会话附件要求当前仍有频道访问权。附件和交付文件响应采用 application/octet-stream，商品展示图采用 image/webp。展示图独立上传（8 MiB 以内 PNG、JPEG 或 WebP），只允许店主管理或可见店铺的在售商品展示。用 listShopFiles 的 purpose=image 管理展示图，默认只列交付文件。浏览器及 TypeScript 获取 Response，Python 获取原始字节。资源查询须使用可信目录提供的 shopId，店铺间同名资源互不授权。',
   '',
   '| 方法与相对路径 | TypeScript | Python | 输入 | 成功 | 输出 |',
   '| --- | --- | --- | --- | --- | --- |',

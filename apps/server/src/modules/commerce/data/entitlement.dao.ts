@@ -36,6 +36,7 @@ const paidFile = {
 const deliveryFile = and(
   eq(entitlements.resourceType, 'shop_file'),
   eq(entitlements.shopId, shopFiles.shopId),
+  eq(shopFiles.purpose, 'delivery'),
   sql`${entitlements.resourceId} = ${shopFiles.id}::text`,
 )
 

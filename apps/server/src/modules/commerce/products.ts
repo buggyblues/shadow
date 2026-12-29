@@ -1,13 +1,13 @@
-import { pageQuery } from '../../lib/economy-input'
-import { z } from 'zod'
-import { registerShopProductContext } from './product-context'
 import { zValidator } from '@hono/zod-validator'
-import { registerMerchantAssets, registerMerchantAssetUpdate } from './merchant-assets'
+import type { Hono } from 'hono'
+import { z } from 'zod'
 import type { AppContainer } from '../../bootstrap/services'
 import { apiError } from '../../lib/api-error'
+import { pageQuery } from '../../lib/economy-input'
+import { registerMerchantAssets, registerMerchantAssetUpdate } from './merchant-assets'
+import { registerShopProductContext } from './product-context'
+import { resolveProductMedia, resolveProductWithVisibility } from './shared'
 import { createProductSchema, updateProductSchema } from './validation/shop.schema'
-import { resolveProductWithVisibility, resolveProductMedia } from './shared'
-import type { Hono } from 'hono'
 
 export async function visibleProduct(container: AppContainer, productId: string, userId: string) {
   const product = await container.resolve('productService').getProductDetail(productId)
@@ -28,6 +28,7 @@ export function registerShopProducts(h: Hono, container: AppContainer) {
     status: z.enum(['active', 'draft', 'archived', 'all']).default('active'),
     categoryId: z.string().uuid().optional(),
     keyword: z.string().trim().max(200).optional(),
+    tag: z.string().trim().min(1).max(80).optional(),
   })
   h.get(
     '/shops/:shopId/products',

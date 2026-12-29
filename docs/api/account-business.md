@@ -8,7 +8,7 @@ TypeScript、浏览器和 Python 均使用 `client.business`。按路径顺序�
 
 重复提交同一次购买或充值须复用原 `idempotencyKey`。更换商品、币种或选项需要新键。余额不足返回 402，权限不足返回 403，并发冲突返回 409。分页每页 1 到 100 条，订单返回 nextOffset，消息使用 cursor。
 
-下载商品文件时，当前会话必须仍持有该文件的有效权益。下载会话附件要求当前仍有频道访问权。下载响应采用 application/octet-stream，浏览器及 TypeScript 获取 Response，Python 获取原始字节。资源查询须使用可信目录提供的 shopId，店铺间同名资源互不授权。
+下载商品文件时，当前会话必须仍持有该文件的有效权益。下载会话附件要求当前仍有频道访问权。附件和交付文件响应采用 application/octet-stream，商品展示图采用 image/webp。展示图独立上传（8 MiB 以内 PNG、JPEG 或 WebP），只允许店主管理或可见店铺的在售商品展示。用 listShopFiles 的 purpose=image 管理展示图，默认只列交付文件。浏览器及 TypeScript 获取 Response，Python 获取原始字节。资源查询须使用可信目录提供的 shopId，店铺间同名资源互不授权。
 
 | 方法与相对路径 | TypeScript | Python | 输入 | 成功 | 输出 |
 | --- | --- | --- | --- | --- | --- |
@@ -266,9 +266,11 @@ TypeScript、浏览器和 Python 均使用 `client.business`。按路径顺序�
 | `GET /orders/:orderId/reviews` | listOrderReviews | list_order_reviews | — | 200 | ProductReview[] |
 | `POST /orders/:orderId/reviews` | createReview | create_review | CreateReview | 201 | ProductReview |
 | `PUT /shops/:shopId/reviews/:reviewId/reply` | replyToReview | reply_to_review | ReviewReply | 200 | ProductReview |
-| `GET /shops/:shopId/files` | listShopFiles | list_shop_files | PageQuery | 200 | ShopFilePage |
+| `GET /shops/:shopId/files` | listShopFiles | list_shop_files | ShopFileQuery | 200 | ShopFilePage |
 | `POST /shops/:shopId/files` | uploadShopFile | upload_shop_file | ShopFileUpload + file | 201 | ShopFile |
 | `DELETE /shops/:shopId/files/:fileId` | removeShopFile | remove_shop_file | — | 200 | Action |
+| `POST /shops/:shopId/images` | uploadShopImage | upload_shop_image | ShopFileUpload + file | 201 | ShopImage |
+| `GET /shops/:shopId/images/:fileId` | shopImage | shop_image | — | 200 | binary |
 
 ## 第一方 Socket.IO 事件
 
@@ -306,7 +308,7 @@ TypeScript、浏览器和 Python 均使用 `client.business`。按路径顺序�
 - `PaymentIntent` 含 `clientSecret string`、`paymentIntentId string`、`orderNo string`、`amount PaymentQuote`
 - `Store` 含 `id id`、`name string`、`description string?`、`ownerUserId id?`、`scopeKind string`、`serverId id?`、`visibility string`、`status string`、`bannerUrl string?`、`logoUrl string?`、`createdAt string?`、`updatedAt string?`
 - `Product` 含 `id id`、`shopId id`、`name string`、`summary string?`、`basePrice integer`、`type string`、`billingMode string`、`entitlementConfig unknown?`、`slug string`、`status string`、`updatedAt string`、`globalPublic boolean?`、`defaultOfferId id?`、`description string?`、`tags string[]?`、`specNames string[]?`、`media ProductMedia[]?`、`skus Sku[]?`、`currency string?`、`createdAt string?`、`categoryId id?`、`avgRating integer?`、`salesCount integer?`、`ratingCount integer?`
-- `Catalog` 含 `items Product[]`、`total integer`、`nextOffset integer?`
+- `Catalog` 含 `items Product[]`、`tags string[]?`、`total integer`、`nextOffset integer?`
 - `PurchaseOrder` 含 `id id`、`orderNo string`、`status string`、`totalAmount integer`、`shopId id?`、`createdAt string?`、`items OrderItem[]?`、`buyerId id?`、`trackingNo string?`、`shippingAddress ShippingAddress?`、`sellerNote string?`、`buyerNote string?`、`paidAt string?`、`shippedAt string?`、`completedAt string?`、`currency string?`、`cancelledAt string?`、`updatedAt string?`、`shop PurchasedShop?`、`product OrderProduct?`
 - `OrderItem` 含 `productId id`、`productName string`、`price integer`、`quantity integer`、`skuId id?`、`specValues string[]?`、`id id?`、`orderId id?`、`imageUrl string?`、`createdAt string?`
 - `OrderList` 含 `items PurchaseOrder[]`、`nextOffset integer?`
@@ -320,7 +322,7 @@ TypeScript、浏览器和 Python 均使用 `client.business`。按路径顺序�
 - `OrderQuery` 含 `limit integer?`、`offset integer?`、`status string?`
 - `BuyerOrderQuery` 含 `limit integer?`、`offset integer?`、`status string?`、`shopId id?`
 - `HistoryQuery` 含 `limit integer?`、`cursor string?`
-- `CatalogQuery` 含 `limit integer?`、`offset integer?`、`keyword string?`、`categoryId id?`、`status string?`
+- `CatalogQuery` 含 `limit integer?`、`offset integer?`、`keyword string?`、`tag string?`、`categoryId id?`、`status string?`
 - `TransactionQuery` 含 `limit integer?`、`offset integer?`、`audience string?`、`direction string?`
 - `QueryAccess` 含 `shopId id`、`resourceType string`、`resourceId string`、`serverId id?`、`capability string?`
 - `User` 含 `userId id`
@@ -658,3 +660,5 @@ TypeScript、浏览器和 Python 均使用 `client.business`。按路径顺序�
 - `ShopFileUpload` 含 `idempotencyKey string`
 - `ShopFile` 含 `id id`、`name string`、`size integer`、`createdAt string`
 - `ShopFilePage` 含 `items ShopFile[]`、`nextOffset integer?`
+- `ShopFileQuery` 含 `limit integer?`、`offset integer?`、`purpose string?`
+- `ShopImage` 含 `id id`、`name string`、`size integer`、`createdAt string`、`url string`

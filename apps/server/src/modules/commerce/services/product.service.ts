@@ -1,5 +1,5 @@
-import type { ProductDao, ProductMediaDao, SkuDao } from '../data/product.dao'
 import { apiError } from '../../../lib/api-error'
+import type { ProductDao, ProductMediaDao, SkuDao } from '../data/product.dao'
 
 type EntitlementConfig = {
   resourceType?: string
@@ -67,6 +67,7 @@ export class ProductService {
       status?: 'draft' | 'active' | 'archived'
       categoryId?: string
       keyword?: string
+      tag?: string
       limit?: number
       offset?: number
     },

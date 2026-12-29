@@ -111,6 +111,7 @@ const requiredColumns = {
     'user_id',
     'manifest',
     'upload_key',
+    'purpose',
     'filename',
     'size',
     'created_at',

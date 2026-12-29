@@ -353,7 +353,7 @@ export function accountContract(cookieName: string) {
     options: {
       body?: Shape
       requestType?: 'multipart/form-data'
-      responseType?: 'application/octet-stream' | 'text/html'
+      responseType?: 'application/octet-stream' | 'text/html' | 'image/webp'
       status?: 201
       requestHeaders?: Record<string, Shape>
       optionalAccount?: boolean
@@ -889,7 +889,9 @@ export function accountContract(cookieName: string) {
       path,
       shape(op.response, false),
       {
-        ...(op.response === 'binary' ? { responseType: 'application/octet-stream' } : {}),
+        ...(op.response === 'binary'
+          ? { responseType: op.name === 'shopImage' ? 'image/webp' : 'application/octet-stream' }
+          : {}),
         ...(op.status === 201 ? { status: 201 } : {}),
         ...(op.body
           ? op.multipart

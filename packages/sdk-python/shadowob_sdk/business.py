@@ -246,6 +246,7 @@ class BusinessCatalogRequired(TypedDict):
     total: int
 
 class BusinessCatalog(BusinessCatalogRequired, total=False):
+    tags: list[str] | None
     nextOffset: int | None
 
 class BusinessPurchaseOrderRequired(TypedDict):
@@ -385,6 +386,7 @@ class BusinessCatalogQuery(TypedDict, total=False):
     limit: int
     offset: int
     keyword: str
+    tag: str
     categoryId: str
     status: str
 
@@ -3203,6 +3205,18 @@ class BusinessShopFilePageRequired(TypedDict):
 class BusinessShopFilePage(BusinessShopFilePageRequired, total=False):
     nextOffset: int | None
 
+class BusinessShopFileQuery(TypedDict, total=False):
+    limit: int
+    offset: int
+    purpose: str
+
+class BusinessShopImage(TypedDict):
+    id: str
+    name: str
+    size: int
+    createdAt: str
+    url: str
+
 class BusinessClient:
     def __init__(self, invoke: Callable[..., Any], download: Callable[[str],bytes]) -> None:
         self._invoke = invoke
@@ -3970,7 +3984,7 @@ class BusinessClient:
     def reply_to_review(self, shop_id: str, review_id: str, data: BusinessReviewReply) -> BusinessProductReview:
         return self._invoke('/api/v1/business/shops/'+_part(shop_id)+'/reviews/'+_part(review_id)+'/reply', 'PUT', data)
 
-    def list_shop_files(self, shop_id: str, data: BusinessPageQuery | None = None) -> BusinessShopFilePage:
+    def list_shop_files(self, shop_id: str, data: BusinessShopFileQuery | None = None) -> BusinessShopFilePage:
         return self._invoke('/api/v1/business/shops/'+_part(shop_id)+'/files'+_search(data), 'GET')
 
     def upload_shop_file(self, shop_id: str, data: BusinessShopFileUpload, filename: str, file: bytes | BinaryIO, *, content_type: str = 'application/octet-stream') -> BusinessShopFile:
@@ -3978,3 +3992,9 @@ class BusinessClient:
 
     def remove_shop_file(self, shop_id: str, file_id: str) -> BusinessAction:
         return self._invoke('/api/v1/business/shops/'+_part(shop_id)+'/files/'+_part(file_id), 'DELETE')
+
+    def upload_shop_image(self, shop_id: str, data: BusinessShopFileUpload, filename: str, file: bytes | BinaryIO, *, content_type: str = 'application/octet-stream') -> BusinessShopImage:
+        return self._invoke('/api/v1/business/shops/'+_part(shop_id)+'/images', 'POST', AttachmentBody(data,filename,file,content_type,8388608))
+
+    def shop_image(self, shop_id: str, file_id: str) -> bytes:
+        return self._download('/api/v1/business/shops/'+_part(shop_id)+'/images/'+_part(file_id))
