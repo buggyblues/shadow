@@ -25,9 +25,11 @@ export async function verifyPublicDocuments(browser, origin, expect, output) {
       }
       return route.continue()
     })
-    await page.goto(origin + '/')
+    await page.goto(origin + '/sign-in')
     for (const document of ['privacy', 'terms']) {
-      await expect(page.locator('footer a[href="/' + document + '"]')).toBeVisible()
+      await expect(
+        page.locator('.launch-login .ninoid-docs a[href="/' + document + '"]'),
+      ).toBeVisible()
     }
     for (const document of ['privacy', 'terms']) {
       const url = origin + '/' + document

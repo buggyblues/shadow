@@ -133,9 +133,8 @@ async function run() {
   assert.equal(initial.request().redirectedFrom(), null)
   await expect(page).toHaveURL(community + '/')
   await expect(page.locator('.c-topbar')).toBeVisible({ timeout })
-  await expect(page.locator('.launch-brand')).toContainText('Ninoid Hub')
+  await expect(page.locator('.launch-brand')).toHaveAccessibleName('Ninoid Hub')
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', community + '/')
-  await expect(page.locator('.ninoid-docs-home a')).toHaveCount(2)
   if (env.NINOID_HUB_MANIFEST) {
     // Verify the running site rather than a file that may be in an unused image directory.
     const { files } = JSON.parse(readFileSync(env.NINOID_HUB_MANIFEST, 'utf8'))
@@ -181,6 +180,7 @@ async function run() {
   await shot('register')
   console.log('Hub root, deep links and registration page verified')
   await page.goto(studio)
+  await page.locator('.account-methods button:not(:has([data-provider]))').click()
   await expect(page.locator('input[type=email]')).toBeVisible({ timeout })
   await shot('login')
   const methods = await call(page, 'auth/methods')

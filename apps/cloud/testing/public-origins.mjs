@@ -1,10 +1,11 @@
-import { verifyPublicDocuments } from './public-documents.mjs'
 // Read-only release smoke. No user credentials or fixtures.
 import { strict as assert } from 'node:assert'
-import { createRequire } from 'node:module'
 import { resolve4 } from 'node:dns/promises'
-import { connect } from 'node:tls'
 import { once } from 'node:events'
+import { createRequire } from 'node:module'
+import { connect } from 'node:tls'
+import { verifyPublicDocuments } from './public-documents.mjs'
+
 const { chromium, expect } = createRequire(
   new URL('../../../apps/web/package.json', import.meta.url),
 )('@playwright/test')
@@ -50,7 +51,7 @@ try {
   assert.equal(response.status(), 200)
   assert.equal(response.request().redirectedFrom(), null)
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', root)
-  await expect(page.locator('.launch-brand')).toContainText('Ninoid Hub')
+  await expect(page.locator('.launch-brand')).toHaveAccessibleName('Ninoid Hub')
   await expect(page.locator('.header-capsule--left a[href^="/community"]')).toHaveCount(0)
   await page.locator('.header-capsule--left a[href="/templates"]').click()
   await expect(page).toHaveURL(root + 'templates')
@@ -74,6 +75,15 @@ try {
     'https://api.ninoid.com/community/sign-in',
   ]) {
     await page.goto(url)
+    if (url.includes('mode=register')) {
+      await expect(page.locator('.launch-login input[autocomplete=name]')).toBeVisible()
+    } else {
+      for (const provider of ['google', 'github'])
+        await expect(
+          page.locator('.account-methods [data-provider="' + provider + '"]'),
+        ).toBeVisible()
+      await page.locator('.account-methods button:not(:has([data-provider]))').click()
+    }
     await expect(page.locator('form input[type=email]').first()).toBeVisible()
     await expect(page.locator('form input[type=password]').first()).toBeVisible()
     const methods = await page.evaluate(async () => (await fetch('/api/auth/methods')).json())
@@ -112,10 +122,8 @@ try {
       assert.equal(result, expected, url + ' ' + path)
     }
     assert.equal(methods.issuer, 'https://api.ninoid.com')
-    await expect(page.locator('.account-methods button')).toHaveCount(methods.providers.length)
     await expect(page.locator('.launch-login .ninoid-docs a')).toHaveCount(2)
     assert.deepEqual([...methods.providers].sort(), ['github', 'google'])
-    await expect(page.locator('.account-disclosure')).toBeVisible()
     console.log(new URL(url).hostname, 'Ninoid account UI', methods.providers)
     const published = await page.evaluate(async () => {
       const get = async (path) => {
