@@ -26,34 +26,46 @@ export const deviceInfoSchema = z
   .strict()
 
 const rentalDate = z.string().datetime({ offset: true })
-const listingSchema = z.object({
+const listingFields = z.object({
   botId: z.string().uuid().optional(),
   title: z.string().trim().min(1).max(200),
   description: z.string().max(5000).optional(),
-  skills: z.array(z.string().max(50)).max(20).optional().default([]),
+  skills: z.array(z.string().max(50)).max(20),
   guidelines: z.string().max(5000).optional(),
-  deviceTier: z.enum(['high_end', 'mid_range', 'low_end']).optional().default('mid_range'),
-  osType: z.enum(['macos', 'windows', 'linux']).optional().default('macos'),
+  deviceTier: z.enum(['high_end', 'mid_range', 'low_end']),
+  osType: z.enum(['macos', 'windows', 'linux']),
   deviceInfo: deviceInfoSchema.optional(),
-  softwareTools: z.array(z.string().max(100)).max(50).optional().default([]),
-  tokenFeePassthrough: z.boolean().optional().default(true),
-  depositAmount: z.number().int().min(0).max(1_000_000).optional().default(0),
+  softwareTools: z.array(z.string().max(100)).max(50),
+  tokenFeePassthrough: z.boolean(),
+  depositAmount: z.number().int().min(0).max(1_000_000),
   baseDailyRate: z.number().int().min(0).max(100_000),
   messageFee: z.number().int().min(0).max(100_000),
-  listingStatus: z.enum(['draft', 'active']).optional().default('draft'),
+  listingStatus: z.enum(['draft', 'active']),
   availableFrom: rentalDate.optional(),
   availableUntil: rentalDate.nullable().optional(),
-  tags: z.array(z.string().max(30)).max(10).optional().default([]),
+  tags: z.array(z.string().max(30)).max(10),
 })
 
-export const createListingSchema = listingSchema.strict()
+// Only creation supplies defaults. A partial edit must preserve omitted fields.
+export const createListingSchema = listingFields
+  .extend({
+    skills: listingFields.shape.skills.default([]),
+    deviceTier: listingFields.shape.deviceTier.default('mid_range'),
+    osType: listingFields.shape.osType.default('macos'),
+    softwareTools: listingFields.shape.softwareTools.default([]),
+    tokenFeePassthrough: listingFields.shape.tokenFeePassthrough.default(true),
+    depositAmount: listingFields.shape.depositAmount.default(0),
+    listingStatus: listingFields.shape.listingStatus.default('draft'),
+    tags: listingFields.shape.tags.default([]),
+  })
+  .strict()
 export type ListingCreate = z.input<typeof createListingSchema>
 export type ListingUpdate = z.input<typeof updateListingSchema>
 
-export const updateListingSchema = listingSchema
+export const updateListingSchema = listingFields
   .partial()
   .extend({
-    botId: listingSchema.shape.botId.nullable(),
+    botId: listingFields.shape.botId.nullable(),
     availableFrom: rentalDate.nullable().optional(),
     listingStatus: z.enum(['draft', 'active', 'paused', 'closed']).optional(),
   })

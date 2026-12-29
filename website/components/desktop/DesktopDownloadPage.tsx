@@ -1,4 +1,4 @@
-import { useI18n } from 'rspress/runtime'
+import { useI18n } from '@rspress/core/runtime'
 import { handleAppEntryClick } from '../home/app-entry'
 
 export function DesktopDownloadPage({ lang }: { lang: 'zh' | 'en' }) {

@@ -20,7 +20,7 @@ export const createBotSchema = botFields
         'Username can only contain letters, numbers, hyphens, and underscores',
       ),
     kernelType: z.string().trim().min(1).max(50).default('external'),
-    config: z.record(z.unknown()).default({}),
+    config: z.record(z.string(), z.unknown()).default({}),
     botMode: botFields.shape.botMode.default(DEFAULT_BOT_MODE),
     allowedServerIds: botFields.shape.allowedServerIds.default([]),
   })

@@ -27,7 +27,7 @@ const createAssetDefinitionSchema = z.object({
   revocable: z.boolean().optional(),
   expiresAfterDays: z.number().int().min(1).max(3650).nullable().optional(),
   status: z.enum(['draft', 'active', 'paused']).optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 })
 
 const updateAssetDefinitionSchema = createAssetDefinitionSchema

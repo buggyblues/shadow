@@ -1,6 +1,6 @@
+import { useI18n } from '@rspress/core/runtime'
 import { ArrowRight } from 'lucide-react'
 import type { CSSProperties } from 'react'
-import { useI18n } from 'rspress/runtime'
 import { handleAppEntryClick, serverDesktopUrl } from '../app-entry'
 import type { Play } from '../types'
 

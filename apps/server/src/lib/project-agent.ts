@@ -30,7 +30,7 @@ export const registerRuntime = z
     protocol: z.literal(2),
     runtimeOwner: z.string().uuid(),
     provider: agentProvider,
-    capabilities: z.record(z.boolean()).optional(),
+    capabilities: z.record(z.string(), z.boolean()).optional(),
   })
   .strict()
 export const turnClaim = z.object({ runtimeOwner: z.string().uuid(), claimId: z.string().uuid() })

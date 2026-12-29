@@ -184,7 +184,7 @@ export const messageCardSchema = z
       .refine((kind) => kind !== 'task' && kind !== 'task_result'),
     version: z.number().int().min(1).max(100).optional(),
     title: z.string().max(180).optional(),
-    data: z.record(z.unknown()).optional(),
+    data: z.record(z.string(), z.unknown()).optional(),
   })
   .passthrough()
 
@@ -195,13 +195,13 @@ export const metadataSchema = z
     interactive: interactiveBlockSchema.optional(),
     interactiveResponse: interactiveResponseSchema.optional(),
     mentions: messageMentionsSchema.optional(),
-    ccConnectDelivery: z.record(z.unknown()).optional(),
-    shadowDelivery: z.record(z.unknown()).optional(),
-    slashCommand: z.record(z.unknown()).optional(),
+    ccConnectDelivery: z.record(z.string(), z.unknown()).optional(),
+    shadowDelivery: z.record(z.string(), z.unknown()).optional(),
+    slashCommand: z.record(z.string(), z.unknown()).optional(),
     cards: z.array(messageCardSchema).max(8).optional(),
     commerceFulfillment: commerceFulfillmentSchema.optional(),
     greeting: greetingSchema.optional(),
-    custom: z.record(z.unknown()).optional(),
+    custom: z.record(z.string(), z.unknown()).optional(),
   })
   .strict()
 

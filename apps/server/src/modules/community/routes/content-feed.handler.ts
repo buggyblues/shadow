@@ -52,7 +52,7 @@ const updateDefaultPreferencesSchema = z.object({
 
 const feedEventSchema = z.object({
   state: eventStateSchema,
-  lastPosition: z.record(z.unknown()).nullable().optional(),
+  lastPosition: z.record(z.string(), z.unknown()).nullable().optional(),
 })
 
 const readScopeSchema = z

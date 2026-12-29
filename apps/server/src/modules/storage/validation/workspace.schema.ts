@@ -43,7 +43,7 @@ export const createFileSchema = z.object({
   sizeBytes: z.number().int().min(0).nullable().optional(),
   contentRef: z.string().nullable().optional(),
   previewUrl: z.string().url().nullable().optional(),
-  metadata: z.record(z.unknown()).nullable().optional(),
+  metadata: z.record(z.string(), z.unknown()).nullable().optional(),
 })
 
 export const updateFileSchema = z.object({
@@ -55,7 +55,7 @@ export const updateFileSchema = z.object({
   sizeBytes: z.number().int().min(0).nullable().optional(),
   contentRef: z.string().nullable().optional(),
   previewUrl: z.string().url().nullable().optional(),
-  metadata: z.record(z.unknown()).nullable().optional(),
+  metadata: z.record(z.string(), z.unknown()).nullable().optional(),
 })
 
 // ─── Search ───

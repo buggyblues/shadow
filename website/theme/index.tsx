@@ -1,9 +1,9 @@
+import { Head, useI18n, useLang, useLocation, usePageData } from '@rspress/core/runtime'
+import { Layout as DocsLayout } from '@rspress/core/theme-original'
 import { InviteCodeDialog, type InviteCodeDialogText } from '@shadowob/ui/views/invite-code'
 import { Menu, X } from 'lucide-react'
 import type React from 'react'
 import { useEffect, useMemo, useState } from 'react'
-import { Helmet, useI18n, useLang, useLocation, usePageData } from 'rspress/runtime'
-import Theme from 'rspress/theme'
 import { configuredAppBase } from '../api/app-base'
 import { hasKnownAuthSession } from '../api/auth-status'
 import {
@@ -360,7 +360,7 @@ function WebsiteInviteCodeGate({ apiBase }: { apiBase: string }) {
   )
 }
 
-const Layout = () => {
+export function Layout() {
   useWebsiteTheme()
 
   const { page, siteData } = usePageData()
@@ -411,10 +411,10 @@ const Layout = () => {
 
     return (
       <div onClickCapture={handleAppClick}>
-        <Helmet htmlAttributes={{ lang: isZh ? 'zh' : 'en' }}>
+        <Head htmlAttributes={{ lang: isZh ? 'zh' : 'en' }}>
           <title>{title}</title>
           <style>{HEADER_GLASS_STYLE}</style>
-        </Helmet>
+        </Head>
         <HomeCapsuleNav />
         <HomeContent lang={isZh ? 'zh' : 'en'} />
         <GlobalFooter />
@@ -432,10 +432,10 @@ const Layout = () => {
   if (isSpacesDirectory) {
     return (
       <div className="public-server-directory-shell" onClickCapture={handleAppClick}>
-        <Helmet htmlAttributes={{ lang: isZh ? 'zh' : 'en' }}>
+        <Head htmlAttributes={{ lang: isZh ? 'zh' : 'en' }}>
           <title>{t('spaces.directory.metaTitle')}</title>
           <style>{HEADER_GLASS_STYLE}</style>
-        </Helmet>
+        </Head>
         <HomeCapsuleNav immediateGlass />
         <PublicServerDirectory lang={isZh ? 'zh' : 'en'} />
         <GlobalFooter />
@@ -453,10 +453,10 @@ const Layout = () => {
   if (isDesktopDownload) {
     return (
       <div className="desktop-download-shell" onClickCapture={handleAppClick}>
-        <Helmet htmlAttributes={{ lang: isZh ? 'zh' : 'en' }}>
+        <Head htmlAttributes={{ lang: isZh ? 'zh' : 'en' }}>
           <title>{t('download.desktop.metaTitle')}</title>
           <style>{HEADER_GLASS_STYLE}</style>
-        </Helmet>
+        </Head>
         <HomeCapsuleNav immediateGlass />
         <DesktopDownloadPage lang={isZh ? 'zh' : 'en'} />
         <GlobalFooter />
@@ -476,10 +476,10 @@ const Layout = () => {
   const footer = page.pageType === 'custom' ? undefined : <GlobalFooter />
   return (
     <>
-      <Helmet>
+      <Head>
         <style>{HEADER_GLASS_STYLE}</style>
-      </Helmet>
-      <Theme.Layout navTitle={<DocNavTitle />} afterNavMenu={<LaunchButton />} bottom={footer} />
+      </Head>
+      <DocsLayout navTitle={<DocNavTitle />} afterNavMenu={<LaunchButton />} bottom={footer} />
       <LoginModal
         open={loginOpen}
         lang={isZh ? 'zh' : 'en'}
@@ -491,8 +491,4 @@ const Layout = () => {
   )
 }
 
-export default {
-  ...Theme,
-  Layout,
-}
-export * from 'rspress/theme'
+export * from '@rspress/core/theme-original'

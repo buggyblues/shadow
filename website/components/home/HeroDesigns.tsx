@@ -1,5 +1,5 @@
+import { useI18n } from '@rspress/core/runtime'
 import { useEffect, useState } from 'react'
-import { useI18n } from 'rspress/runtime'
 import {
   BoltIcon,
   BookIcon,

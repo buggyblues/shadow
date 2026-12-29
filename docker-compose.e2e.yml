@@ -19,8 +19,8 @@ x-e2e-node: &e2e-node
     E2E_SCREENSHOT_DIR: /workspace/docs/e2e/screenshots
     E2E_SCREENSHOT_DEVICE_SCALE_FACTOR: ${E2E_SCREENSHOT_DEVICE_SCALE_FACTOR:-2}
     PLAYWRIGHT_WEB_BASE_URL: http://web:3000/app/
-    NO_PROXY: localhost,127.0.0.1,postgres,redis,minio,server,web
-    no_proxy: localhost,127.0.0.1,postgres,redis,minio,server,web
+    NO_PROXY: localhost,127.0.0.1,postgres,redis,objects,server,web
+    no_proxy: localhost,127.0.0.1,postgres,redis,objects,server,web
   volumes:
     - ./docs/e2e:/workspace/docs/e2e
     - ./apps/web/playwright-report-web:/workspace/apps/web/playwright-report-web
@@ -39,10 +39,10 @@ services:
       service: redis
     ports: []
 
-  minio:
+  objects:
     extends:
       file: ./docker-compose.yml
-      service: minio
+      service: objects
     ports: []
 
   server:
@@ -59,7 +59,7 @@ services:
       JWT_EXPIRES_IN: 7d
       PORT: 3002
       HOST: 0.0.0.0
-      MINIO_ENDPOINT: minio
+      MINIO_ENDPOINT: objects
       MINIO_PORT: 9000
       MINIO_USE_SSL: false
       MINIO_ACCESS_KEY: minioadmin
@@ -70,8 +70,8 @@ services:
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       OAUTH_BASE_URL: ${OAUTH_BASE_URL:-http://web:3000}
       CORS_ORIGIN: http://web:3000
-      NO_PROXY: localhost,127.0.0.1,postgres,redis,minio,server,web
-      no_proxy: localhost,127.0.0.1,postgres,redis,minio,server,web
+      NO_PROXY: localhost,127.0.0.1,postgres,redis,objects,server,web
+      no_proxy: localhost,127.0.0.1,postgres,redis,objects,server,web
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
@@ -96,4 +96,4 @@ services:
 volumes:
   pg_data:
   redis_data:
-  minio_data:
+  objects_data:

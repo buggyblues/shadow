@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { defineConfig } from 'rspress/config'
+import { defineConfig } from '@rspress/core'
 import { getRspressHeaderNav } from './nav'
 import remarkCodeGroup from './plugins/remarkCodeGroup'
 import remarkMermaid from './plugins/remarkMermaid'
@@ -298,11 +298,10 @@ export default defineConfig({
   logo: '/Logo.svg',
   lang: 'en',
   markdown: {
-    mdxRs: false,
     remarkPlugins: [remarkCodeGroup, remarkMermaid],
     globalComponents: [
-      path.join(__dirname, 'components/code/CodeGroup.tsx'),
-      path.join(__dirname, 'components/diagrams/MermaidDiagram.tsx'),
+      path.join(import.meta.dirname, 'components/code/CodeGroup.tsx'),
+      path.join(import.meta.dirname, 'components/diagrams/MermaidDiagram.tsx'),
     ],
   },
   locales: [

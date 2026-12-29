@@ -1,6 +1,6 @@
+import { useI18n, usePageData } from '@rspress/core/runtime'
 import { ChevronLeft, ChevronRight, Loader2, Search } from 'lucide-react'
 import { type CSSProperties, useEffect, useMemo, useState } from 'react'
-import { useI18n, usePageData } from 'rspress/runtime'
 import { fetchPublicServers, type PublicServerDirectoryEntry } from '../../api/publicServers'
 import { type SpaceIconName, spaceIconPath } from '../../data/spaceIcons'
 import { handleAppEntryClick, serverDesktopUrl } from '../home/app-entry'

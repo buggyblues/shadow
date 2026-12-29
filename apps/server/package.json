@@ -43,18 +43,18 @@
     "mime-types": "^3.0.1",
     "minio": "^8.0.5",
     "nanoid": "^5.1.16",
-    "nodemailer": "^9.0.1",
+    "nodemailer": "^10.0.6",
     "pino": "^10.3.1",
     "pino-pretty": "^13.0.0",
     "postgres": "^3.4.9",
     "redis": "^5.0.1",
     "resend": "^6.12.2",
-    "sharp": "^0.35.3",
+    "sharp": "^0.35.5",
     "socket.io": "^4.8.1",
     "socket.io-adapter": "^2.5.6",
     "stripe": "^21.0.1",
-    "ws": "^8.21.0",
-    "zod": "^3.25.67"
+    "ws": "^8.23.0",
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@types/bcryptjs": "^3.0.0",

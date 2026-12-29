@@ -107,7 +107,7 @@ it.skipIf(!process.env.DATABASE_URL)(
         'workspace_object_refs',
         'friendships',
         'agent_listings',
-        'agent_listing_retired_prices',
+        'rental_contracts',
         'rental_message_holds',
         'rental_violations',
         'rental_claim_reviews',
@@ -207,15 +207,13 @@ it.skipIf(!process.env.DATABASE_URL)(
         expect(response.status).toBe(404)
       }
 
-      await db
-        .insert(schema.users)
-        .values({
-          id: userId,
-          username: 'reporter',
-          email: 'reporter@example.test',
-          passwordHash: 'unused',
-          isBot: true,
-        })
+      await db.insert(schema.users).values({
+        id: userId,
+        username: 'reporter',
+        email: 'reporter@example.test',
+        passwordHash: 'unused',
+        isBot: true,
+      })
       const service = container.resolve('botService')
       const { token } = await service.generateToken(agentId, ownerId)
       const report = (body: object, authorization = 'Bearer ' + token, target = agentId) =>

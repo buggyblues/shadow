@@ -1,10 +1,7 @@
 import type { z } from 'zod'
 
 // One shape for first and subsequent pages. Reject ambiguous or unbounded requests.
-export function resourcePage<T>(
-  query: Record<string, string[]>,
-  cursor: z.ZodType<T, z.ZodTypeDef, unknown>,
-) {
+export function resourcePage<T>(query: Record<string, string[]>, cursor: z.ZodType<T>) {
   for (const [key, values] of Object.entries(query)) {
     if (!['cursor', 'limit'].includes(key) || values.length !== 1) return
   }

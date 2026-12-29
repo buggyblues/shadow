@@ -45,7 +45,7 @@ const mobileColorSchema = z
 
 const mobileNavigationSchema = z
   .object({
-    mode: z.enum(['compat', 'immersive']).default('compat').optional(),
+    mode: z.enum(['compat', 'immersive']).optional(),
     capsule: z
       .object({
         backgroundColor: mobileColorSchema.optional(),
@@ -101,7 +101,7 @@ const marketplaceMetadataSchema = z
       .array(
         z.object({
           url: httpUrlSchema,
-          type: z.enum(['image', 'video']).default('image').optional(),
+          type: z.enum(['image', 'video']).optional(),
           alt: z.string().max(240).optional(),
         }),
       )
@@ -200,7 +200,7 @@ const realtimeSpecSchema = z
 
 const spaceAppCommandIngressSchema = z.object({
   path: z.string().min(1).max(300).startsWith('/'),
-  auth: z.literal('shadow-command-jwt').default('shadow-command-jwt').optional(),
+  auth: z.literal('shadow-command-jwt').optional(),
 })
 
 const widgetValueSchema = z.union([
@@ -367,9 +367,9 @@ export const spaceAppCommandSchema = z.object({
   description: z.string().max(1000).optional(),
   help: commandHelpSchema,
   ingress: spaceAppCommandIngressSchema,
-  method: z.literal('POST').default('POST').optional(),
-  input: z.enum(['json', 'multipart']).default('json').optional(),
-  inputSchema: z.record(z.unknown()).optional(),
+  method: z.literal('POST').optional(),
+  input: z.enum(['json', 'multipart']).optional(),
+  inputSchema: z.record(z.string(), z.unknown()).optional(),
   permission: z.string().min(1).max(160),
   action: z.enum(['read', 'write', 'manage', 'delete', 'generate']),
   dataClass: z.enum([
@@ -380,7 +380,7 @@ export const spaceAppCommandSchema = z.object({
     'secret',
     'cloud-secret',
   ]),
-  approvalMode: approvalModeSchema.default('none').optional(),
+  approvalMode: approvalModeSchema.optional(),
   binary: z
     .object({
       supported: z.boolean().optional(),
@@ -423,7 +423,7 @@ export const spaceAppManifestSchema = z.object({
   access: z
     .object({
       defaultPermissions: z.array(z.string().min(1).max(160)).max(200).optional(),
-      defaultApprovalMode: approvalModeSchema.default('none').optional(),
+      defaultApprovalMode: approvalModeSchema.optional(),
     })
     .optional(),
   commands: z.array(spaceAppCommandSchema).min(1).max(100),
@@ -479,7 +479,7 @@ export const createSpaceAppCatalogEntrySchema = z
     manifestUrl: httpUrlSchema.optional(),
     manifest: spaceAppManifestSchema.optional(),
     sourceSpaceAppId: z.string().uuid().optional(),
-    status: z.enum(['active', 'disabled']).default('active').optional(),
+    status: z.enum(['active', 'disabled']).optional(),
   })
   .refine((value) => Boolean(value.manifestUrl || value.manifest || value.sourceSpaceAppId), {
     message: 'manifestUrl, manifest, or sourceSpaceAppId is required',
@@ -490,21 +490,21 @@ export const installSpaceAppFromCatalogSchema = z.object({}).optional().default(
 export const grantSpaceAppBotSchema = z.object({
   botId: z.string().uuid(),
   permissions: z.array(z.string().min(1).max(160)).min(1).max(200),
-  resourceRules: z.record(z.unknown()).optional(),
-  approvalMode: approvalModeSchema.default('none').optional(),
+  resourceRules: z.record(z.string(), z.unknown()).optional(),
+  approvalMode: approvalModeSchema.optional(),
   expiresAt: z.string().datetime().optional(),
   mergePermissions: z.boolean().optional(),
 })
 
 export const updateSpaceAppAccessPolicySchema = z.object({
   defaultPermissions: z.array(z.string().min(1).max(160)).max(200),
-  defaultApprovalMode: approvalModeSchema.default('none').optional(),
+  defaultApprovalMode: approvalModeSchema.optional(),
 })
 
 export const approveSpaceAppCommandSchema = z.object({
   commandName: z.string().min(1).max(120),
   botId: z.string().uuid().optional(),
-  remember: z.boolean().default(true).optional(),
+  remember: z.boolean().optional(),
 })
 
 function optionalNullable<T extends z.ZodTypeAny>(schema: T) {

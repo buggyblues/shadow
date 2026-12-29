@@ -32,7 +32,7 @@ Run local hot reload against Docker infrastructure:
 pnpm dev
 ```
 
-`pnpm dev` starts PostgreSQL, Redis, and MinIO through Docker Compose, stops any compose-managed app
+`pnpm dev` starts PostgreSQL, Redis, and RustFS through Docker Compose, stops any compose-managed app
 containers that could occupy dev ports, then runs the server, web app, and admin app through package
 `dev` watchers.
 
@@ -67,7 +67,7 @@ Local service ports:
 | Web + website | `http://localhost:3000` |
 | Admin | `http://localhost:3001` |
 | API | `http://localhost:3002` |
-| MinIO Console | `http://localhost:9001` |
+| RustFS S3 | `http://localhost:9000` |
 
 ## Package Commands
 

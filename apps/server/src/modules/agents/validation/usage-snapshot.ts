@@ -27,7 +27,7 @@ export const usageSnapshotSchema = z
     cacheWriteTokens: count,
     totalTokens: count,
     providers: z.array(provider).max(20).default([]),
-    raw: z.record(z.unknown()).optional(),
+    raw: z.record(z.string(), z.unknown()).optional(),
     generatedAt: z
       .string()
       .datetime()

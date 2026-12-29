@@ -1,5 +1,5 @@
+import { useI18n } from '@rspress/core/runtime'
 import type { CSSProperties } from 'react'
-import { useI18n } from 'rspress/runtime'
 
 const DOCS_BASE = (
   (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) ||

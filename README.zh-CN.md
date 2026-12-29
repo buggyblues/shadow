@@ -68,7 +68,7 @@ docker compose up --build
 | 云电脑入口（需单独授权） | `http://localhost:3000/app/computers` |
 | 管理后台 | `http://localhost:3001` |
 | API | `http://localhost:3002` |
-| MinIO 控制台 | `http://localhost:9001` |
+| RustFS 对象存储 | `http://localhost:9000` |
 
 首次启动时可在用户表为空的情况下设置 `ADMIN_EMAIL` 和 `ADMIN_PASSWORD`，创建第一个运营管理员。首次登录后移除这两个设置。重启保留现有密码和角色。详见[运营账号初始化](docs/api/account-operations.md)。
 
@@ -85,7 +85,7 @@ pnpm dev
 数据库和服务辅助命令：
 
 ```bash
-pnpm compose:db      # PostgreSQL、Redis 和 MinIO
+pnpm compose:db      # PostgreSQL、Redis 和 RustFS
 pnpm compose:server  # 数据库服务和 API 服务
 pnpm compose:down
 ```
@@ -102,14 +102,14 @@ Web / CLI / SDK
            |          |        |
         Socket.IO   Redis   PostgreSQL
                                |
-                             MinIO
+                             RustFS
 
 website      Rspress 官网、社区发现和开放平台文档
 apps/cloud   沙盒、交互环境、Worker 和应用托管镜像
 packages/*   共享类型、SDK、CLI、OAuth 和 UI
 ```
 
-`apps/server` 是 API 和实时通信边界。Hono handler 调用 service，service 调用 DAO，DAO 通过 Drizzle 访问 PostgreSQL。Redis 处理临时状态和 pub/sub，MinIO 保存媒体和工作区对象。
+`apps/server` 是 API 和实时通信边界。Hono handler 调用 service，service 调用 DAO，DAO 通过 Drizzle 访问 PostgreSQL。Redis 处理临时状态和 pub/sub，RustFS 保存媒体和工作区对象。
 
 ## 仓库内容
 

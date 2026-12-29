@@ -1,9 +1,9 @@
 import { zValidator } from '@hono/zod-validator'
+import type { Hono } from 'hono'
 import { z } from 'zod'
 import type { AppContainer } from '../../bootstrap/services'
-import { commandKey } from '../../lib/economy-input'
 import { apiError } from '../../lib/api-error'
-import type { Hono } from 'hono'
+import { commandKey } from '../../lib/economy-input'
 
 const createOfferSchema = z.object({
   productId: z.string().uuid(),
@@ -16,7 +16,7 @@ const createOfferSchema = z.object({
   priceOverride: z.number().int().min(0).nullable().optional(),
   sellerBotUserId: z.string().uuid().nullable().optional(),
   status: z.enum(['draft', 'active', 'paused', 'archived']).optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 })
 
 const createDeliverableSchema = z.object({
@@ -28,7 +28,7 @@ const createDeliverableSchema = z.object({
   idempotencyKey: commandKey.optional(),
   senderBotUserId: z.string().uuid().nullable().optional(),
   messageTemplateKey: z.string().max(120).nullable().optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 })
 const messageMetadata = z
   .object({

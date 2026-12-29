@@ -24,7 +24,7 @@ The diagram and local ports below describe the full development stack. See [comp
                   |          |           |          |
                   |          |           |          +-- PostgreSQL
                   |          |           +------------- Redis
-                  |          +------------------------- MinIO
+                  |          +------------------------- RustFS
                   |
                   +-- Socket.IO gateways
                   +-- workspace revisions, compute grants, worker leases
@@ -44,7 +44,7 @@ Local Docker ports:
 | `server` | `3002` | REST API and Socket.IO |
 | `postgres` | `5432` | Primary database |
 | `redis` | `16379` | Cache, transient state, pub/sub support |
-| `minio` | `9000`, `9001` | S3-compatible object storage and console |
+| `objects` | `9000` | S3-compatible object storage |
 
 ## Workspace Structure
 
@@ -201,7 +201,7 @@ The admin console uses `/api/admin`, where the server verifies administrator acc
 |---|---|
 | Runtime | Node.js 22.14+, pnpm 10 |
 | Backend | Hono, Socket.IO, Awilix, Drizzle ORM, Zod, Pino |
-| Database/cache/storage | PostgreSQL 16, Redis 7, MinIO |
+| Database/cache/storage | PostgreSQL 16, Redis 7, RustFS |
 | Frontend | React 19, RSBuild, TanStack Router/Query, Zustand, Tailwind CSS 4 |
 | Cloud | PostgreSQL leases, private S3-compatible object storage, Docker workers |
 | Docs | Rspress, MDX, Mermaid |

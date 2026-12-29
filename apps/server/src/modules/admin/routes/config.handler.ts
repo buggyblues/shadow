@@ -57,8 +57,8 @@ export function createConfigHandler(container: AppContainer) {
           .regex(/^[a-z0-9-]+$/, 'Lowercase kebab-case only'),
         displayName: z.string().min(1),
         description: z.string().optional(),
-        jsonSchema: z.record(z.unknown()),
-        uiSchema: z.record(z.unknown()).optional(),
+        jsonSchema: z.record(z.string(), z.unknown()),
+        uiSchema: z.record(z.string(), z.unknown()).optional(),
       }),
     ),
     async (c) => {
@@ -97,8 +97,8 @@ export function createConfigHandler(container: AppContainer) {
       z.object({
         displayName: z.string().min(1).optional(),
         description: z.string().optional(),
-        jsonSchema: z.record(z.unknown()).optional(),
-        uiSchema: z.record(z.unknown()).optional(),
+        jsonSchema: z.record(z.string(), z.unknown()).optional(),
+        uiSchema: z.record(z.string(), z.unknown()).optional(),
       }),
     ),
     async (c) => {
@@ -171,7 +171,7 @@ export function createConfigHandler(container: AppContainer) {
     zValidator(
       'json',
       z.object({
-        data: z.union([z.record(z.unknown()), z.array(z.unknown())]),
+        data: z.union([z.record(z.string(), z.unknown()), z.array(z.unknown())]),
         env: z.enum(['dev', 'staging', 'prod']).optional(),
       }),
     ),

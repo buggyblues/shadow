@@ -19,17 +19,11 @@ services:
       service: redis
     ports: []
 
-  minio:
+  objects:
     extends:
       file: ./docker-compose.yml
-      service: minio
+      service: objects
     ports: []
-    healthcheck:
-      test: [ "CMD", "mc", "ready", "local" ]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-      start_period: 30s
 
   ci-tests:
     build:
@@ -46,13 +40,13 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      minio:
+      objects:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql://shadow:shadow@postgres:5432/shadow
       REDIS_URL: redis://redis:6379
       SHADOWOB_DISABLE_RATE_LIMITS: ${SHADOWOB_DISABLE_RATE_LIMITS:-false}
-      MINIO_ENDPOINT: minio
+      MINIO_ENDPOINT: objects
       MINIO_PORT: 9000
       MINIO_USE_SSL: false
       MINIO_ACCESS_KEY: minioadmin
@@ -107,4 +101,4 @@ services:
 volumes:
   pg_data:
   redis_data:
-  minio_data:
+  objects_data:

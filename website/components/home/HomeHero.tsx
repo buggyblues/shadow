@@ -1,3 +1,4 @@
+import { useI18n } from '@rspress/core/runtime'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { Pause, Play } from 'lucide-react'
@@ -10,7 +11,6 @@ import {
   useRef,
   useState,
 } from 'react'
-import { useI18n } from 'rspress/runtime'
 import { ORCHESTRA_PLAYERS, type OrchestraNote } from '../../data/orchestra'
 import { useOrchestraAudio } from '../../hooks/useOrchestraAudio'
 import { TypingSlogan } from './primitives/TypingSlogan'

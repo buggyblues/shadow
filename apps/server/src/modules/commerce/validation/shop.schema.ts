@@ -9,7 +9,7 @@ export const updateShopSchema = z.object({
   logoUrl: z.string().nullable().optional(),
   bannerUrl: z.string().nullable().optional(),
   visibility: z.enum(['private', 'login_required', 'public']).optional(),
-  settings: z.record(z.unknown()).optional(),
+  settings: z.record(z.string(), z.unknown()).optional(),
 })
 
 /* ═══════════════ Category ═══════════════ */
@@ -58,21 +58,18 @@ const entitlementConfigListSchema = z.union([
   z.array(entitlementConfigSchema).min(1).max(24),
 ])
 
-export const createProductSchema = z.object({
+const productFields = z.object({
   idempotencyKey: commandKey.optional(),
   name: z.string().trim().min(1).max(200),
   slug: z.string().trim().min(1).max(200),
-  type: z.enum(['physical', 'entitlement']).optional().default('physical'),
-  billingMode: z
-    .enum(['one_time', 'fixed_duration', 'subscription'])
-    .optional()
-    .default('one_time'),
-  status: z.enum(['draft', 'active', 'archived']).optional().default('draft'),
+  type: z.enum(['physical', 'entitlement']),
+  billingMode: z.enum(['one_time', 'fixed_duration', 'subscription']),
+  status: z.enum(['draft', 'active', 'archived']),
   description: z.string().optional(),
   summary: z.string().max(500).optional(),
-  basePrice: z.number().int().min(0).max(100000000).optional().default(0),
-  specNames: z.array(z.string().min(1).max(100)).max(24).optional().default([]),
-  tags: z.array(z.string().min(1).max(80)).max(20).optional().default([]),
+  basePrice: z.number().int().min(0).max(100000000),
+  specNames: z.array(z.string().min(1).max(100)).max(24),
+  tags: z.array(z.string().min(1).max(80)).max(20),
   globalPublic: z.boolean().optional(),
   categoryId: z.string().uuid().optional(),
   entitlementConfig: entitlementConfigListSchema.optional(),
@@ -80,7 +77,17 @@ export const createProductSchema = z.object({
   skus: z.array(skuItemSchema).max(250).optional(),
 })
 
-export const updateProductSchema = createProductSchema.partial().extend({
+// Only creation supplies defaults. A partial edit must preserve omitted fields.
+export const createProductSchema = productFields.extend({
+  type: productFields.shape.type.default('physical'),
+  billingMode: productFields.shape.billingMode.default('one_time'),
+  status: productFields.shape.status.default('draft'),
+  basePrice: productFields.shape.basePrice.default(0),
+  specNames: productFields.shape.specNames.default([]),
+  tags: productFields.shape.tags.default([]),
+})
+
+export const updateProductSchema = productFields.partial().extend({
   expectedUpdatedAt: z.string().datetime().optional(),
   categoryId: z.string().uuid().nullable().optional(),
   summary: z.string().max(500).nullable().optional(),

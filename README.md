@@ -74,7 +74,7 @@ Open:
 | Cloud computers (requires authorization) | `http://localhost:3000/app/computers` |
 | Admin | `http://localhost:3001` |
 | API | `http://localhost:3002` |
-| MinIO Console | `http://localhost:9001` |
+| RustFS S3 | `http://localhost:9000` |
 
 For the first operator, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` before starting with an empty users table. Remove the settings after the first login. Restarting preserves existing passwords and roles. See [operator setup](docs/api/account-operations.md).
 
@@ -91,7 +91,7 @@ pnpm dev
 Database and service helpers:
 
 ```bash
-pnpm compose:db      # PostgreSQL, Redis, and MinIO
+pnpm compose:db      # PostgreSQL, Redis, and RustFS
 pnpm compose:server  # database services plus the API service
 pnpm compose:down
 ```
@@ -108,7 +108,7 @@ Web / CLI / SDKs
           |          |         |
        Socket.IO   Redis    PostgreSQL
                               |
-                            MinIO
+                            RustFS
 
 website      Rspress public website, community discovery, and platform docs
 apps/cloud   Sandbox, interactive, worker and hosted app images
@@ -116,7 +116,7 @@ packages/*   shared types, SDKs, CLI, OAuth and UI
 ```
 
 `apps/server` is the API and realtime boundary. Hono handlers call services, services call DAOs, and
-DAOs use Drizzle against PostgreSQL. Redis handles transient state and pub/sub. MinIO stores media
+DAOs use Drizzle against PostgreSQL. Redis handles transient state and pub/sub. RustFS stores media
 and workspace objects.
 
 ## Repository map

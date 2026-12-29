@@ -55,7 +55,7 @@ async function runOrExit(command, args) {
 }
 
 async function startServerStack() {
-  return run('docker', ['compose', 'up', '-d', '--build', 'postgres', 'redis', 'minio', 'server'])
+  return run('docker', ['compose', 'up', '-d', '--build', 'postgres', 'redis', 'objects', 'server'])
 }
 
 function isDockerNoSpace(result) {

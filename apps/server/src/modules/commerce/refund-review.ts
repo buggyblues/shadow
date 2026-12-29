@@ -1,26 +1,26 @@
 import { zValidator } from '@hono/zod-validator'
-import { lockMerchant } from './merchant-policy'
-import { pageQuery } from '../../lib/economy-input'
-import { sessionActor } from '../../security/actor'
-import { lockEconomyAccount, requireEconomyActivity } from '../../security/economy-account'
-import { and, eq, desc, or } from 'drizzle-orm'
+import { and, desc, eq, or } from 'drizzle-orm'
 import type { Hono } from 'hono'
 import { z } from 'zod'
 import type { AppContainer } from '../../bootstrap/services'
 import {
-  entitlementForceMajeureRequests as requests,
   entitlements,
   orders,
+  entitlementForceMajeureRequests as requests,
   settlementLines,
 } from '../../db/schema'
 import { apiError } from '../../lib/api-error'
+import { pageQuery } from '../../lib/economy-input'
+import { sessionActor } from '../../security/actor'
+import { lockEconomyAccount, requireEconomyActivity } from '../../security/economy-account'
 import { operatorOnly } from '../identity/authorization'
+import { lockMerchant } from './merchant-policy'
 import { refundPaidOrder, singleGrantOrder } from './order-funds'
 
 const submission = z
   .object({
     reason: z.string().trim().min(1).max(4000),
-    evidence: z.record(z.unknown()).optional(),
+    evidence: z.record(z.string(), z.unknown()).optional(),
   })
   .strict()
 const decision = z
