@@ -223,7 +223,31 @@ async function main(mode) {
           (e['SHADOW_' + k + '_USERS'] || '').split(',').filter((s) => s.trim()).length,
         ]),
       )
-      await line({ ...stats, grants })
+      const users = (key) =>
+        (e['SHADOW_' + key + '_USERS'] || '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .sort()
+      const actors = users('ACCESS')
+      let desktop
+      if (actors.length) {
+        const routes = Object.entries(JSON.parse(e.SHADOW_ACCESS_ROUTES || '{}'))
+        const same = equal(actors, users('SANDBOX')) && equal(actors, users('SANDBOX_CODE'))
+        const [node, url] = routes[0] || []
+        const valid =
+          routes.length === 1 &&
+          url === e.SHADOW_ACCOUNT_ORIGIN.replace(/^https:/, 'wss:') + '/access'
+        const [state] = valid
+          ? await db`select exists (
+          select 1 from cloud_access_nodes where daemon=${node} and slots>0
+          and expires_at>clock_timestamp() and users_allowed @> ${db.json(actors)}::jsonb
+          and users_allowed <@ ${db.json(actors)}::jsonb) as online`
+          : []
+        if (same && state?.online)
+          desktop = createHash('sha256').update(actors.join(',')).digest('hex')
+      }
+      await line({ ...stats, grants, desktop })
     }
   } finally {
     await db.end({ timeout: 2 })

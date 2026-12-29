@@ -1,5 +1,17 @@
 {
  admin off
+ # Access tickets travel as a short-lived WebSocket subprotocol. Never include
+ # request metadata (even on failed upgrades) in the default error logger.
+ log default {
+   format filter {
+     wrap json
+     fields {
+       request>headers delete
+       request>uri delete
+       resp_headers delete
+     }
+   }
+ }
  {$TLS_OPTION}
 }
 (platform) {
@@ -37,6 +49,21 @@
  }
 }
 https://{$API_HOST} {
+ # This endpoint is a data channel only. Keep the worker's local tools protocol
+ # private, and leave authorization and ticket consumption to the access worker.
+ @desktop {
+   method GET
+   path /access
+   header Upgrade websocket
+   header_regexp Sec-WebSocket-Protocol ^binary,[\t\x20]*shadow\.[a-f0-9]+$
+ }
+ route /access {
+   reverse_proxy @desktop unix//run/ninoid-access/access.sock {
+     header_up -Cookie
+     header_up -Authorization
+   }
+   respond 403
+ }
  import platform {$API_HOST} mounted
 }
 (hub) {

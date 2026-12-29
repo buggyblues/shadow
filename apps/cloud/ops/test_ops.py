@@ -14,6 +14,7 @@ import drill
 import monitor
 import ninoid
 import schedule
+import probes
 
 
 class OperatorTest(unittest.TestCase):
@@ -40,6 +41,26 @@ class OperatorTest(unittest.TestCase):
         common.atomic(folder / 'summary.json', data)
         common.atomic(self.site.base / 'backup.json', {'ok':True, 'id':name, 'started':stamp})
         return folder
+
+    def test_optional_desktop_policy_requires_an_exact_live_allowlist(self):
+        stats = {'grants': {'ACCESS': 0, 'WORKSPACE': 2}}
+        self.assertTrue(probes.check_desktop(self.site.base, stats))
+        stats['grants'].update(ACCESS=2, SANDBOX=2, SANDBOX_CODE=2)
+        self.assertFalse(probes.check_desktop(self.site.base, stats))
+        allow = self.site.base / 'desktop-users'
+        allow.write_text('b,a')
+        allow.chmod(0o600)
+        self.assertFalse(probes.check_desktop(self.site.base, stats))
+        stats['desktop'] = probes.sha256(b'a,b').hexdigest()
+        self.assertTrue(probes.check_desktop(self.site.base, stats))
+        allow.chmod(0o644)
+        self.assertFalse(probes.check_desktop(self.site.base, stats))
+        allow.chmod(0o600)
+        allow.write_text('a,c')
+        self.assertFalse(probes.check_desktop(self.site.base, stats))
+        allow.write_text('a,b')
+        stats['grants']['APP'] = 1
+        self.assertFalse(probes.check_desktop(self.site.base, stats))
 
     def test_slots_include_gateway_not_objects_volume(self):
         (self.root / 'compose.yaml').write_text('name: ninoid\nservices:\n  db:\n  objects:\n  accounts-b:\n  creative:\n  gateway:\nvolumes:\n  objects:\n')

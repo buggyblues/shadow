@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { closeDatabaseConnections, db } from '../src/db'
+import { listenForAccess } from '../src/lib/access-listener'
 import { docker } from '../src/lib/harness-docker'
 import { accessGateway } from '../src/ws/computer-access.gateway'
 
@@ -25,15 +26,7 @@ const gateway = accessGateway(
     .max(64)
     .parse(env.SHADOW_ACCESS_SLOTS ?? 1),
 )
-gateway.server.listen(
-  z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(65535)
-    .parse(env.SHADOW_ACCESS_PORT ?? 3710),
-  '127.0.0.1',
-)
+listenForAccess(gateway.server)
 let stopping = false
 async function stop() {
   if (stopping) return

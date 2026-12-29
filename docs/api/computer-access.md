@@ -29,6 +29,16 @@ pnpm --filter @shadowob/server cloud:access
 3. 已有实例需同时满足 `desired=running`、`status=ready`、`ready=true`。从「进入桌面」或「打开终端」发起访问，验证签发返回 201、WebSocket 升级返回 101。核对代理的 Origin、路径和 Upgrade 转发。只在本机开发或受控 SSH 隧道两端使用回环地址，公网入口必须使用 WSS。不要直接暴露 VNC、Docker 或浏览器调试端口。
 4. 在终端执行 `pwd`，已开通开发盘时为 `/projects`，其他电脑为 `/work`。用文件侧栏和桌面打开 `/work` 中的同一份测试文件，验证切换、返回、重新进入和休眠唤醒。确认没有打开的通道后再检查空闲休眠。已发布的独立应用在桌面休眠期间仍应按各自权限提供服务。
 
+### 与 Compose 同机部署
+
+默认安装只提供存储。启用交互桌面时，使用与应用相同的提交构建桌面镜像和工作进程。以下说明适用于单台 Linux 主机、默认的 Ninoid Compose 项目和一个标准规格名额。
+
+1. 在构建机的仓库根目录执行 `sh apps/cloud/deploy/package-access.sh <新目录>`，将完整产物发送到同版本服务器。镜像使用上面的构建命令，保留不可变的镜像 ID。
+2. 在服务目录创建仅运行用户可访问的 `access-wire` 目录（0700）。在 `ops-data/desktop-users` 写入明确批准的用户 UUID，以英文逗号分隔，权限 0600。这个文件同时限定交互节点和监控的预期名单。没有名单时监控仍会拒绝计算授权。
+3. 使用有 Docker 权限的专用运维用户，以 Node 24 启动 `node access-node.mjs <服务目录的绝对路径> <镜像 ID>`。工作进程使用内部存储网络。进程只监听私有的 `access-wire/access.sock`，网关只读挂载该目录。由宿主服务管理器负责重启，停止时至少等待 40 秒让会话保存完成。重建存储容器后要重启工作进程以更新内部地址。不要将 Docker socket 交给对外服务或来宾。
+4. 在站点环境将 `SHADOW_ACCESS_DIRECTORY` 指向以上套接字目录，三个计算授权列表均设为已批准的 UUID，并设置 `SHADOW_ACCESS_ROUTES` 为从本机 daemon ID 到 API 域名下 `wss://<API_HOST>/access` 的映射。发布匹配的账号服务和网关。不要附加应用托管或 Bot 运行授权。
+5. 验证浏览器与安装包中的登录账号可以启动桌面、访问终端、返回详情和休眠，未授权账号只能使用存储。探针会同时校验授权、路由和节点租期。下线时先正常休眠并检查保存结果，再撤销名单、路由和计算授权，最后停止进程。
+
 ### 代理日志
 
 WebSocket 使用 `Sec-WebSocket-Protocol` 传递一次性票据。握手被拒时，反向代理的错误日志也可能记录请求头。以下为已在 Caddy 2.11.9 验证的全局配置示例，合并到现有全局选项块。若启用站点访问日志、跟踪或外层负载均衡，也要逐层配置等效过滤。参见 [Caddy 全局日志](https://caddyserver.com/docs/caddyfile/options#log)和[日志字段过滤](https://caddyserver.com/docs/caddyfile/directives/log)。

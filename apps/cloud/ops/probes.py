@@ -1,5 +1,6 @@
 """Loopback HTTPS with production SNI and Docker/host probes. No outbound webhooks."""
 from http.client import HTTPConnection
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -9,6 +10,23 @@ import ssl
 import time
 
 from common import MIB, run
+
+
+def check_desktop(base, stats):
+    # Optional, protected and independent of the live accounts container.
+    # Until explicitly provisioned this installation is storage-only.
+    grants = stats['grants']
+    path = base / 'desktop-users'
+    if not path.exists():
+        return not any(v for k, v in grants.items() if k != 'WORKSPACE')
+    if path.is_symlink() or path.stat().st_mode & 0o077 or path.stat().st_uid != os.geteuid():
+        return False
+    actors = sorted(set(path.read_text().strip().split(',')))
+    if not all(actors) or any(grants.get(k) != len(actors) for k in ('SANDBOX', 'SANDBOX_CODE', 'ACCESS')):
+        return False
+    expected = sha256(','.join(actors).encode()).hexdigest()
+    return (stats.get('desktop') == expected and
+            not any(v for k, v in grants.items() if k not in ('WORKSPACE', 'SANDBOX', 'SANDBOX_CODE', 'ACCESS')))
 
 
 def https(authority, path, context):
@@ -103,7 +121,7 @@ def containers(site, services, previous, checks, metrics):
         metrics['pg_limit'] = stats['capacity']
         checks['postgres.capacity'] = stats['connections'] < stats['capacity'] * 0.85
         metrics['grants'] = stats['grants']
-        checks['policy.compute_disabled'] = not any(v for k, v in stats['grants'].items() if k != 'WORKSPACE')
+        checks['policy.compute'] = check_desktop(site.base, stats)
         checks['storage.authenticated'] = True
     except Exception:
         checks['storage.authenticated'] = False

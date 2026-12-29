@@ -134,11 +134,15 @@ services:
     volumes:
       - certs:/data
       - config:/config
+      # Empty by default. Interactive deployments supply a private directory
+      # containing only the access worker's Unix socket.
+      - ${SHADOW_ACCESS_DIRECTORY:-access}:/run/ninoid-access:ro
 volumes:
   postgres:
   objects:
   certs:
   config:
+  access:
 networks:
   web: {}
   storage:
