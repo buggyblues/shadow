@@ -5,7 +5,7 @@ import { installWorkspaceAccounting } from './fixtures/workspace-accounting'
 
 process.env.JWT_SECRET ??= 'workspace-permissions-test'
 const { accountFixture } = await import('./fixtures/account-site')
-const { createSandboxWorkspaceHandler, workspaceUsers } = await import(
+const { createSandboxWorkspaceHandler } = await import(
   '../src/modules/storage/routes/sandbox-workspace.handler'
 )
 const { createSandboxJobHandler } = await import(
@@ -20,12 +20,6 @@ const { createHostingHandler } = await import(
 const { platformAccounts } = await import('../src/middleware/platform-account')
 
 afterEach(() => vi.unstubAllEnvs())
-
-it('merges only nonempty storage and legacy sandbox grants', () => {
-  expect([...workspaceUsers(' , ', '')]).toEqual([])
-  expect([...workspaceUsers('a,b', ' b, c ,')]).toEqual(['a', 'b', 'c'])
-  expect([...workspaceUsers('', 'c')]).toEqual(['c'])
-})
 
 it('allows private storage with a live first-party session without granting execution', async () => {
   const origin = 'https://api.localhost'
@@ -57,7 +51,6 @@ it('allows private storage with a live first-party session without granting exec
     vi.stubEnv('SHADOW_WORKSPACE_BUCKET', '')
     vi.stubEnv('SHADOW_SANDBOX_USERS', '')
     vi.stubEnv('SHADOW_HARNESS_USERS', '')
-    vi.stubEnv('SHADOW_WORKSPACE_USERS', owner.id + ',' + peer.id)
     const app = new Hono()
     app.use('/api/*', platformAccounts(site.db, site.site))
     app.route('/api/cloud/sandbox-workspaces', createSandboxWorkspaceHandler(site.db))
@@ -79,17 +72,18 @@ it('allows private storage with a live first-party session without granting exec
     const path = root + '/' + workspaceId
     expect(await (await call(path)).json()).toMatchObject({ revision: 1, ...input })
     expect((await call(path, peer)).status).toBe(404)
-    expect((await call(root, other)).status).toBe(403)
+    expect((await call(root, other)).status).toBe(200)
+    expect((await call(root, { cookie: '', id: '' })).status).toBe(401)
     expect((await call('sandbox-jobs', owner, { task: 'text-stats', input: 'test' })).status).toBe(
       403,
     )
-    expect((await call('computers')).status).toBe(403)
+    expect((await call('computers/' + randomUUID() + '/runtime', owner, {})).status).toBe(403)
     expect((await call('hostings')).status).toBe(403)
     const edit = (revision: number, change: object, actor = owner) =>
       call(path + '/paths', actor, { revision, change })
     const folder = { action: 'mkdir', path: '旅行/草图' }
     expect((await edit(1, folder, peer)).status).toBe(404)
-    expect((await edit(1, folder, other)).status).toBe(403)
+    expect((await edit(1, folder, other)).status).toBe(404)
     expect(
       (
         await call(

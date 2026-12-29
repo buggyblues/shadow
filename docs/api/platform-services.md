@@ -79,25 +79,25 @@ Socket.IO 的 `project:changed` 只提醒客户端按当前权限重新加载项
 
 | 字段 | 含义 |
 | --- | --- |
-| `grants.workspaces` | 可管理个人持久工作区。仅开通存储时使用工作区列表和配额接口 |
+| `grants.workspaces` | 所有登录账号都可管理自己的私有工作区和配额 |
 | `grants.sandbox`、`grants.code` | 依次表示允许提交基础任务、允许执行 Node 与 Python |
-| `grants.computers` | 允许使用电脑控制面，包含关联持久工作区 |
+| `grants.computers` | 所有登录账号都可列出、创建和移除自己的停止状态电脑 |
 | `grants.launch` | 已获交互运行权限，已配置访问路由与工作区桶 |
 | `computerWorkerOnline` | 已允许启动，并有路由匹配、租约有效且接纳此账号的交互宿主机。实际启动还需满足容量和配额要求 |
 | `grants.apps`、`grants.harness` | 依次表示允许向已配置域名发布应用、允许访问独立 Harness 托管接口。可用版本和运行状态取决于托管目录与宿主机 |
 
-Hub 在仅有存储权限时展示私有工作区和配额。拥有电脑权限时，启动或唤醒还需 `grants.launch`、`computerWorkerOnline` 和控制面的 `canLaunch` 同时为真。客户端无需依靠试探资源接口的 403 响应判断授权。
+登录后即可管理工作区和自己的电脑。启动或唤醒还需 `grants.launch`、`computerWorkerOnline` 和控制面的 `canLaunch` 同时为真。客户端无需依靠试探资源接口的 403 响应判断授权。
 
 | 范围 | 服务端授权与依赖 |
 | --- | --- |
-| [私有工作区](sandbox-jobs.md#持久化工作区) | `SHADOW_WORKSPACE_USERS` 或 `SHADOW_SANDBOX_USERS`。二进制文件和大文件需要独立的 RustFS 桶 |
-| [基础任务](sandbox-jobs.md)与[电脑控制面](cloud-control.md) | `SHADOW_SANDBOX_USERS`。执行队列需要独立沙盒 Worker |
+| [私有工作区](sandbox-jobs.md#持久化工作区) | 登录账号默认可用。二进制文件和大文件需要独立的 RustFS 桶 |
+| [基础任务](sandbox-jobs.md)与[电脑运行操作](cloud-control.md) | `SHADOW_SANDBOX_USERS`。执行队列需要独立沙盒 Worker |
 | Node 和 Python | 在基础任务授权上增加 `SHADOW_SANDBOX_CODE_USERS`，API 与 Worker 都要配置 |
 | [独立 Harness](harness-hostings.md) | `SHADOW_HARNESS_USERS`、允许的 `SHADOW_HARNESS_RELEASES` 与协调器。绑定电脑还要满足控制面约束 |
 | [交互电脑](computer-access.md) | 在执行权限上增加 `SHADOW_ACCESS_USERS`、`SHADOW_ACCESS_ROUTES`、工作区桶和交互网关 |
 | [长期应用](workspace-apps.md) | 在执行权限上增加 `SHADOW_APP_USERS`、`SHADOW_APP_DOMAIN` 和独立应用宿主 |
 
-有设备会话但没有存储授权时，读取 `GET /api/cloud/sandbox-workspaces/quota/usage` 返回 403。获得存储授权后，请求不存在或属于他人的工作区返回 404。根据当前版本写入，版本过期返回 409。超出 `SHADOW_WORKSPACE_QUOTA_BYTES` 时上传返回 413，不产生新版本。配额、去重和历史保留见[存储规则](sandbox-jobs.md#配额和回收)。
+登录后读取 `GET /api/cloud/sandbox-workspaces/quota/usage` 可查看个人用量。请求不存在或属于他人的工作区返回 404。根据当前版本写入，版本过期返回 409。超出 `SHADOW_WORKSPACE_QUOTA_BYTES` 时上传返回 413，不产生新版本。配额、去重和历史保留见[存储规则](sandbox-jobs.md#配额和回收)。
 
 ## 创作、资源和托管
 

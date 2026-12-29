@@ -856,7 +856,15 @@ it('manages a workspace, sandbox and leased hosting as one owner-scoped computer
       },
       body: data ? JSON.stringify(data) : undefined,
     })
-  expect((await call('/', undefined, owner)).status).toBe(403)
+  const personal = await call('/', undefined, owner)
+  expect(personal.status).toBe(200)
+  expect(await personal.json()).toMatchObject({
+    canHost: false,
+    canRunCode: false,
+    canLaunch: false,
+    releases: [],
+  })
+  expect((await call('/', { name: 'denied', launch: true }, owner)).status).toBe(403)
   const pair = await Promise.all([call('/', { name: 'control' }), call('/', { name: 'control' })])
   expect(pair.map((r) => r.status).sort()).toEqual([200, 201])
   const { id, workspaceId } = (await pair[0]!.json()) as { id: string; workspaceId: string }

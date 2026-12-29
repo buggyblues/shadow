@@ -274,7 +274,7 @@ async function setup() {
     password: randomUUID(),
   })
   const actor = (await owner.me()).id
-  await assert.rejects(owner.getComputerControl(), { status: 403 })
+  assert.equal((await owner.getComputerControl()).canLaunch, false)
   await stop(initial)
   const grants = {
     ...env,

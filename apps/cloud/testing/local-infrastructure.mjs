@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { randomUUID } from 'node:crypto'
-import { request } from 'node:https'
 import { execFileSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { request } from 'node:https'
+import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
-import { setTimeout as delay } from 'node:timers/promises'
 import { ShadowPlatformClient } from '../../../packages/sdk/dist/platform-browser.js'
-import { verifyWorkspace, verifyLocalExecution } from './workspace-services.mjs'
+import { verifyLocalExecution, verifyWorkspace } from './workspace-services.mjs'
 
 const {
   NINOID_LOCAL_ROOT: cwd,
@@ -101,7 +101,6 @@ assert.equal(
   accountImage,
 )
 const fields = [
-  'SHADOW_WORKSPACE_USERS',
   'SHADOW_SANDBOX_USERS',
   'SHADOW_SANDBOX_CODE_USERS',
   'SHADOW_HARNESS_USERS',
@@ -192,14 +191,13 @@ try {
   for (const client of [owner, peer]) {
     await client.signUp(client === owner ? primary : credentials())
     signedIn.push(client)
-    await assert.rejects(client.getSandboxUsage(), denied)
+    await client.getSandboxUsage()
+    assert.equal((await client.getComputerControl()).canLaunch, false)
   }
-  const actor = (await owner.me()).id,
-    second = (await peer.me()).id
+  const actor = (await owner.me()).id
   const quota = 3 * 1024 * 1024
   changed = true
   await reload({
-    SHADOW_WORKSPACE_USERS: actor + ',' + second,
     SHADOW_WORKSPACE_QUOTA_BYTES: String(quota),
   })
   const work = await verifyWorkspace(owner, peer, actor, 'QA-' + id, 2 * 1024 * 1024 + 17)
@@ -234,7 +232,7 @@ try {
       'Python and TypeScript cookie sessions, streamed binary round trip and cross-workspace deduplication passed',
     )
   }
-  await assert.rejects(owner.getComputerControl(), denied)
+  assert.equal((await owner.getComputerControl()).canLaunch, false)
   await assert.rejects(owner.listHostings(), denied)
   await assert.rejects(
     owner.submitSandboxJob({ task: 'text-stats', input: 'test' }, randomUUID()),
@@ -253,7 +251,6 @@ try {
       owner,
       peer,
       actor,
-      second,
       work,
       reload,
       verifyLocalExecution,
@@ -266,7 +263,8 @@ try {
     await Promise.all(
       signedIn.map(async (client) => {
         try {
-          await assert.rejects(client.getSandboxUsage(), denied)
+          await client.getSandboxUsage()
+          assert.equal((await client.getComputerControl()).canLaunch, false)
         } finally {
           await client.signOut()
         }
@@ -274,5 +272,5 @@ try {
       }),
     )
   }
-  console.log('Local grants and sessions revoked')
+  console.log('Local configuration restored and sessions revoked')
 }

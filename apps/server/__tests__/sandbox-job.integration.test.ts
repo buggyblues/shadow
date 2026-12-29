@@ -1,4 +1,3 @@
-import { installComputeOwners } from './fixtures/compute-owners'
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'
@@ -14,6 +13,7 @@ import {
   reapAbandonedJobs,
   type SandboxRunner,
 } from '../src/modules/compute/services/sandbox-job.service'
+import { installComputeOwners } from './fixtures/compute-owners'
 import { installWorkspaceAccounting } from './fixtures/workspace-accounting'
 
 process.env.JWT_SECRET ??= 'test-sandbox-only'
@@ -272,7 +272,7 @@ const { createSandboxWorkspaceHandler } = await import(
   '../src/modules/storage/routes/sandbox-workspace.handler'
 )
 const other = randomUUID()
-const workspaces = withDevices(db, createSandboxWorkspaceHandler(db, owner + ',' + other))
+const workspaces = withDevices(db, createSandboxWorkspaceHandler(db))
 const jobApi = withDevices(db, createSandboxJobHandler(db, owner + ',' + other, [owner, other]))
 function request(path: string, body?: unknown, userId = owner, job = false) {
   return (job ? jobApi : workspaces).request('/' + path, {

@@ -27,7 +27,7 @@ export async function verifyWorkspace(owner, peer, expectedOwner, label, size = 
     () => 200,
     (e) => e.status,
   )
-  assert.ok([403, 404].includes(peerStatus))
+  assert.equal(peerStatus, 404)
   assert.equal(
     (
       await owner.uploadSandboxFile(

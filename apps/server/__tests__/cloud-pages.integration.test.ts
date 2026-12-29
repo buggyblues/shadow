@@ -1,15 +1,15 @@
 import { execFile } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { resolve } from 'node:path'
 import { serve } from '@hono/node-server'
 import { ShadowClient } from '@shadowob/sdk'
-import { installComputeOwners } from './fixtures/compute-owners'
-import { randomUUID } from 'node:crypto'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { Hono } from 'hono'
 import postgres from 'postgres'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import * as schema from '../src/db/schema'
+import { installComputeOwners } from './fixtures/compute-owners'
 import { installWorkspaceAccounting } from './fixtures/workspace-accounting'
 
 process.env.JWT_SECRET ??= 'test-cloud-pages'
@@ -39,7 +39,7 @@ const owner = randomUUID(),
 const keys = Array.from({ length: 103 }, () => randomUUID()).sort()
 const allowed = owner + ',' + peer
 const api = new Hono().basePath('/api/cloud')
-api.route('/sandbox-workspaces', withDevices(db, createSandboxWorkspaceHandler(db, allowed)))
+api.route('/sandbox-workspaces', withDevices(db, createSandboxWorkspaceHandler(db)))
 api.route('/hostings', withDevices(db, createHostingHandler(db, allowed)))
 api.route('/computers', withDevices(db, createComputerControlHandler(db, allowed, '')))
 const get = (path: string, userId = owner) =>

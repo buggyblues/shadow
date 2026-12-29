@@ -7,7 +7,6 @@ import { z } from 'zod'
 import type { Database } from '../../../db'
 import { sandboxSnapshots as snapshots } from '../../../db/schema'
 import { resourcePage } from '../../../lib/cloud-pagination'
-import { workspaceUsers } from '../../../lib/cloud-users'
 import { files, revision } from '../../../lib/sandbox-contract'
 import { maxTransfer, validTree, workspacePath } from '../../../lib/workspace-limits'
 import {
@@ -46,9 +45,7 @@ const fields = {
   createdAt: snapshots.createdAt,
 }
 
-export { workspaceUsers }
-
-export function createSandboxWorkspaceHandler(db: Database, allowed?: string) {
+export function createSandboxWorkspaceHandler(db: Database) {
   const h = new Hono()
   h.onError((err, c) => {
     if (err instanceof PathConflict)
@@ -60,11 +57,9 @@ export function createSandboxWorkspaceHandler(db: Database, allowed?: string) {
     if (err instanceof WorkspaceStorageError) return c.json({ error: 'storage_error' }, 503)
     throw err
   })
-  const users = allowed === undefined ? workspaceUsers() : workspaceUsers(allowed, '')
   h.use('*', authMiddleware)
   h.use('*', async (c, next) => {
-    if (c.get('actor').kind !== 'user' || !users.has(c.get('user').userId))
-      return c.json({ error: 'sandbox_disabled' }, 403)
+    if (c.get('actor').kind !== 'user') return c.json({ error: 'sandbox_disabled' }, 403)
     c.header('Cache-Control', 'no-store')
     await next()
   })

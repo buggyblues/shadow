@@ -85,7 +85,7 @@ export async function platformSite(
     'cloud_sandbox_jobs',
   ]
   // Actual actor IDs only exist after registering the isolated accounts.
-  let grants = cloudGrants('', '', '')
+  let grants = cloudGrants('', '')
   const site = await accountFixture(
     origin,
     tables,
@@ -146,18 +146,14 @@ export async function platformSite(
       displayName: 'Maya',
       password: env.SHADOW_TEST_TEAM_PASSWORD ?? randomUUID(),
     })
-    const files =
-      env.SHADOW_TEST_STORAGE_PASSWORD &&
-      (await site.auth.register({
+    if (env.SHADOW_TEST_STORAGE_PASSWORD) {
+      await site.auth.register({
         email: 'storage@example.test',
         displayName: 'Fern',
         password: env.SHADOW_TEST_STORAGE_PASSWORD,
-      }))
-    const storageOwner = files ? files.user.id : ''
-    site.app.route(
-      '/api/cloud/sandbox-workspaces',
-      createSandboxWorkspaceHandler(site.db, [second.user.id, storageOwner].join(',')),
-    )
+      })
+    }
+    site.app.route('/api/cloud/sandbox-workspaces', createSandboxWorkspaceHandler(site.db))
     const s3Scheme = env.MINIO_USE_SSL === 'true' ? 'https' : 'http'
     const s3Port = env.MINIO_PORT ? ':' + env.MINIO_PORT : ''
     const service = spawn(process.execPath, ['apps/cloud-runtime/start.ts'], {
@@ -225,7 +221,7 @@ export async function platformSite(
         site.app.route('/api/cloud/hostings', createHostingHandler(site.db, operator, catalog))
         site.app.route('/api/cloud/sandbox-jobs', createSandboxJobHandler(site.db, operator))
       }
-      grants = cloudGrants(second.user.id, operator ?? '', storageOwner)
+      grants = cloudGrants(second.user.id, operator ?? '')
       site.app.route(
         '/api/cloud/computers',
         createComputerControlHandler(site.db, second.user.id, operator),

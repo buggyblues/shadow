@@ -1,19 +1,17 @@
 import { sql } from 'drizzle-orm'
 import type { Database } from '../../../db'
 import { applicationZone } from '../../../lib/application-contract'
-import { cloudUsers, workspaceUsers } from '../../../lib/cloud-users'
+import { cloudUsers } from '../../../lib/cloud-users'
 import { codeUsers } from '../../../lib/sandbox-contract'
 import { workspaceBucket } from '../../../lib/workspace-objects'
 import { accessRoutes } from './computer-access.service'
 
-// The account and resource handlers must agree on grants. These are deployment
-// settings, independent of platform roles and project membership.
+// The account and resource handlers must agree on grants. All users manage
+// private storage and stopped computers. Execution requires separate grants.
 export function cloudGrants(
   allowed = process.env.SHADOW_SANDBOX_USERS ?? '',
   operators = process.env.SHADOW_HARNESS_USERS ?? '',
-  workspaces = process.env.SHADOW_WORKSPACE_USERS ?? '',
 ) {
-  const storage = workspaceUsers(allowed, workspaces)
   const access = cloudUsers(allowed)
   const hosting = cloudUsers(operators)
   const programmers = new Set(codeUsers())
@@ -26,10 +24,10 @@ export function cloudGrants(
   const canAccess = (id: string) => routes.size > 0 && interactive.has(id) && canRunCode(id)
   const canLaunch = (id: string) => canAccess(id) && !!workspaceBucket()
   const grants = (id: string) => ({
-    workspaces: storage.has(id),
+    workspaces: true,
     sandbox: access.has(id),
     code: canRunCode(id),
-    computers: access.has(id),
+    computers: true,
     launch: canLaunch(id),
     apps: canPublish(id),
     harness: hosting.has(id),

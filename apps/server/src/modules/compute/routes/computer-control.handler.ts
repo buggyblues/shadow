@@ -103,15 +103,7 @@ export function createComputerControlHandler(
   h.use('*', authMiddleware)
   h.use('*', async (c, next) => {
     c.header('Cache-Control', 'no-store')
-    if (
-      c.req.method === 'GET' &&
-      c.req.path.endsWith('/rooms') &&
-      c.get('actor').kind === 'user' &&
-      !access.has(c.get('user').userId)
-    )
-      return c.json({ rooms: [] })
-    if (c.get('actor').kind !== 'user' || !access.has(c.get('user').userId))
-      return c.json({ error: 'sandbox_disabled' }, 403)
+    if (c.get('actor').kind !== 'user') return c.json({ error: 'sandbox_disabled' }, 403)
     await next()
   })
   h.use('*', bodyLimit({ maxSize: 32768 }))
@@ -119,21 +111,11 @@ export function createComputerControlHandler(
     if (err instanceof WorkspaceStorageError) return c.json({ error: 'storage_error' }, 503)
     throw err
   })
-  h.route(
-    '/',
-    createTriggerHandler(db, (id) => (canAgent(id) ? native : undefined)),
-  )
-  h.route('/', createApplicationApprovalHandler(db, canAgent))
-  h.route('/', privateHomeControl(db))
-  h.route(
-    '/',
-    studioBotControl(db, catalog, (user) => hosting.has(user) && canRunCode(user)),
-  )
   h.get('/', async (c) => {
     const page = resourcePage(c.req.queries(), z.string().uuid())
     if (!page) return c.json({ error: 'invalid_request' }, 400)
     const owner = c.get('user').userId
-    const canHost = hosting.has(owner)
+    const canHost = access.has(owner) && hosting.has(owner)
     const view = await db.transaction((tx) => resources(tx, owner, canHost, page), {
       isolationLevel: 'repeatable read',
       accessMode: 'read only',
@@ -144,7 +126,7 @@ export function createComputerControlHandler(
       canAccess: canAccess(owner),
       canLaunch: canLaunch(owner),
       canPublish: canPublish(owner),
-      ...(library?.enabled(owner) && { appLibrary: true }),
+      ...(access.has(owner) && library?.enabled(owner) && { appLibrary: true }),
       canRunCode: canRunCode(owner),
       releases: canHost ? releases : [],
       usage: view.usage,
@@ -239,6 +221,190 @@ export function createComputerControlHandler(
       return c.json({ id, workspaceId }, 201)
     })
   })
+  h.on('POST', ['/:id/actions', '/:id/agent/actions'], async (c) => {
+    const agent = c.req.path.endsWith('/agent/actions')
+    const userId = c.get('user').userId
+    const id = c.req.param('id')
+    const parsed = computerAction.safeParse(await c.req.json().catch(() => null))
+    if (!parsed.success || !z.string().uuid().safeParse(id).success)
+      return c.json({ error: 'invalid_request' }, 400)
+    const data = parsed.data
+    if (!access.has(userId) && (agent || data.action !== 'destroy'))
+      return c.json({ error: 'sandbox_disabled' }, 403)
+    return db.transaction(async (tx) => {
+      const [computer] = await tx
+        .select()
+        .from(computers)
+        .where(and(eq(computers.id, id), eq(computers.userId, userId)))
+        .for('update')
+      if (!computer?.workspaceId) return c.json({ error: 'not_found' }, 404)
+      if (computer.destroyedAt) return c.json({ error: 'destroyed' }, 410)
+      const [machine] = await tx
+        .select()
+        .from(workstations)
+        .where(eq(workstations.computerId, id))
+        .for('update')
+      if (agent && ((!machine && !computer.agentEnabled) || data.action === 'destroy'))
+        return c.json({ error: 'invalid_agent_action' }, 409)
+      if (machine && !agent) {
+        if (machine.generation !== data.generation)
+          return c.json({ error: 'stale_generation' }, 409)
+        if (data.action !== 'destroy') {
+          if (!canLaunch(userId) && data.action !== 'stop')
+            return c.json({ error: 'runtime_disabled' }, 403)
+          if (!(await applyCommand(tx, machine, data)))
+            return c.json({ error: 'invalid_transition' }, 409)
+          return c.json({ id, generation: machine.generation + 1, action: data.action }, 202)
+        }
+        // Previous clients promise to keep the workspace. A development
+        // drive is separate and must be explicitly included in the confirmation.
+        if (machine.privateDriveId && data.deleteDrive !== true)
+          return c.json({ error: 'drive_confirmation_required' }, 409)
+        if (machine.phase !== 'stopped' || machine.token)
+          return c.json({ error: 'not_stopped' }, 409)
+      }
+      if (computer.hostingId && !hosting.has(userId))
+        return c.json({ error: 'hosting_disabled' }, 403)
+      const [host] = computer.hostingId
+        ? await tx
+            .select()
+            .from(hostings)
+            .where(and(eq(hostings.id, computer.hostingId), eq(hostings.userId, userId)))
+            .for('update')
+        : []
+      if (computer.hostingId && !host) return c.json({ error: 'not_found' }, 404)
+      if (host) {
+        const [studio] =
+          await tx.execute(sql`select 1 from cloud_studio_hostings where hosting_id=${host.id}
+          and (revoked_at is not null or ${data.action} in ('destroy','resize'))`)
+        if (studio) return c.json({ error: 'project_agent_managed' }, 409)
+      }
+      if ((!machine || agent) && (host?.generation ?? 0) !== data.generation)
+        return c.json({ error: 'stale_generation' }, 409)
+      const [lease] = host
+        ? await tx
+            .select({ id: harnessLeases.hostingId })
+            .from(harnessLeases)
+            .where(eq(harnessLeases.hostingId, host.id))
+        : []
+      const offline =
+        !host || (!host.daemon && !lease && host.phase === 'stopped' && host.desired === 'stopped')
+      const generation = data.generation + 1
+      if (
+        computer.agentEnabled &&
+        ['stop', 'sleep', 'destroy'].includes(data.action) &&
+        (await pendingTurns(tx, id))
+      )
+        return c.json({ error: 'agent_busy' }, 409)
+      if (data.action === 'destroy') {
+        if (computer.app) return c.json({ error: 'app_published' }, 409)
+        if (!offline) return c.json({ error: 'not_stopped' }, 409)
+        if (await studioComputerBusy(tx, id)) return c.json({ error: 'project_agent_managed' }, 409)
+        // Keep the original receipt and workspace. Never cascade into other jobs.
+        await lockOwner(tx, userId)
+        const [busy] = await tx
+          .select({ id: sandboxJobs.id })
+          .from(sandboxJobs)
+          .where(
+            and(
+              eq(sandboxJobs.userId, userId),
+              inArray(sandboxJobs.status, ['queued', 'running']),
+              sql`lower(${sandboxJobs.workspace}->>'workspaceId')=${computer.workspaceId}`,
+            ),
+          )
+          .limit(1)
+        if (busy) return c.json({ error: 'active_jobs' }, 409)
+        await tx
+          .update(computers)
+          .set({ destroyedAt: sql`now()`, hostingId: null, seedRevision: null })
+          .where(eq(computers.id, id))
+        await tx.delete(agentTriggers).where(eq(agentTriggers.computerId, id))
+        if (machine) await tx.delete(workstations).where(eq(workstations.computerId, id))
+        if (host) {
+          await tx
+            .delete(harnessCheckpoints)
+            .where(
+              and(eq(harnessCheckpoints.hostingId, host.id), eq(harnessCheckpoints.userId, userId)),
+            )
+          await tx.delete(hostingRevisions).where(eq(hostingRevisions.hostingId, host.id))
+          await tx.delete(hostings).where(eq(hostings.id, host.id))
+        }
+        return c.json({ id, generation, action: data.action })
+      }
+      if (!host) return c.json({ error: 'hosting_required' }, 409)
+      if (data.action === 'restart') return c.json({ error: 'runtime_required' }, 409)
+      if (data.action === 'resize') {
+        if (!offline) return c.json({ error: 'not_stopped' }, 409)
+        await tx
+          .update(hostings)
+          .set({ ...data.spec, generation })
+          .where(eq(hostings.id, host.id))
+        return c.json({ id, generation, action: data.action })
+      }
+      const starting = data.action === 'start' || data.action === 'wake'
+      if (starting) {
+        if (computer.agentEnabled && !canAgent(userId))
+          return c.json({ error: 'agent_disabled' }, 403)
+        if (!offline || host.sleeping !== (data.action === 'wake'))
+          return c.json({ error: 'invalid_transition' }, 409)
+        const [version] = await tx
+          .select()
+          .from(hostingRevisions)
+          .where(
+            and(
+              eq(hostingRevisions.hostingId, host.id),
+              eq(hostingRevisions.revision, host.revision),
+            ),
+          )
+        if (
+          !version ||
+          !approved(catalog, version.release) ||
+          (computer.agentEnabled && version.release.releaseId !== native?.releaseId)
+        )
+          return c.json({ error: 'release_revoked' }, 409)
+      } else if (data.action === 'sleep' && host.desired !== 'running')
+        return c.json({ error: 'invalid_transition' }, 409)
+      const released = !host.daemon && !lease
+      await tx
+        .update(hostings)
+        .set({
+          generation,
+          sleeping: data.action === 'sleep',
+          desired: starting
+            ? 'running'
+            : data.action === 'sleep' && !released
+              ? 'draining'
+              : 'stopped',
+          phase: starting ? 'starting' : released ? 'stopped' : 'draining',
+          lastActiveAt: null,
+          heartbeatAt: null,
+          nextCheck: sql`now()`,
+          failures: 0,
+        })
+        .where(eq(hostings.id, host.id))
+      return c.json({ id, generation, action: data.action }, 202)
+    })
+  })
+
+  // Only inventory, stopped computer creation and owner cleanup are standard
+  // account operations. Runtime and agent endpoints require execution grants.
+  h.use('*', async (c, next) => {
+    if (!access.has(c.get('user').userId)) {
+      if (c.req.method === 'GET' && c.req.path.endsWith('/rooms')) return c.json({ rooms: [] })
+      return c.json({ error: 'sandbox_disabled' }, 403)
+    }
+    await next()
+  })
+  h.route(
+    '/',
+    createTriggerHandler(db, (id) => (canAgent(id) ? native : undefined)),
+  )
+  h.route('/', createApplicationApprovalHandler(db, canAgent))
+  h.route('/', privateHomeControl(db))
+  h.route(
+    '/',
+    studioBotControl(db, catalog, (user) => hosting.has(user) && canRunCode(user)),
+  )
   h.put('/:id/runtime', async (c) => {
     const userId = c.get('user').userId
     if (!canLaunch(userId)) return c.json({ error: 'runtime_disabled' }, 403)
@@ -571,168 +737,6 @@ export function createComputerControlHandler(
       return c.json({ error: 'invalid_request' }, 400)
     const ticket = await issueAccess(db, owner, id, parsed.data, routes)
     return ticket ? c.json(ticket, 201) : c.json({ error: 'access_unavailable' }, 409)
-  })
-  h.on('POST', ['/:id/actions', '/:id/agent/actions'], async (c) => {
-    const agent = c.req.path.endsWith('/agent/actions')
-    const userId = c.get('user').userId
-    const id = c.req.param('id')
-    const parsed = computerAction.safeParse(await c.req.json().catch(() => null))
-    if (!parsed.success || !z.string().uuid().safeParse(id).success)
-      return c.json({ error: 'invalid_request' }, 400)
-    const data = parsed.data
-    return db.transaction(async (tx) => {
-      const [computer] = await tx
-        .select()
-        .from(computers)
-        .where(and(eq(computers.id, id), eq(computers.userId, userId)))
-        .for('update')
-      if (!computer?.workspaceId) return c.json({ error: 'not_found' }, 404)
-      if (computer.destroyedAt) return c.json({ error: 'destroyed' }, 410)
-      const [machine] = await tx
-        .select()
-        .from(workstations)
-        .where(eq(workstations.computerId, id))
-        .for('update')
-      if (agent && ((!machine && !computer.agentEnabled) || data.action === 'destroy'))
-        return c.json({ error: 'invalid_agent_action' }, 409)
-      if (machine && !agent) {
-        if (machine.generation !== data.generation)
-          return c.json({ error: 'stale_generation' }, 409)
-        if (data.action !== 'destroy') {
-          if (!canLaunch(userId) && data.action !== 'stop')
-            return c.json({ error: 'runtime_disabled' }, 403)
-          if (!(await applyCommand(tx, machine, data)))
-            return c.json({ error: 'invalid_transition' }, 409)
-          return c.json({ id, generation: machine.generation + 1, action: data.action }, 202)
-        }
-        // Previous clients promise to keep the workspace. A development
-        // drive is separate and must be explicitly included in the confirmation.
-        if (machine.privateDriveId && data.deleteDrive !== true)
-          return c.json({ error: 'drive_confirmation_required' }, 409)
-        if (machine.phase !== 'stopped' || machine.token)
-          return c.json({ error: 'not_stopped' }, 409)
-      }
-      if (computer.hostingId && !hosting.has(userId))
-        return c.json({ error: 'hosting_disabled' }, 403)
-      const [host] = computer.hostingId
-        ? await tx
-            .select()
-            .from(hostings)
-            .where(and(eq(hostings.id, computer.hostingId), eq(hostings.userId, userId)))
-            .for('update')
-        : []
-      if (computer.hostingId && !host) return c.json({ error: 'not_found' }, 404)
-      if (host) {
-        const [studio] =
-          await tx.execute(sql`select 1 from cloud_studio_hostings where hosting_id=${host.id}
-          and (revoked_at is not null or ${data.action} in ('destroy','resize'))`)
-        if (studio) return c.json({ error: 'project_agent_managed' }, 409)
-      }
-      if ((!machine || agent) && (host?.generation ?? 0) !== data.generation)
-        return c.json({ error: 'stale_generation' }, 409)
-      const [lease] = host
-        ? await tx
-            .select({ id: harnessLeases.hostingId })
-            .from(harnessLeases)
-            .where(eq(harnessLeases.hostingId, host.id))
-        : []
-      const offline =
-        !host || (!host.daemon && !lease && host.phase === 'stopped' && host.desired === 'stopped')
-      const generation = data.generation + 1
-      if (
-        computer.agentEnabled &&
-        ['stop', 'sleep', 'destroy'].includes(data.action) &&
-        (await pendingTurns(tx, id))
-      )
-        return c.json({ error: 'agent_busy' }, 409)
-      if (data.action === 'destroy') {
-        if (computer.app) return c.json({ error: 'app_published' }, 409)
-        if (!offline) return c.json({ error: 'not_stopped' }, 409)
-        if (await studioComputerBusy(tx, id)) return c.json({ error: 'project_agent_managed' }, 409)
-        // Keep the original receipt and workspace. Never cascade into other jobs.
-        await lockOwner(tx, userId)
-        const [busy] = await tx
-          .select({ id: sandboxJobs.id })
-          .from(sandboxJobs)
-          .where(
-            and(
-              eq(sandboxJobs.userId, userId),
-              inArray(sandboxJobs.status, ['queued', 'running']),
-              sql`lower(${sandboxJobs.workspace}->>'workspaceId')=${computer.workspaceId}`,
-            ),
-          )
-          .limit(1)
-        if (busy) return c.json({ error: 'active_jobs' }, 409)
-        await tx
-          .update(computers)
-          .set({ destroyedAt: sql`now()`, hostingId: null, seedRevision: null })
-          .where(eq(computers.id, id))
-        await tx.delete(agentTriggers).where(eq(agentTriggers.computerId, id))
-        if (machine) await tx.delete(workstations).where(eq(workstations.computerId, id))
-        if (host) {
-          await tx
-            .delete(harnessCheckpoints)
-            .where(
-              and(eq(harnessCheckpoints.hostingId, host.id), eq(harnessCheckpoints.userId, userId)),
-            )
-          await tx.delete(hostingRevisions).where(eq(hostingRevisions.hostingId, host.id))
-          await tx.delete(hostings).where(eq(hostings.id, host.id))
-        }
-        return c.json({ id, generation, action: data.action })
-      }
-      if (!host) return c.json({ error: 'hosting_required' }, 409)
-      if (data.action === 'restart') return c.json({ error: 'runtime_required' }, 409)
-      if (data.action === 'resize') {
-        if (!offline) return c.json({ error: 'not_stopped' }, 409)
-        await tx
-          .update(hostings)
-          .set({ ...data.spec, generation })
-          .where(eq(hostings.id, host.id))
-        return c.json({ id, generation, action: data.action })
-      }
-      const starting = data.action === 'start' || data.action === 'wake'
-      if (starting) {
-        if (computer.agentEnabled && !canAgent(userId))
-          return c.json({ error: 'agent_disabled' }, 403)
-        if (!offline || host.sleeping !== (data.action === 'wake'))
-          return c.json({ error: 'invalid_transition' }, 409)
-        const [version] = await tx
-          .select()
-          .from(hostingRevisions)
-          .where(
-            and(
-              eq(hostingRevisions.hostingId, host.id),
-              eq(hostingRevisions.revision, host.revision),
-            ),
-          )
-        if (
-          !version ||
-          !approved(catalog, version.release) ||
-          (computer.agentEnabled && version.release.releaseId !== native?.releaseId)
-        )
-          return c.json({ error: 'release_revoked' }, 409)
-      } else if (data.action === 'sleep' && host.desired !== 'running')
-        return c.json({ error: 'invalid_transition' }, 409)
-      const released = !host.daemon && !lease
-      await tx
-        .update(hostings)
-        .set({
-          generation,
-          sleeping: data.action === 'sleep',
-          desired: starting
-            ? 'running'
-            : data.action === 'sleep' && !released
-              ? 'draining'
-              : 'stopped',
-          phase: starting ? 'starting' : released ? 'stopped' : 'draining',
-          lastActiveAt: null,
-          heartbeatAt: null,
-          nextCheck: sql`now()`,
-          failures: 0,
-        })
-        .where(eq(hostings.id, host.id))
-      return c.json({ id, generation, action: data.action }, 202)
-    })
   })
   return h
 }

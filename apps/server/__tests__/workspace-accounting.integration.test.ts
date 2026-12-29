@@ -1,4 +1,3 @@
-import { installComputeOwners } from './fixtures/compute-owners'
 import { createHash, randomUUID } from 'node:crypto'
 import { and, eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
@@ -15,6 +14,7 @@ import {
   tryLockWorkspaceSweep,
   usage,
 } from '../src/modules/storage/services/workspace-quota.service'
+import { installComputeOwners } from './fixtures/compute-owners'
 import { installWorkspaceAccounting } from './fixtures/workspace-accounting'
 
 process.env.JWT_SECRET ??= 'workspace-quota-test'
@@ -198,7 +198,7 @@ it('serializes concurrent full replacements across different workspaces while al
   vi.stubEnv('SHADOW_WORKSPACE_QUOTA_BYTES', '4')
   const owner = randomUUID()
   await installComputeOwners(client, owner)
-  const api = withDevices(db, createSandboxWorkspaceHandler(db, owner))
+  const api = withDevices(db, createSandboxWorkspaceHandler(db))
   const keys = [randomUUID(), randomUUID()]
   await db
     .insert(s)

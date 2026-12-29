@@ -4,7 +4,12 @@
 ARG PLAYWRIGHT_IMAGE_TAG=v1.64.1-noble
 
 FROM mcr.microsoft.com/playwright:${PLAYWRIGHT_IMAGE_TAG} AS playwright
-RUN npm install --global --ignore-scripts --no-audit --no-fund pnpm@10.19.0
+# Keep the API, CLI and test runner on the repository's Node LTS when the
+# browser image changes its bundled Node version.
+COPY --from=node:22-bookworm-slim /usr/local/ /opt/node/
+ENV PATH="/opt/node/bin:${PATH}"
+RUN node -e "require('node:assert/strict').equal(process.versions.node.split('.')[0], '22')" && \
+    npm install --global --ignore-scripts --no-audit --no-fund pnpm@10.19.0
 
 FROM playwright AS builder
 ARG PLAYWRIGHT_IMAGE_TAG

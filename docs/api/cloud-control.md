@@ -6,7 +6,7 @@
 
 ## 权限和运行条件
 
-Ninoid 网关使用[同源设备会话](platform-services.md#工作区和计算权限)，独立通用虾豆 API 也支持用户 Bearer 凭证。电脑控制面要求 `SHADOW_SANDBOX_USERS` 授权。仅配置 `SHADOW_WORKSPACE_USERS` 可以独立使用[持久化工作区](sandbox-jobs.md#持久化工作区)，访问电脑列表仍返回 403。执行代码还需要 `SHADOW_SANDBOX_CODE_USERS`，托管还需要 `SHADOW_HARNESS_USERS`。未获托管授权时返回空发行版列表和空托管视图。用户无法通过控制面选择物理节点、注入凭证或指定镜像。
+Ninoid 网关使用[同源设备会话](platform-services.md#工作区和计算权限)，独立通用虾豆 API 也支持用户 Bearer 凭证。所有登录账号都能使用[持久化工作区](sandbox-jobs.md#持久化工作区)，查看、创建和移除自己的停止状态电脑。启动运行时、提交任务需要 `SHADOW_SANDBOX_USERS` 授权。执行代码还需要 `SHADOW_SANDBOX_CODE_USERS`，托管还需要 `SHADOW_HARNESS_USERS`。未获托管授权时返回空发行版列表和空托管视图。用户无法通过控制面选择物理节点、注入凭证或指定镜像。
 
 启用 [工作区存储和沙盒执行器](sandbox-jobs.md) 和[交互网关](computer-access.md)。交互电脑使用 RustFS 与 SHADOW_ACCESS_USERS，账号无需 Harness 授权。要使用独立 Agent，按 [Harness 托管](harness-hostings.md) 配置共享数据库、RustFS、发行版目录和各宿主机的协调进程。在宿主机配置绑定之前可先创建停止状态的托管实例。绑定文件中的 hostingId、userId、workspaceId、revision 必须与实例、所有者、工作区和固定的 seedRevision 对应。各候选节点仍需独立配置受信任的绑定文件、镜像和网络。
 

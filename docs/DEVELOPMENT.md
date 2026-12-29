@@ -203,7 +203,7 @@ pnpm check:security-pr
 Use the [Ninoid release guide](../apps/cloud/deployment.md) to stage the Hub and Studio
 gateway. The generic Compose stack runs the messaging API and web app. It does not start compute workers.
 
-- For storage, configure `SHADOW_WORKSPACE_USERS` and a dedicated private `SHADOW_WORKSPACE_BUCKET`.
+- Each account can manage private storage and stopped computers. Configure a dedicated private `SHADOW_WORKSPACE_BUCKET` for files.
   [Workspaces](api/sandbox-jobs.md) count retained data against the account quota.
 - For compute, prepare a separate local host and follow [the runtime image guide](../apps/cloud/README.md).
   [Cloud computers](api/cloud-control.md), [interactive access](api/computer-access.md),

@@ -1,4 +1,4 @@
-import { sql, type SQL } from 'drizzle-orm'
+import { type SQL, sql } from 'drizzle-orm'
 import type { Database } from '../../db'
 import { cloudGrants } from './services/cloud-grants'
 
@@ -78,22 +78,32 @@ function catalogRows(userId: string, paired: boolean) {
       ),
     )
   }
-  if (grant.workspaces)
-    parts.push(
-      rows(
-        'workspace',
-        'snapshot',
-        sql`
+  parts.push(
+    rows(
+      'workspace',
+      'snapshot',
+      sql`
    'workspace:'||w.workspace_id as key,
    jsonb_build_object('state','available','name',w.name,'revision',w.revision) details
    from (select distinct on (workspace_id) workspace_id,name,revision from sandbox_snapshots
      where user_id=${owner} order by workspace_id,revision desc) w`,
-      ),
-    )
-  if (grant.computers) {
-    // The managed machine key names a user's placement, not a provider node.
-    // It only exists during the assignment, and changes on a new epoch.
-    const machine = sql`'machine:managed:'||c.id||':'||c.epoch`
+    ),
+  )
+  // The managed machine key names a user's placement, not a provider node.
+  // It only exists during the assignment, and changes on a new epoch.
+  const machine = sql`'machine:managed:'||c.id||':'||c.epoch`
+  parts.push(
+    rows(
+      'computer',
+      'managed',
+      sql`'computer:'||c.id as key,
+     jsonb_build_object('state',case when c.desired='sleeping' and c.phase='stopped' then 'sleeping'
+       when c.expires_at<=now() and c.phase='ready' then 'recovering' else coalesce(c.phase,'stopped') end,
+       'name',c.name,'workspaceKey','workspace:'||c.workspace_id,'generation',c.generation,
+       'machineKey',case when ${grant.sandbox} and c.expires_at is not null then ${machine} end) details from computers c`,
+    ),
+  )
+  if (grant.sandbox) {
     parts.push(
       rows(
         'machine',
@@ -101,17 +111,6 @@ function catalogRows(userId: string, paired: boolean) {
         sql`${machine} as key,
      jsonb_build_object('state',case when c.expires_at>now() then 'assigned' else 'recovering' end,
        'computerKey','computer:'||c.id) details from computers c where c.epoch is not null and c.expires_at is not null`,
-      ),
-    )
-    parts.push(
-      rows(
-        'computer',
-        'managed',
-        sql`'computer:'||c.id as key,
-     jsonb_build_object('state',case when c.desired='sleeping' and c.phase='stopped' then 'sleeping'
-       when c.expires_at<=now() and c.phase='ready' then 'recovering' else coalesce(c.phase,'stopped') end,
-       'name',c.name,'workspaceKey','workspace:'||c.workspace_id,'generation',c.generation,
-       'machineKey',case when c.expires_at is not null then ${machine} end) details from computers c`,
       ),
     )
     parts.push(
@@ -208,7 +207,7 @@ function catalogRows(userId: string, paired: boolean) {
         sql`bots h where h.expires_at is not null`,
       ),
     )
-    if (grant.computers)
+    if (grant.sandbox)
       parts.push(
         rows(
           'job',
@@ -247,7 +246,7 @@ function catalogRows(userId: string, paired: boolean) {
      where c.user_id=${owner} and c.destroyed_at is null and c.workspace_id is not null
    ),bots as (
      select h.id,h.name,h.phase,h.sleeping,h.generation,h.revision,l.expires_at,
-       case when ${grant.computers} then coalesce(s.computer_id,c.id) end computer_id
+       coalesce(s.computer_id,c.id) computer_id
      from cloud_hostings h left join cloud_harness_leases l on l.hosting_id=h.id
      left join cloud_computers c on c.hosting_id=h.id and c.user_id=h.user_id and c.destroyed_at is null
      left join cloud_studio_hostings s on s.hosting_id=h.id and s.user_id=h.user_id and s.revoked_at is null

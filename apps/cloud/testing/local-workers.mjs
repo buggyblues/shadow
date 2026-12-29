@@ -5,8 +5,8 @@ import { once } from 'node:events'
 import { get } from 'node:http'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
-import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
 
 const server = new URL('../../../apps/server/', import.meta.url)
 const { WebSocket } = createRequire(server)('ws')
@@ -362,7 +362,6 @@ export async function runWorkers({
   owner,
   peer,
   actor,
-  second,
   work,
   reload,
   verifyLocalExecution,
@@ -378,7 +377,6 @@ export async function runWorkers({
   const [accessPort, appPort] = await Promise.all([availablePort(), availablePort()])
   assert.notEqual(accessPort, appPort)
   const opts = {
-    SHADOW_WORKSPACE_USERS: second,
     SHADOW_SANDBOX_USERS: actor,
     SHADOW_SANDBOX_CODE_USERS: actor,
     SHADOW_HARNESS_USERS: actor,
@@ -423,7 +421,7 @@ export async function runWorkers({
   for (const cap of ['canLaunch', 'canPublish', 'canAccess', 'canRunCode', 'canHost'])
     assert.equal(view[cap], true, cap)
   assert.equal(view.canAgent, false)
-  await assert.rejects(peer.getComputerControl(), { status: 403 })
+  assert.equal((await peer.getComputerControl()).canLaunch, false)
   await assert.rejects(peer.listHostings(), { status: 403 })
   await assert.rejects(
     peer.submitSandboxJob({ task: 'node', input: 'console.log(1)' }, randomUUID()),

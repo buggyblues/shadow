@@ -6,8 +6,8 @@ import {
   cloudComputers,
   computerApps,
   hostings,
-  sandboxSnapshots,
   sandboxJobs,
+  sandboxSnapshots,
   users,
   workstations,
 } from '../src/db/schema'
@@ -38,75 +38,63 @@ describe.runIf(process.env.DATABASE_URL)('Scoped cloud inventory and lifecycle',
     for (const key of ['SHADOW_SANDBOX_USERS', 'SHADOW_HARNESS_USERS', 'SHADOW_SANDBOX_CODE_USERS'])
       vi.stubEnv(key, owner.id + ',' + other.id)
     call = businessFixture().call
-    await db
-      .insert(sandboxSnapshots)
-      .values(
-        [1, 2].map((revision) => ({
-          userId: owner.id,
-          workspaceId,
-          revision,
-          name: 'Persistent work',
-          files: [{ name: 'private.txt', content: 'private-file-body' }],
-        })),
-      )
-    await db
-      .insert(hostings)
-      .values({
+    await db.insert(sandboxSnapshots).values(
+      [1, 2].map((revision) => ({
         userId: owner.id,
-        id: hostingId,
-        name: 'Retained bot',
-        desired: 'running',
-        phase: 'starting',
-        ...standard,
-      })
-    await db
-      .insert(cloudComputers)
-      .values({
-        userId: owner.id,
-        id,
         workspaceId,
-        hostingId,
-        publicId: 'managed-' + id,
-        requestKey: randomUUID(),
-        requestDigest: 'a'.repeat(64),
-        seedRevision: 1,
-        agentEnabled: true,
-      })
-    await db
-      .insert(workstations)
-      .values({
-        computerId: id,
-        phase: 'ready',
-        desired: 'running',
-        epoch: 1,
-        daemon: 'secret-node-address',
-        token,
-        expiresAt: new Date(Date.now() + 60000),
-        ...standard,
-      })
-    await db
-      .insert(computerApps)
-      .values({
-        id: appId,
-        userId: owner.id,
-        computerId: id,
-        name: 'Persistent service',
-        sourceName: 'source',
-        phase: 'offline',
-      })
-    await db
-      .insert(sandboxJobs)
-      .values({
-        id: jobId,
-        userId: owner.id,
-        requestKey: randomUUID(),
-        digest: 'f'.repeat(64),
-        task: 'text-stats',
-        workspace: { workspaceId, revision: 2, writeBack: false },
-        input: 'private-workload',
-        timeoutSeconds: 30,
-        queueUntil: new Date(Date.now() + 60000),
-      })
+        revision,
+        name: 'Persistent work',
+        files: [{ name: 'private.txt', content: 'private-file-body' }],
+      })),
+    )
+    await db.insert(hostings).values({
+      userId: owner.id,
+      id: hostingId,
+      name: 'Retained bot',
+      desired: 'running',
+      phase: 'starting',
+      ...standard,
+    })
+    await db.insert(cloudComputers).values({
+      userId: owner.id,
+      id,
+      workspaceId,
+      hostingId,
+      publicId: 'managed-' + id,
+      requestKey: randomUUID(),
+      requestDigest: 'a'.repeat(64),
+      seedRevision: 1,
+      agentEnabled: true,
+    })
+    await db.insert(workstations).values({
+      computerId: id,
+      phase: 'ready',
+      desired: 'running',
+      epoch: 1,
+      daemon: 'secret-node-address',
+      token,
+      expiresAt: new Date(Date.now() + 60000),
+      ...standard,
+    })
+    await db.insert(computerApps).values({
+      id: appId,
+      userId: owner.id,
+      computerId: id,
+      name: 'Persistent service',
+      sourceName: 'source',
+      phase: 'offline',
+    })
+    await db.insert(sandboxJobs).values({
+      id: jobId,
+      userId: owner.id,
+      requestKey: randomUUID(),
+      digest: 'f'.repeat(64),
+      task: 'text-stats',
+      workspace: { workspaceId, revision: 2, writeBack: false },
+      input: 'private-workload',
+      timeoutSeconds: 30,
+      queueUntil: new Date(Date.now() + 60000),
+    })
   })
   afterAll(async () => {
     vi.unstubAllEnvs()
@@ -217,9 +205,61 @@ describe.runIf(process.env.DATABASE_URL)('Scoped cloud inventory and lifecycle',
   })
   it('takes withdrawn compute grants out of the directory without changing stored resources', async () => {
     vi.stubEnv('SHADOW_SANDBOX_USERS', '')
-    vi.stubEnv('SHADOW_WORKSPACE_USERS', owner.id)
     vi.stubEnv('SHADOW_HARNESS_USERS', '')
-    expect((await directory(owner)).items).toMatchObject([{ kind: 'workspace' }])
+    const { items } = await directory(owner)
+    expect(items.map((entry) => entry.kind).sort()).toEqual(['computer', 'workspace'])
+    expect(items.find((entry) => entry.kind === 'computer')?.machineKey).toBeUndefined()
     expect(await db.select().from(hostings).where(eq(hostings.id, hostingId))).toHaveLength(1)
+  })
+
+  it('lets any signed-in account manage its own stopped computer without allocating a runtime', async () => {
+    vi.stubEnv('SHADOW_SANDBOX_USERS', '')
+    vi.stubEnv('SHADOW_HARNESS_USERS', '')
+    const { call: request } = businessFixture()
+    const root = '/api/cloud/computers'
+    const key = { 'Idempotency-Key': randomUUID() }
+    const data = { name: 'Personal' }
+    expect((await request('', root)).status).toBe(401)
+    const empty = await request(other.cookie, root)
+    expect(empty.status).toBe(200)
+    expect(await empty.json()).toMatchObject({
+      computers: [],
+      canRunCode: false,
+      canLaunch: false,
+      canAccess: false,
+      canHost: false,
+    })
+    expect((await request(other.cookie, root, 'POST', { ...data, launch: true }, key)).status).toBe(
+      403,
+    )
+    expect((await request(other.cookie, root, 'POST', { workspaceId }, key)).status).toBe(404)
+    const created = await request(other.cookie, root, 'POST', data, key)
+    expect(created.status).toBe(201)
+    const item = (await created.json()) as { id: string; workspaceId: string }
+    try {
+      const repeat = await request(other.cookie, root, 'POST', data, key)
+      expect(repeat.status).toBe(200)
+      expect(await repeat.json()).toEqual(item)
+      const path = root + '/' + item.id
+      const destroy = { action: 'destroy', generation: 0 }
+      expect((await request(owner.cookie, path + '/actions', 'POST', destroy)).status).toBe(404)
+      expect((await request(other.cookie, path + '/runtime', 'PUT', {})).status).toBe(403)
+      expect(
+        (await request(other.cookie, path + '/actions', 'POST', { action: 'start', generation: 1 }))
+          .status,
+      ).toBe(403)
+      expect((await request(other.cookie, path + '/agent/actions', 'POST', destroy)).status).toBe(
+        403,
+      )
+      expect(
+        await db.select().from(workstations).where(eq(workstations.computerId, item.id)),
+      ).toHaveLength(0)
+      expect((await request(other.cookie, path + '/actions', 'POST', destroy)).status).toBe(200)
+      expect(
+        (await request(other.cookie, '/api/cloud/sandbox-workspaces/' + item.workspaceId)).status,
+      ).toBe(200)
+    } finally {
+      await db.delete(cloudComputers).where(eq(cloudComputers.id, item.id))
+    }
   })
 })

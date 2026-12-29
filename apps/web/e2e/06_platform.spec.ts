@@ -401,9 +401,9 @@ test('one account opens Studio, publishes, reads the catalog, receives notificat
           expect(count).toBeLessThanOrEqual(key === 'skills' ? 60 : 200)
         }
         if (key === 'computers') {
-          await expect(page.locator('.cloud-empty')).toContainText('未开通')
+          await expect(page.locator('.pc-empty')).toBeVisible()
           expect(calls).toContain('/api/v1/me/permissions')
-          expect(calls.filter((path) => path.startsWith('/api/cloud/'))).toEqual([])
+          expect(calls).toContain('/api/cloud/computers')
         }
         await page.screenshot({ path: info.outputPath(key + '.png') })
       }
@@ -487,14 +487,16 @@ test('one account opens Studio, publishes, reads the catalog, receives notificat
       const resources: string[] = []
       privatePage.on('request', (request) => resources.push(new URL(request.url()).pathname))
       await privatePage.goto(origin + '/community/cloud?tab=computers')
+      await expect(privatePage.locator('.pc-empty')).toBeVisible()
+      await privatePage.locator('.cloud-tabs a[href*="tab=workspaces"]').click()
       await expect(privatePage.locator('.cloud-quota')).toBeVisible()
       await privatePage.locator('.cloud-machines form input').fill('Studio files')
       await privatePage.locator('.cloud-machines form button').click()
       await expect(privatePage.locator('.cloud-machine')).toContainText('Studio files')
       expect(resources).toContain('/api/cloud/sandbox-workspaces/quota/usage')
-      expect(resources).not.toContain('/api/cloud/computers')
+      expect(resources).toContain('/api/cloud/computers')
       expect(resources).not.toContain('/api/v1/project-services')
-      await privatePage.screenshot({ path: info.outputPath('storage-only.png') })
+      await privatePage.screenshot({ path: info.outputPath('private-workspace.png') })
     } finally {
       await storage.close()
     }

@@ -13,7 +13,7 @@
 | 应用发布和访问域名 | `images/computer-access/Dockerfile.app`、`Caddyfile` | [应用托管](../../docs/api/workspace-apps.md) |
 | 按需使用的 WebDAV 工具 | `images/workspace-mount` | 从仓库根目录构建，在容器中运行 `shadowob workspace webdav` |
 
-云电脑使用共享工作区，文件和检查点写入 RustFS。只开通存储权限的用户可以使用工作区，不会自动获得容器执行权限。启动多个计算宿主机之前先确认各宿主机能访问相同的数据库和对象存储，且有对应版本的执行镜像。
+云电脑使用共享工作区，文件和检查点写入 RustFS。登录账号默认可以管理自己的工作区和停止状态的电脑，容器执行仍需单独授权。启动多个计算宿主机之前先确认各宿主机能访问相同的数据库和对象存储，且有对应版本的执行镜像。
 
 ## Ninoid 云电脑与托管运行时（Rust）
 

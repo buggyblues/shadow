@@ -201,11 +201,11 @@ docker compose -p ninoid-test cp gateway:/data/caddy/pki/authorities/local/root.
 
 本地端口为 18080 和 18443。测试使用 `*.ninoid.test` 和本地 CA。请保持测试域名和专用数据库隔离，在仓库根目录运行 `NINOID_LOCAL_CA="$RELEASE/local-ca.pem" node apps/cloud/testing/deployment.mjs`。该脚本会在本地创建临时账号和项目。正式环境只运行只读的 `node apps/cloud/testing/public-origins.mjs`。测试需要可用的 Playwright Chromium，支持通过 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 选择可执行文件。
 
-### 仅开通工作区
+### 账号默认能力
 
-在部署目录的受限 `.env` 中设置 `SHADOW_WORKSPACE_USERS` 为需要存储的账号 UUID，多个账号用逗号分开。默认配额 `SHADOW_WORKSPACE_QUOTA_BYTES=1073741824`。生产基础栈使用专用桶 `ninoid-workspaces`，账号服务在启动时检查并初始化桶。只需存储时，所有执行、托管、交互及应用授权均留空。已有 `SHADOW_SANDBOX_USERS` 的账号保留工作区权限，撤销存储时检查两份名单。
+新旧账号登录后即可管理自己的工作区和已停止的云电脑，无需按账号配置存储权限。登录不会创建资源、上传本地项目或授予设备权限。默认配额 `SHADOW_WORKSPACE_QUOTA_BYTES=1073741824`。生产基础栈使用专用桶 `ninoid-workspaces`，账号服务在启动时检查并初始化桶。只需存储时，所有执行、托管、交互及应用授权均留空。
 
-部署时按当前 Compose 的账号服务名重新加载配置。用已授权的第一方会话读取 `GET /api/cloud/sandbox-workspaces/quota/usage` 应返回用量，其他未获授权账号应返回 403。只授予存储时，云电脑和托管列表也应返回 403。完整权限矩阵见[云端接口](../../docs/api/platform-services.md#工作区和计算权限)。
+重新加载配置后，登录账号调用 `GET /api/cloud/sandbox-workspaces/quota/usage` 和 `GET /api/cloud/computers` 应返回自己的用量和电脑列表。未登录返回 401，访问其他账号的私有工作区返回 404。未开通执行权限时不能启动运行时。完整权限矩阵见[云端接口](../../docs/api/platform-services.md#工作区和计算权限)。
 
 计算服务单独部署。裸授权只能决定是否允许请求，无法代替 Worker、调度租约和资源。应用发布需要独立域名和应用宿主。交互网关的 `SHADOW_ACCESS_ROUTES` 是以 Docker daemon ID 为键的 JSON 对象，经 Compose 环境透传。所有变更前先用 `docker compose config --quiet` 检查清单，避免把包含凭据的完整配置输出到日志。
 

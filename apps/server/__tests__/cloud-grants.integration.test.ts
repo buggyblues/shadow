@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { Hono } from 'hono'
 import { afterEach, expect, it, vi } from 'vitest'
-import { createPlatformAccountHandler } from '../src/modules/identity/routes/platform-account.handler'
 import { platformAccounts } from '../src/middleware/platform-account'
 import { cloudGrants } from '../src/modules/compute/services/cloud-grants'
+import { createPlatformAccountHandler } from '../src/modules/identity/routes/platform-account.handler'
 import { accountFixture } from './fixtures/account-site'
 
 afterEach(() => vi.unstubAllEnvs())
@@ -12,29 +12,26 @@ it('keeps workspace, execution and hosting grants independent of account roles',
   const storage = randomUUID(),
     sandbox = randomUUID(),
     host = randomUUID()
-  vi.stubEnv('SHADOW_WORKSPACE_USERS', ' , ' + storage)
   vi.stubEnv('SHADOW_SANDBOX_CODE_USERS', [storage, sandbox, host].join(','))
   vi.stubEnv('SHADOW_ACCESS_USERS', [storage, sandbox].join(','))
   vi.stubEnv('SHADOW_ACCESS_ROUTES', '{}')
   vi.stubEnv('SHADOW_APP_DOMAIN', '')
   const { grants } = cloudGrants(sandbox, host)
-  const none = {
-    workspaces: false,
+  const baseline = {
+    workspaces: true,
     sandbox: false,
     code: false,
-    computers: false,
+    computers: true,
     launch: false,
     apps: false,
     harness: false,
   }
-  expect(grants(randomUUID())).toEqual(none)
-  expect(grants(storage)).toEqual({ ...none, workspaces: true })
-  expect(grants(host)).toEqual({ ...none, harness: true })
+  expect(grants(randomUUID())).toEqual(baseline)
+  expect(grants(storage)).toEqual(baseline)
+  expect(grants(host)).toEqual({ ...baseline, harness: true })
   expect(grants(sandbox)).toEqual({
-    ...none,
-    workspaces: true,
+    ...baseline,
     sandbox: true,
-    computers: true,
     code: true,
   })
 })
@@ -60,7 +57,6 @@ it('authorizes the current account and reports only live, routed, user-eligible 
     const owner = await create(),
       peer = await create(),
       guest = await create()
-    vi.stubEnv('SHADOW_WORKSPACE_USERS', peer.id)
     vi.stubEnv('SHADOW_SANDBOX_USERS', owner.id)
     vi.stubEnv('SHADOW_SANDBOX_CODE_USERS', owner.id)
     vi.stubEnv('SHADOW_ACCESS_USERS', owner.id)
@@ -88,8 +84,8 @@ it('authorizes the current account and reports only live, routed, user-eligible 
     expect(await privatePermissions.json()).toEqual({
       role: 'member',
       grants: {
-        workspaces: false,
-        computers: false,
+        workspaces: true,
+        computers: true,
         code: false,
         launch: false,
         sandbox: false,
@@ -99,7 +95,7 @@ it('authorizes the current account and reports only live, routed, user-eligible 
       computerWorkerOnline: false,
     })
     expect(await (await read(peer.cookie)).json()).toMatchObject({
-      grants: { workspaces: true, computers: false, launch: false },
+      grants: { workspaces: true, computers: true, launch: false },
       computerWorkerOnline: false,
     })
     const other = JSON.stringify([peer.id]),
