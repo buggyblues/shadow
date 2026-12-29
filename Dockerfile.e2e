@@ -3,10 +3,11 @@
 # ─────────────────────────────────────────────
 ARG PLAYWRIGHT_IMAGE_TAG=v1.64.1-noble
 
-FROM mcr.microsoft.com/playwright:${PLAYWRIGHT_IMAGE_TAG} AS builder
-ARG PLAYWRIGHT_IMAGE_TAG
+FROM mcr.microsoft.com/playwright:${PLAYWRIGHT_IMAGE_TAG} AS playwright
+RUN npm install --global --ignore-scripts --no-audit --no-fund pnpm@10.19.0
 
-RUN corepack enable && corepack prepare pnpm@10.19.0 --activate
+FROM playwright AS builder
+ARG PLAYWRIGHT_IMAGE_TAG
 
 # Use HTTPS instead of SSH for git dependencies (no SSH keys in Docker build)
 # Note: --add is required for multi-valued insteadOf under the same url section
@@ -38,11 +39,9 @@ RUN pnpm build:packages
 # ─────────────────────────────────────────────
 # Stage 2: Runner - copy built artifacts + source for e2e
 # ─────────────────────────────────────────────
-FROM mcr.microsoft.com/playwright:${PLAYWRIGHT_IMAGE_TAG} AS runner
+FROM playwright AS runner
 
 ARG PYTHON3_VENV_VERSION=3.12.3-0ubuntu2.1
-
-RUN corepack enable && corepack prepare pnpm@10.19.0 --activate
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends python3-venv=${PYTHON3_VENV_VERSION} && \
