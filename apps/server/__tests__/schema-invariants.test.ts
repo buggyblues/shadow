@@ -104,6 +104,16 @@ function runtimeColumns() {
       'created_at',
     ],
     attachments: ['id', 'message_id', 'filename', 'content_type', 'size', 'url'],
+    shop_files: [
+      'id',
+      'shop_id',
+      'user_id',
+      'manifest',
+      'upload_key',
+      'filename',
+      'size',
+      'created_at',
+    ],
     project_attachment_objects: ['attachment_id', 'user_id', 'manifest'],
     workspace_usage: ['user_id', 'bytes', 'objects', 'versions'],
     workspace_object_refs: ['user_id', 'sha256', 'bytes', 'refs', 'stored_refs'],
@@ -175,6 +185,17 @@ describe('platform startup checks', () => {
     const execute = vi.fn().mockResolvedValue(runtimeColumns())
     await expect(assertDatabaseSchemaInvariants({ execute })).resolves.toBeUndefined()
     expect(execute).toHaveBeenCalledTimes(1)
+  })
+
+  it('requires the private file manifest before enabling purchased downloads', async () => {
+    const execute = vi
+      .fn()
+      .mockResolvedValue(
+        runtimeColumns().filter(
+          (row) => !(row.table_name === 'shop_files' && row.column_name === 'manifest'),
+        ),
+      )
+    await expect(assertDatabaseSchemaInvariants({ execute })).rejects.toThrow('shop_files.manifest')
   })
 
   it('requires an explicit review privacy flag before serving reviews', async () => {

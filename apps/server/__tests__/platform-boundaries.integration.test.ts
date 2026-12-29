@@ -102,6 +102,7 @@ it.skipIf(!process.env.DATABASE_URL)(
         'conversation_reads',
         'message_submissions',
         'attachments',
+        'shop_files',
         'project_attachment_objects',
         'workspace_usage',
         'workspace_object_refs',
