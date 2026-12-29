@@ -1,11 +1,26 @@
 import { apiError } from '../../../lib/api-error'
+import { resolveAvatarUrl } from '../../../lib/avatar-url'
 import type { AgentDao } from '../../agents/data/agent.dao'
 import type { AgentListingDao } from '../../agents/data/agent-listing.dao'
-import type { FriendshipDao } from '../data/friendship.dao'
 import type { RentalContractDao } from '../../agents/data/rental-contract.dao'
 import type { UserDao } from '../../identity/data/user.dao'
-import { resolveAvatarUrl } from '../../../lib/avatar-url'
 import type { MediaService } from '../../storage/services/media.service'
+import type { FriendshipDao } from '../data/friendship.dao'
+
+// A single ideograph is a common complete name. Latin handles need two
+// characters. Do not accept arbitrary punctuation as a directory wildcard.
+export function contactQuery(input: string) {
+  const handle = input.trim().startsWith('@')
+  const q = input.trim().replace(/^@/, '').trim().normalize('NFC')
+  if (!/[\p{L}\p{N}]/u.test(q) || q.includes('@') || q.length > 64 || /[\p{Cc}\p{Cf}]/u.test(q))
+    return
+  if (
+    [...q].length === 1 &&
+    !/[\p{Script=Han}\p{Script=Hangul}\p{Script=Kana}\p{Script=Hiragana}]/u.test(q)
+  )
+    return
+  return { q, handle }
+}
 
 export class FriendshipService {
   constructor(
@@ -38,6 +53,16 @@ export class FriendshipService {
             ] as const,
         ),
     )
+  }
+
+  async suggestions(viewer: string, text: string) {
+    const query = contactQuery(text)
+    if (!query) return []
+    const matches = await this.deps.friendshipDao.suggestions(viewer, query.q, query.handle)
+    return matches.map((m) => ({
+      ...m,
+      avatarUrl: resolveAvatarUrl(this.deps.mediaService, m.avatarUrl),
+    }))
   }
 
   async sendRequest(requesterId: string, userId: string) {

@@ -1,9 +1,10 @@
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import type { Database, DatabaseTransaction } from '../../../db'
-import { apiError } from '../../../lib/api-error'
 import { friendships, users } from '../../../db/schema'
+import { apiError } from '../../../lib/api-error'
 
 import { between, pairKey } from '../friend-access'
+
 async function lockPair(tx: DatabaseTransaction, first: string, second: string) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${pairKey(first, second)},0))`)
   return tx.select().from(friendships).where(between(first, second)).for('update')
@@ -24,6 +25,42 @@ export class FriendshipDao {
 
   private get db() {
     return this.deps.db
+  }
+
+  // Search only public names, never email or presence. Literal substring
+  // matching keeps underscores and percent signs out of SQL pattern syntax.
+  async suggestions(viewer: string, q: string, handle: boolean) {
+    const needle = sql`lower(${q}::text)`
+    const username = sql`lower(${users.username})`
+    const name = sql`lower(coalesce(${users.displayName},''))`
+    const match = sql`strpos(${username},${needle})>0`
+    return this.db
+      .select({
+        id: users.id,
+        username: users.username,
+        displayName: users.displayName,
+        avatarUrl: users.avatarUrl,
+      })
+      .from(users)
+      .where(
+        and(
+          ne(users.id, viewer),
+          isNull(users.suspendedAt),
+          eq(users.isBot, false),
+          ne(users.economyStatus, 'banned'),
+          handle ? match : or(match, sql`strpos(${name},${needle})>0`),
+          sql`not exists (select 1 from friendships f where f.status='blocked'
+          and ((f.requester_id=${viewer} and f.addressee_id=${users.id})
+          or (f.addressee_id=${viewer} and f.requester_id=${users.id})))`,
+        ),
+      )
+      .orderBy(
+        sql`case when ${username}=${needle} then 0 when ${name}=${needle} then 1
+        when strpos(${username},${needle})=1 then 2 when strpos(${name},${needle})=1 then 3 else 4 end`,
+        users.username,
+        users.id,
+      )
+      .limit(10)
   }
 
   async isBlocked(userAId: string, userBId: string, tx?: DatabaseTransaction) {

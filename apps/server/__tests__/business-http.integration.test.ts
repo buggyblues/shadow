@@ -3,19 +3,18 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { resolve } from 'node:path'
 import { serve } from '@hono/node-server'
-import { accountLoopback } from '../../../packages/sdk/__tests__/account-loopback'
 import { ShadowPlatformClient, watchConversation } from '@shadowob/sdk'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import contract from '../../../packages/contracts/account-business.v1.json' with { type: 'json' }
+import { accountLoopback } from '../../../packages/sdk/__tests__/account-loopback'
+import { startRealtime } from '../src/bootstrap/realtime'
 import { db } from '../src/db'
 import { users } from '../src/db/schema'
-import { messageBucket } from './fixtures/message-bucket'
-import { businessFixture } from './fixtures/business'
-
-import { startRealtime } from '../src/bootstrap/realtime'
 import { accountSite } from '../src/middleware/platform-account'
+import { businessFixture } from './fixtures/business'
 import { verifyBusinessReply } from './fixtures/business-contract'
+import { messageBucket } from './fixtures/message-bucket'
 
 describe.runIf(process.env.DATABASE_URL)('Account SDKs over loopback HTTP', () => {
   let origin: string, fixture: ReturnType<typeof businessFixture>, http: ReturnType<typeof serve>
@@ -94,6 +93,7 @@ describe.runIf(process.env.DATABASE_URL)('Account SDKs over loopback HTTP', () =
     expect(channel).toBeDefined()
     const queries: Record<string, unknown> = {
       CardQuery: { channelId: channel!.id },
+      ContactSearch: { q: 'reader' },
       MessageSearchQuery: { q: 'loopback' },
       QueryAccess: { resourceType: 'template', shopId: randomUUID(), resourceId: randomUUID() },
       UserPageQuery: { userId: buyer.id },

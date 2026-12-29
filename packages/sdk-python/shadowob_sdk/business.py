@@ -78,6 +78,7 @@ class BusinessChannel(BusinessChannelRequired, total=False):
     updatedAt: str | None
     memberPreviews: list[BusinessChannelMemberPreview] | None
     lastMessagePreview: BusinessChannelMessagePreview | None
+    unreadCount: int | None
 
 class BusinessMessageRequired(TypedDict):
     id: str
@@ -3217,6 +3218,9 @@ class BusinessShopImage(TypedDict):
     createdAt: str
     url: str
 
+class BusinessContactSearch(TypedDict):
+    q: str
+
 class BusinessClient:
     def __init__(self, invoke: Callable[..., Any], download: Callable[[str],bytes]) -> None:
         self._invoke = invoke
@@ -3998,3 +4002,6 @@ class BusinessClient:
 
     def shop_image(self, shop_id: str, file_id: str) -> bytes:
         return self._download('/api/v1/business/shops/'+_part(shop_id)+'/images/'+_part(file_id))
+
+    def search_people(self, data: BusinessContactSearch) -> list[BusinessPerson]:
+        return self._invoke('/api/v1/business/friends/search'+_search(data), 'GET')

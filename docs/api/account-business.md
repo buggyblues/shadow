@@ -8,6 +8,7 @@ TypeScript、浏览器和 Python 均使用 `client.business`。按路径顺序�
 
 重复提交同一次购买或充值须复用原 `idempotencyKey`。更换商品、币种或选项需要新键。余额不足返回 402，权限不足返回 403，并发冲突返回 409。分页每页 1 到 100 条，订单返回 nextOffset，消息使用 cursor。
 
+好友建议按公开昵称或账号匹配，@ 开头只匹配账号。每次最多十人，不包含邮箱、在线状态、自己、机器人、停用账号及任一方向已屏蔽的用户。用户明确确认后用用户 ID 发出申请。私信列表中的 unreadCount 只计算主会话内其他人的消息。
 下载商品文件时，当前会话必须仍持有该文件的有效权益。下载会话附件要求当前仍有频道访问权。附件和交付文件响应采用 application/octet-stream，商品展示图采用 image/webp。展示图独立上传（8 MiB 以内 PNG、JPEG 或 WebP），只允许店主管理或可见店铺的在售商品展示。用 listShopFiles 的 purpose=image 管理展示图，默认只列交付文件。浏览器及 TypeScript 获取 Response，Python 获取原始字节。资源查询须使用可信目录提供的 shopId，店铺间同名资源互不授权。
 
 | 方法与相对路径 | TypeScript | Python | 输入 | 成功 | 输出 |
@@ -271,6 +272,7 @@ TypeScript、浏览器和 Python 均使用 `client.business`。按路径顺序�
 | `DELETE /shops/:shopId/files/:fileId` | removeShopFile | remove_shop_file | — | 200 | Action |
 | `POST /shops/:shopId/images` | uploadShopImage | upload_shop_image | ShopFileUpload + file | 201 | ShopImage |
 | `GET /shops/:shopId/images/:fileId` | shopImage | shop_image | — | 200 | binary |
+| `GET /friends/search` | searchPeople | search_people | ContactSearch | 200 | Person[] |
 
 ## 第一方 Socket.IO 事件
 
@@ -295,7 +297,7 @@ TypeScript、浏览器和 Python 均使用 `client.business`。按路径顺序�
 - `Person` 含 `id id`、`username string`、`displayName string?`、`avatarUrl string?`、`isBot boolean?`、`status string?`
 - `Friend` 含 `friendshipId string`、`source string`、`user Person`、`createdAt string?`、`botId id?`、`botStatus string?`、`rentalExpiresAt string?`
 - `Relationship` 含 `id id`、`status string`、`requesterId id`、`addresseeId id`、`createdAt string?`、`updatedAt string?`
-- `Channel` 含 `id id`、`name string`、`kind string`、`otherUser Person?`、`lastMessageAt string?`、`type string?`、`serverId id?`、`topic string?`、`position integer?`、`isMember boolean?`、`isPrivate boolean?`、`isArchived boolean?`、`archivedAt string?`、`createdAt string?`、`updatedAt string?`、`memberPreviews ChannelMemberPreview[]?`、`lastMessagePreview ChannelMessagePreview?`
+- `Channel` 含 `id id`、`name string`、`kind string`、`otherUser Person?`、`lastMessageAt string?`、`type string?`、`serverId id?`、`topic string?`、`position integer?`、`isMember boolean?`、`isPrivate boolean?`、`isArchived boolean?`、`archivedAt string?`、`createdAt string?`、`updatedAt string?`、`memberPreviews ChannelMemberPreview[]?`、`lastMessagePreview ChannelMessagePreview?`、`unreadCount integer?`
 - `Message` 含 `id id`、`authorId id`、`content string`、`createdAt string`、`channelId id?`、`author Person?`、`threadId id?`、`cursor string?`、`replyToId id?`、`isEdited boolean?`、`isPinned boolean?`、`updatedAt string?`、`metadata MessageMetadata?`、`attachments Attachment[]?`、`reactions ReactionGroup[]?`
 - `Messages` 含 `messages Message[]`、`nextCursor string?`、`hasMore boolean?`
 - `Membership` 含 `isMember boolean`、`status string`、`level integer`、`capabilities string[]`、`memberSince string?`、`source string?`、`expiresAt string?`、`subscriptionId id?`、`autoRenew boolean?`、`tier MembershipTier?`
@@ -662,3 +664,4 @@ TypeScript、浏览器和 Python 均使用 `client.business`。按路径顺序�
 - `ShopFilePage` 含 `items ShopFile[]`、`nextOffset integer?`
 - `ShopFileQuery` 含 `limit integer?`、`offset integer?`、`purpose string?`
 - `ShopImage` 含 `id id`、`name string`、`size integer`、`createdAt string`、`url string`
+- `ContactSearch` 含 `q string`

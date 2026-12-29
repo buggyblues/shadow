@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { eq, inArray } from 'drizzle-orm'
-import { afterAll, beforeAll, describe, it, expect } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { db } from '../src/db'
 import { users } from '../src/db/schema'
 import { businessFixture } from './fixtures/business'
@@ -26,6 +26,37 @@ describe.runIf(process.env.DATABASE_URL)('First-party contact controls', () => {
   afterAll(async () => {
     if (c) await db.delete(users).where(inArray(users.id, [a.id, b.id, c.id]))
   })
+  it('matches public names only, respects both block directions, and does not expose presence', async () => {
+    const username = 'find_' + randomUUID().slice(0, 8)
+    const alias = '海盐' + randomUUID().slice(0, 6)
+    const [target] = await db
+      .update(users)
+      .set({ username, displayName: alias })
+      .where(eq(users.id, b.id))
+      .returning()
+    const find = (text: string, who = a) =>
+      read(who.request('/friends/search?q=' + encodeURIComponent(text)))
+    const visible = { username, displayName: alias, id: b.id, avatarUrl: null }
+    expect(await find(alias)).toEqual([visible])
+    expect(await find('@' + username.toUpperCase())).toEqual([visible])
+    expect(await find('@' + alias)).toEqual([])
+    expect(await find(username, b)).toEqual([])
+    expect(await find(target!.email)).toEqual([])
+    expect(await find('%_')).toEqual([])
+    await read(block(c, b))
+    expect(await find(username, c)).toEqual([])
+    await read(undo(c, b))
+    await read(block(b, c))
+    expect(await find(username, c)).toEqual([])
+    await read(undo(b, c))
+    await db.update(users).set({ suspendedAt: new Date() }).where(eq(users.id, b.id))
+    try {
+      expect(await find(username)).toEqual([])
+    } finally {
+      await db.update(users).set({ suspendedAt: null }).where(eq(users.id, b.id))
+    }
+  })
+
   it('uses account IDs and verifies availability at both request and acceptance', async () => {
     await read(a.request('/friends/request', 'POST', { username: 'name' }), 400)
     const pending = await read(invite(a, b), 201)
@@ -77,6 +108,18 @@ describe.runIf(process.env.DATABASE_URL)('First-party contact controls', () => {
       201,
     )
     expect(reversed.id).toBe(dm.id)
+    const prefix = '/channels/' + dm.id
+    const message = await read(
+      b.request(prefix + '/messages', 'POST', { content: 'hello', clientId: randomUUID() }),
+      201,
+    )
+    const unread = async (who: User) =>
+      (await read(who.request('/channels/dm'))).find((room: { id: string }) => room.id === dm.id)
+        .unreadCount
+    expect(await unread(a)).toBe(1)
+    expect(await unread(b)).toBe(0)
+    await read(a.request(prefix + '/read', 'POST', { messageId: message.id }))
+    expect(await unread(a)).toBe(0)
     await Promise.all(Array.from({ length: 10 }, (_, i) => read(i % 2 ? block(a, b) : block(b, a))))
     expect(await blocked(a)).toMatchObject([{ userId: b.id }])
     expect(await blocked(b)).toMatchObject([{ userId: a.id }])

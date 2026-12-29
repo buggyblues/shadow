@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import type { Database, DatabaseTransaction } from '../../../db'
 import { apiError } from '../../../lib/api-error'
 import { currentAudience } from '../data/conversation-audience'
+import { scope, unreadMessages } from '../data/conversation-unread'
 
 type Session = { userId: string; sessionId: string }
 type Room = { channelId: string; threadId?: string }
@@ -13,10 +14,6 @@ type State = {
   unreadCount: number
   hasMoreUnread: boolean
 }
-
-const scope = (room: Room) => sql`m.channel_id=${room.channelId}::uuid
-  AND ${room.threadId ? sql`m.thread_id=${room.threadId}::uuid` : sql`m.thread_id IS NULL`}
-  AND m.project_request_id IS NULL AND m.project_deleted_at IS NULL`
 
 // Match the microsecond precision and UUID tie-break of both history queries.
 // Never round trip an ordering timestamp through a JavaScript Date.
@@ -42,17 +39,7 @@ async function advance(tx: DatabaseTransaction, userId: string, room: Room, mess
 
 async function state(tx: DatabaseTransaction, userId: string, room: Room) {
   const [result] = await tx.execute<State>(sql`
-    WITH boundary AS (
-      SELECT through_created_at,through_message_id,read_at FROM conversation_reads
-      WHERE channel_id=${room.channelId}::uuid AND user_id=${userId}::uuid
-        AND ${room.threadId ? sql`thread_id=${room.threadId}::uuid` : sql`thread_id IS NULL`}
-    ), unread AS (
-      SELECT m.id,m.created_at FROM messages m WHERE ${scope(room)}
-        AND m.author_id IS DISTINCT FROM ${userId}::uuid
-        AND (m.created_at,m.id) > (coalesce((SELECT through_created_at FROM boundary),'-infinity'::timestamptz),
-          coalesce((SELECT through_message_id FROM boundary),'00000000-0000-0000-0000-000000000000'::uuid))
-      ORDER BY m.created_at,m.id LIMIT 1001
-    )
+    ${unreadMessages(userId, room)}
     SELECT (SELECT through_message_id FROM boundary) AS "throughMessageId",
       (SELECT read_at FROM boundary) AS "readAt",
       (SELECT m.id FROM messages m WHERE ${scope(room)} ORDER BY m.created_at DESC,m.id DESC LIMIT 1) AS "latestMessageId",

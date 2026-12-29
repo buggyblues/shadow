@@ -1,8 +1,9 @@
-import { inSpace, visibleChannelTopic } from '../channel-visibility'
-import { readableDirect, readableConversationIds } from './conversation-visibility'
-import { and, desc, eq, inArray, like, or, sql } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, inArray, like, or, sql } from 'drizzle-orm'
 import type { Database, DatabaseTransaction } from '../../../db'
-import { agents, channels, users, channelMembers, members } from '../../../db/schema'
+import { agents, channelMembers, channels, members, users } from '../../../db/schema'
+import { inSpace, visibleChannelTopic } from '../channel-visibility'
+import { directUnreadCount } from './conversation-unread'
+import { readableConversationIds, readableDirect } from './conversation-visibility'
 
 export function normalizeDirectPair(userAId: string, userBId: string) {
   const sorted = [userAId, userBId].sort()
@@ -91,7 +92,7 @@ export class ChannelDao {
 
   async findDirectChannelsForUser(userId: string) {
     const rows = await this.db
-      .select()
+      .select({ ...getTableColumns(channels), unreadCount: directUnreadCount(userId) })
       .from(channels)
       .where(readableDirect(this.db, userId))
       .orderBy(desc(channels.lastMessageAt), desc(channels.createdAt))

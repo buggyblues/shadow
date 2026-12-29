@@ -3,11 +3,29 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AppContainer } from '../../../bootstrap/services'
 import { authMiddleware } from '../../../middleware/auth.middleware'
+import { createRateLimitMiddleware } from '../../../middleware/rate-limit.middleware'
 
 export function createFriendshipHandler(container: AppContainer) {
   const handler = new Hono()
 
   handler.use('*', authMiddleware)
+
+  handler.get(
+    '/search',
+    createRateLimitMiddleware({
+      namespace: 'friend-search',
+      windowMs: 60000,
+      limit: 60,
+      keyGenerator: (c) => c.get('user').userId,
+    }),
+    zValidator('query', z.object({ q: z.string().trim().min(1).max(65) })),
+    async (c) =>
+      c.json(
+        await container
+          .resolve('friendshipService')
+          .suggestions(c.get('user').userId, c.req.valid('query').q),
+      ),
+  )
 
   handler.post(
     '/request',

@@ -47,7 +47,8 @@
       "createdAt": "string?",
       "updatedAt": "string?",
       "memberPreviews": "ChannelMemberPreview[]?",
-      "lastMessagePreview": "ChannelMessagePreview?"
+      "lastMessagePreview": "ChannelMessagePreview?",
+      "unreadCount": "integer?"
     },
     "Message": {
       "id": "id",
@@ -2806,6 +2807,9 @@
       "size": "integer",
       "createdAt": "string",
       "url": "string"
+    },
+    "ContactSearch": {
+      "q": "string"
     }
   },
   "operations": [
@@ -4822,6 +4826,14 @@
       "method": "GET",
       "path": "/shops/:shopId/images/:fileId",
       "response": "binary"
+    },
+    {
+      "name": "searchPeople",
+      "source": "friends",
+      "method": "GET",
+      "path": "/friends/search",
+      "response": "Person[]",
+      "query": "ContactSearch"
     }
   ],
   "events": {

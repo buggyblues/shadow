@@ -74,6 +74,7 @@ export interface BusinessChannel {
   updatedAt?: string | null
   memberPreviews?: BusinessChannelMemberPreview[] | null
   lastMessagePreview?: BusinessChannelMessagePreview | null
+  unreadCount?: number | null
 }
 
 export interface BusinessMessage {
@@ -3200,6 +3201,10 @@ export interface BusinessShopImage {
   url: string
 }
 
+export interface BusinessContactSearch {
+  q: string
+}
+
 export class BusinessClient {
   constructor(
     private readonly invoke: Send,
@@ -5241,6 +5246,14 @@ export class BusinessClient {
   shopImage(shopId: string, fileId: string, signal?: AbortSignal) {
     return this.download(
       '/api/v1/business/shops/' + segment(shopId) + '/images/' + segment(fileId),
+      signal,
+    )
+  }
+  searchPeople(input: BusinessContactSearch, signal?: AbortSignal) {
+    return this.invoke<BusinessPerson[]>(
+      '/api/v1/business/friends/search' + search(input),
+      'GET',
+      undefined,
       signal,
     )
   }
