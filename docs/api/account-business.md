@@ -2,7 +2,7 @@
 
 从 `packages/contracts/account-business.v1.json` 生成。部署前执行 `pnpm check:cloud` 和 [`pnpm test:business`](business-verification.md)。
 
-固定前缀为 `/api/v1/business`。使用同源第一方会话，写请求带已配置的 Origin。除附件与头像上传使用 multipart/form-data 外，请求主体使用 JSON。拒绝 Authorization 与环境会话混用。计价单位为整数虾币，支付渠道金额使用最小货币单位。
+固定前缀为 `/api/v1/business`。使用同源第一方会话，写请求带已配置的 Origin。除商品文件、附件与头像上传使用 multipart/form-data 外，请求主体使用 JSON。拒绝 Authorization 与环境会话混用。计价单位为整数虾币，支付渠道金额使用最小货币单位。
 
 TypeScript、浏览器和 Python 均使用 `client.business`。按路径顺序传入标识符，再传一个查询或请求对象。请求对象字段使用表中原始名称。所有者、买家、操作员和当前会话均由服务端解析。
 
@@ -266,6 +266,9 @@ TypeScript、浏览器和 Python 均使用 `client.business`。按路径顺序�
 | `GET /orders/:orderId/reviews` | listOrderReviews | list_order_reviews | — | 200 | ProductReview[] |
 | `POST /orders/:orderId/reviews` | createReview | create_review | CreateReview | 201 | ProductReview |
 | `PUT /shops/:shopId/reviews/:reviewId/reply` | replyToReview | reply_to_review | ReviewReply | 200 | ProductReview |
+| `GET /shops/:shopId/files` | listShopFiles | list_shop_files | PageQuery | 200 | ShopFilePage |
+| `POST /shops/:shopId/files` | uploadShopFile | upload_shop_file | ShopFileUpload + file | 201 | ShopFile |
+| `DELETE /shops/:shopId/files/:fileId` | removeShopFile | remove_shop_file | — | 200 | Action |
 
 ## 第一方 Socket.IO 事件
 
@@ -652,3 +655,6 @@ TypeScript、浏览器和 Python 均使用 `client.business`。按路径顺序�
 - `TransactionParty` 含 `userId id`、`username string?`、`displayName string?`、`avatarUrl string?`
 - `TransactionOrder` 含 `id id`、`entitlementId id?`、`orderNo string`、`status string`、`totalAmount integer`、`currency string`、`productName string?`、`shop TransactionShop?`
 - `TransactionShop` 含 `id id`、`name string?`、`scopeKind string?`、`ownerUserId id?`、`serverId id?`、`serverSlug string?`
+- `ShopFileUpload` 含 `idempotencyKey string`
+- `ShopFile` 含 `id id`、`name string`、`size integer`、`createdAt string`
+- `ShopFilePage` 含 `items ShopFile[]`、`nextOffset integer?`

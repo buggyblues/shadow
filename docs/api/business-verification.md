@@ -70,3 +70,9 @@
 ## 增加业务操作
 
 维护 `packages/contracts/account-business.v1.json` 及对应领域处理器，运行 `pnpm generate:business`。通过 `businessFixture` 发送带第一方会话的请求，或在 SDK 的回环测试中检查真实响应。新的测试文件加入 `scripts/test-business.mjs` 的套件清单。发布制品前重新运行两项检查，并按发行约定固定版本和摘要。
+
+### Private downloads in personal shops
+
+Use the shop manager session to send a multipart upload to `POST /shops/{shopId}/files` under the business API. The `message` part contains a fresh `idempotencyKey`. The `file` part is a single nonempty file up to 64 MiB. Keep that key for retries of the same upload. Storage is private and counts against the uploader's quota. Only the public cover belongs in product media.
+
+Set the product type to `entitlement`, with `resourceType` set to `shop_file`, `resourceId` set to the returned ID and `capability` set to `download`. Publish the shop and set `globalPublic` on the active product for discovery. Test with a second account and the price from checkout preview. The buyer downloads via `GET /entitlements/{entitlementId}/download`. Changing the product to a new upload keeps older purchases on the original file. Revoked and expired purchases cannot download. Unreferenced files may be deleted by the uploader via `DELETE /shops/{shopId}/files/{fileId}`.

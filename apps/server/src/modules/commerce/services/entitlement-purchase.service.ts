@@ -1,42 +1,42 @@
-import { requireEconomyActivity } from '../../../security/economy-account'
-import type { DeliveryPolicyService } from './delivery-policy.service'
-import { reserveOrderFunds } from '../order-funds'
-import { enqueueDeliveries } from '../order-deliveries'
-import { authorizedGrant, grantStatus, preventsRepurchase } from '../grant-policy'
-import { messageOffer } from './commerce-card.service'
-import { selectSku } from '../sku-selection'
-import { isActiveWindow } from './commerce-offer.service'
 import { createHash } from 'node:crypto'
 import { and, eq, sql } from 'drizzle-orm'
 import { nanoid } from 'nanoid'
 import type { Database } from '../../../db'
 import {
   commerceFulfillmentJobs,
-  commerceOffers,
-  shops,
   commerceIdempotencyKeys,
-  entitlements,
+  commerceOffers,
   entitlementPeriods,
+  entitlements,
   messages,
   orderItems,
   orders,
   products,
+  shops,
   skus,
 } from '../../../db/schema'
 import { apiError } from '../../../lib/api-error'
 import type { Actor } from '../../../security/actor'
-import type { CommerceFulfillmentService } from './commerce-fulfillment.service'
-import type { CommerceOfferService } from './commerce-offer.service'
+import { requireEconomyActivity } from '../../../security/economy-account'
 import type { EconomyAuditService } from '../../billing/services/economy-audit.service'
 import type { EconomyPolicyService } from '../../billing/services/economy-policy.service'
+import type { LedgerService } from '../../billing/services/ledger.service'
+import type { SettlementService } from '../../billing/services/settlement.service'
+import { authorizedGrant, grantStatus, preventsRepurchase } from '../grant-policy'
+import { enqueueDeliveries } from '../order-deliveries'
+import { reserveOrderFunds } from '../order-funds'
+import { selectSku } from '../sku-selection'
+import { messageOffer } from './commerce-card.service'
+import type { CommerceFulfillmentService } from './commerce-fulfillment.service'
+import type { CommerceOfferService } from './commerce-offer.service'
+import { isActiveWindow } from './commerce-offer.service'
+import type { DeliveryPolicyService } from './delivery-policy.service'
 import type { EntitlementProvisionerService } from './entitlement-provisioner.service'
 import {
   productAllowsRepeatPurchase,
   resolveProductEntitlementResource,
 } from './entitlement-resource'
-import type { LedgerService } from '../../billing/services/ledger.service'
 import type { ShopScopeService } from './shop-scope.service'
-import type { SettlementService } from '../../billing/services/settlement.service'
 
 function isDesktopPetPackTag(tag: string) {
   return ['desktop-pet-pack', 'desktop_pet_pack', '虾豆桌面宠物'].includes(tag)
@@ -205,7 +205,7 @@ export class EntitlementPurchaseService {
         fulfillmentJobs,
         provisioning,
         primaryAction:
-          active && row.entitlement.resourceType === 'workspace_file'
+          active && ['workspace_file', 'shop_file'].includes(row.entitlement.resourceType)
             ? 'open_content'
             : 'view_detail',
       }
@@ -548,7 +548,7 @@ export class EntitlementPurchaseService {
       ...result,
       primaryAction:
         grantStatus(provisioned.entitlement) === 'active' &&
-        provisioned.entitlement.resourceType === 'workspace_file'
+        ['workspace_file', 'shop_file'].includes(provisioned.entitlement.resourceType)
           ? 'open_content'
           : 'view_detail',
       entitlement: provisioned.entitlement,

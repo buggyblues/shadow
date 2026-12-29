@@ -98,7 +98,7 @@ const docs = [
   '',
   '固定前缀为 `' +
     spec.base +
-    '`。使用同源第一方会话，写请求带已配置的 Origin。除附件与头像上传使用 multipart/form-data 外，请求主体使用 JSON。拒绝 Authorization 与环境会话混用。计价单位为整数虾币，支付渠道金额使用最小货币单位。',
+    '`。使用同源第一方会话，写请求带已配置的 Origin。除商品文件、附件与头像上传使用 multipart/form-data 外，请求主体使用 JSON。拒绝 Authorization 与环境会话混用。计价单位为整数虾币，支付渠道金额使用最小货币单位。',
   '',
   'TypeScript、浏览器和 Python 均使用 `client.business`。按路径顺序传入标识符，再传一个查询或请求对象。请求对象字段使用表中原始名称。所有者、买家、操作员和当前会话均由服务端解析。',
   '',
@@ -202,6 +202,7 @@ for (const {
   body,
   query,
   multipart,
+  maxFileBytes,
   status = 200,
 } of spec.operations) {
   const route = method + path.replace(/:[\w]+/g, ':')
@@ -267,7 +268,7 @@ for (const {
         method +
         "'," +
         (multipart
-          ? 'attachmentBody(input,file)'
+          ? 'attachmentBody(input,file' + (maxFileBytes ? ',' + maxFileBytes : '') + ')'
           : body
             ? 'input'
             : method === 'GET' || method === 'DELETE'
@@ -291,7 +292,9 @@ for (const {
         method +
         "'" +
         (multipart
-          ? ', AttachmentBody(data,filename,file,content_type)'
+          ? ', AttachmentBody(data,filename,file,content_type' +
+            (maxFileBytes ? ',' + maxFileBytes : '') +
+            ')'
           : body
             ? ', data'
             : method === 'GET' || method === 'DELETE'

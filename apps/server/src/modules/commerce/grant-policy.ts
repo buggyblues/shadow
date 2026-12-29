@@ -1,12 +1,13 @@
-import { and, asc, eq, inArray, isNull, sql, type SQLWrapper } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, type SQLWrapper, sql } from 'drizzle-orm'
 import type { Database } from '../../db'
 import {
-  entitlements,
   entitlementPeriods,
+  entitlements,
   oauthApps,
-  orders,
   orderItems,
+  orders,
   servers,
+  shopFiles,
   shops,
   workspaceNodes,
   workspaces,
@@ -37,6 +38,9 @@ type Value = SQLWrapper | string
 // read time to cover old sales and transfers between creators.
 function issuerOwnsResource(shop: Value, kind: Value, resource: Value) {
   return sql<boolean>`case ${kind}::text
+  when 'shop_file' then exists (
+    select 1 from ${shopFiles} delivery where delivery.shop_id=${shop}
+      and delivery.id::text=${resource}::text)
   when 'workspace_file' then exists (
     select 1 from ${shops} issuer
     join ${workspaceNodes} node on node.id::text = ${resource}::text and node.kind = 'file' and node.content_ref like '/%/%'
@@ -63,6 +67,15 @@ export async function requireGrantIssuer(
   shopId: string,
   resource: { resourceId: string; resourceType: string },
 ) {
+  if (resource.resourceType === 'shop_file') {
+    const [row] = await tx
+      .select({ id: shopFiles.id })
+      .from(shopFiles)
+      .where(and(eq(shopFiles.shopId, shopId), sql`${shopFiles.id}::text = ${resource.resourceId}`))
+      .for('share')
+    if (!row) throw apiError('ENTITLEMENT_ISSUER_FORBIDDEN', 403)
+    return
+  }
   if (!['workspace_file', 'external_app'].includes(resource.resourceType)) return
   if (resource.resourceType === 'workspace_file') {
     // A new sale and an edit must agree on one version, even across replicas.

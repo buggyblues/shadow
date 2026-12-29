@@ -96,17 +96,20 @@ export async function collectWorkspaceStorage(db: Database, now = Date.now(), dr
   // accounting table, however, is an incomplete restore. Fail closed.
   const [sources] = await db.execute<{
     projects: boolean
+    shopFiles: boolean
     attachments: boolean
     apps: boolean
     releases: boolean
   }>(sql`
     select to_regclass(format('%I.project_channel_reads',current_schema())) is not null as projects,
+      to_regclass(format('%I.shop_files',current_schema())) is not null as "shopFiles",
       to_regclass(format('%I.project_attachment_objects',current_schema())) is not null as attachments,
       to_regclass(format('%I.hosted_apps',current_schema())) is not null as apps,
       to_regclass(format('%I.hosted_app_objects',current_schema())) is not null as releases`)
   if (!sources || (sources.projects && !sources.attachments) || (sources.apps && !sources.releases))
     throw Error('Missing object reference accounting')
   const extra: { table: string; trigger: string }[] = []
+  if (sources.shopFiles) extra.push({ table: 'shop_files', trigger: 'shop_file_accounting' })
   if (sources.attachments)
     extra.push({ table: 'project_attachment_objects', trigger: 'project_attachment_accounting' })
   if (sources.releases)

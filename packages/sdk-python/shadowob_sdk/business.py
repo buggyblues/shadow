@@ -3188,6 +3188,21 @@ class BusinessTransactionShop(BusinessTransactionShopRequired, total=False):
     serverId: str | None
     serverSlug: str | None
 
+class BusinessShopFileUpload(TypedDict):
+    idempotencyKey: str
+
+class BusinessShopFile(TypedDict):
+    id: str
+    name: str
+    size: int
+    createdAt: str
+
+class BusinessShopFilePageRequired(TypedDict):
+    items: list[BusinessShopFile]
+
+class BusinessShopFilePage(BusinessShopFilePageRequired, total=False):
+    nextOffset: int | None
+
 class BusinessClient:
     def __init__(self, invoke: Callable[..., Any], download: Callable[[str],bytes]) -> None:
         self._invoke = invoke
@@ -3954,3 +3969,12 @@ class BusinessClient:
 
     def reply_to_review(self, shop_id: str, review_id: str, data: BusinessReviewReply) -> BusinessProductReview:
         return self._invoke('/api/v1/business/shops/'+_part(shop_id)+'/reviews/'+_part(review_id)+'/reply', 'PUT', data)
+
+    def list_shop_files(self, shop_id: str, data: BusinessPageQuery | None = None) -> BusinessShopFilePage:
+        return self._invoke('/api/v1/business/shops/'+_part(shop_id)+'/files'+_search(data), 'GET')
+
+    def upload_shop_file(self, shop_id: str, data: BusinessShopFileUpload, filename: str, file: bytes | BinaryIO, *, content_type: str = 'application/octet-stream') -> BusinessShopFile:
+        return self._invoke('/api/v1/business/shops/'+_part(shop_id)+'/files', 'POST', AttachmentBody(data,filename,file,content_type,67108864))
+
+    def remove_shop_file(self, shop_id: str, file_id: str) -> BusinessAction:
+        return self._invoke('/api/v1/business/shops/'+_part(shop_id)+'/files/'+_part(file_id), 'DELETE')

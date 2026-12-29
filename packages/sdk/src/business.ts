@@ -3168,6 +3168,22 @@ export interface BusinessTransactionShop {
   serverSlug?: string | null
 }
 
+export interface BusinessShopFileUpload {
+  idempotencyKey: string
+}
+
+export interface BusinessShopFile {
+  id: string
+  name: string
+  size: number
+  createdAt: string
+}
+
+export interface BusinessShopFilePage {
+  items: BusinessShopFile[]
+  nextOffset?: number | null
+}
+
 export class BusinessClient {
   constructor(
     private readonly invoke: Send,
@@ -5171,6 +5187,30 @@ export class BusinessClient {
       '/api/v1/business/shops/' + segment(shopId) + '/reviews/' + segment(reviewId) + '/reply',
       'PUT',
       input,
+      signal,
+    )
+  }
+  listShopFiles(shopId: string, input: BusinessPageQuery = {}, signal?: AbortSignal) {
+    return this.invoke<BusinessShopFilePage>(
+      '/api/v1/business/shops/' + segment(shopId) + '/files' + search(input),
+      'GET',
+      undefined,
+      signal,
+    )
+  }
+  uploadShopFile(shopId: string, input: BusinessShopFileUpload, file: File, signal?: AbortSignal) {
+    return this.invoke<BusinessShopFile>(
+      '/api/v1/business/shops/' + segment(shopId) + '/files',
+      'POST',
+      attachmentBody(input, file, 67108864),
+      signal,
+    )
+  }
+  removeShopFile(shopId: string, fileId: string, signal?: AbortSignal) {
+    return this.invoke<BusinessAction>(
+      '/api/v1/business/shops/' + segment(shopId) + '/files/' + segment(fileId),
+      'DELETE',
+      undefined,
       signal,
     )
   }

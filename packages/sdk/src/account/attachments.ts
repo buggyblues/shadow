@@ -1,7 +1,11 @@
 import { SHADOW_PROJECT_ATTACHMENT_MAX_BYTES } from './types'
-export function attachmentBody(input: object, file: File) {
-  if (file.size < 1 || file.size > SHADOW_PROJECT_ATTACHMENT_MAX_BYTES)
-    throw RangeError('Message attachments must contain 1 byte to 16 MiB')
+export function attachmentBody(
+  input: object,
+  file: File,
+  limit: number = SHADOW_PROJECT_ATTACHMENT_MAX_BYTES,
+) {
+  if (file.size < 1 || file.size > limit)
+    throw RangeError('File must contain 1 to ' + limit + ' bytes')
   if (
     ['', '.', '..'].includes(file.name.trim()) ||
     /[\p{Cc}\p{Cf}/\\]/u.test(file.name) ||

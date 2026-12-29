@@ -1,9 +1,9 @@
 import { and, eq } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { Database, DatabaseTransaction } from '../../../db'
-import { products, productCategories } from '../../../db/schema'
+import { productCategories, products } from '../../../db/schema'
 import { apiError } from '../../../lib/api-error'
-import { actorUserId, type Actor } from '../../../security/actor'
+import { type Actor, actorUserId } from '../../../security/actor'
 import type { EconomyAuditService } from '../../billing/services/economy-audit.service'
 import type { EconomyIdempotencyService } from '../../billing/services/economy-idempotency.service'
 import { ProductDao, ProductMediaDao, SkuDao } from '../data/product.dao'
@@ -64,6 +64,8 @@ async function validateListing(tx: DatabaseTransaction, product: Detail) {
   for (const config of configs) {
     const resource = resolveProductEntitlementResource(product, config)
     if (!resource) throw apiError('ENTITLEMENT_PRODUCT_CONFIG_MISSING', 400)
+    if (resource.resourceType === 'shop_file' && resource.capability !== 'download')
+      throw apiError('SHOP_FILE_DOWNLOAD_REQUIRED', 400)
     if (
       product.billingMode !== 'one_time' &&
       !(resource.config.durationSeconds || resource.config.renewalPeriodSeconds)

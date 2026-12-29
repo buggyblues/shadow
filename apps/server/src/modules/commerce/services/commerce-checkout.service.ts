@@ -1,13 +1,13 @@
-import type { DeliveryPolicyService } from './delivery-policy.service'
-import type { ShopScopeService } from './shop-scope.service'
-import { implicitSku } from '../sku-selection'
-import { isActiveWindow } from './commerce-offer.service'
-import type { WorkspaceNodeDao } from '../../storage/data/workspace-node.dao'
 import { apiError } from '../../../lib/api-error'
+import type { WalletService } from '../../billing/services/wallet.service'
+import type { WorkspaceNodeDao } from '../../storage/data/workspace-node.dao'
+import { implicitSku } from '../sku-selection'
 import type { CommerceOfferService } from './commerce-offer.service'
+import { isActiveWindow } from './commerce-offer.service'
+import type { DeliveryPolicyService } from './delivery-policy.service'
 import type { EntitlementAccessService } from './entitlement-access.service'
 import { resolveProductEntitlementResource } from './entitlement-resource'
-import type { WalletService } from '../../billing/services/wallet.service'
+import type { ShopScopeService } from './shop-scope.service'
 
 const PAID_FILE_ACCESS_CAPABILITIES = ['view', 'use', 'download']
 
@@ -108,7 +108,10 @@ export class CommerceCheckoutService {
         ? await this.deps.walletService.getWallet(input.userId)
         : null
     const available = wallet ? Math.max(0, wallet.balance - (wallet.frozenAmount ?? 0)) : 0
-    const action = primaryAction({ viewerState, paidFileId })
+    const action = primaryAction({
+      viewerState,
+      paidFileId: resource?.resourceType === 'shop_file' ? resource.resourceId : paidFileId,
+    })
     const balance = wallet
       ? {
           current: available,

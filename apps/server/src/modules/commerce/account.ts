@@ -2,9 +2,10 @@ import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AppContainer } from '../../bootstrap/services'
-import { buildContentDispositionHeader } from '../storage/services/media.service'
 import { apiError } from '../../lib/api-error'
 import { isOperator } from '../identity/authorization'
+import { buildContentDispositionHeader } from '../storage/services/media.service'
+import { downloadShopFile } from './shop-files'
 
 export function createAccountCommerce(container: AppContainer) {
   const app = new Hono()
@@ -54,6 +55,8 @@ export function createAccountCommerce(container: AppContainer) {
       const grant = await container
         .resolve('entitlementService')
         .getEntitlement(c.req.valid('param').entitlementId)
+      if (grant.userId === userId && grant.resourceType === 'shop_file')
+        return downloadShopFile(container, userId, grant.id)
       if (grant.userId !== userId || grant.resourceType !== 'workspace_file')
         throw apiError('ENTITLEMENT_NOT_FOUND', 404)
       const { file, buffer } = await container

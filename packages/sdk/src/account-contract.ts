@@ -1,4 +1,5 @@
 import business from '../../contracts/account-business.v1.json' with { type: 'json' }
+
 // The edge mounts these Hono routes before Fastify. The server's contract
 // test checks the list against actual HTTP registrations in apps/server.
 type Shape = Record<string, unknown>
@@ -899,7 +900,7 @@ export function accountContract(cookieName: string) {
                     ...str,
                     format: 'binary',
                     minLength: 1,
-                    maxLength: attachmentSize.maximum,
+                    maxLength: op.maxFileBytes ?? attachmentSize.maximum,
                   },
                   message: {
                     ...str,

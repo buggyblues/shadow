@@ -9,9 +9,9 @@ from .models import SHADOW_PROJECT_ATTACHMENT_MAX_BYTES
 
 
 class AttachmentBody:
-    def __init__(self, message: object, filename: str, file: bytes | BinaryIO, content_type: str) -> None:
-        if isinstance(file, bytes) and not 1 <= len(file) <= SHADOW_PROJECT_ATTACHMENT_MAX_BYTES:
-            raise ValueError("Message attachments must contain 1 byte to 16 MiB")
+    def __init__(self, message: object, filename: str, file: bytes | BinaryIO, content_type: str, limit: int = SHADOW_PROJECT_ATTACHMENT_MAX_BYTES) -> None:
+        if isinstance(file, bytes) and not 1 <= len(file) <= limit:
+            raise ValueError(f"File must contain 1 to {limit} bytes")
         if (filename.strip() in ("", ".", "..") or len(filename.encode("utf-8")) > 255
                 or any(char in "/\\" or category(char) in ("Cc", "Cf") for char in filename)):
             raise ValueError("Invalid attachment filename")

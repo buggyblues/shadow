@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { Readable } from 'node:stream'
 import { open } from 'node:fs/promises'
+import { Readable } from 'node:stream'
 import { sql } from 'drizzle-orm'
+import { z } from 'zod'
+import type { DatabaseTransaction } from '../../../db'
 import { MiB } from '../../../lib/workspace-limits'
 import {
   manifestSchema,
@@ -10,8 +12,6 @@ import {
   workspaceBucket,
 } from '../../../lib/workspace-objects'
 import { type Entry, spool, storeUpload, verifiedBytes } from '../../../lib/workspace-transfer'
-import type { DatabaseTransaction } from '../../../db'
-import { z } from 'zod'
 import { admits, lockOwner, preflight } from './workspace-quota.service'
 
 export class MessageFileError extends Error {
@@ -39,13 +39,12 @@ function privateBucket() {
 
 // Only a server-spooled body can construct a MessageUpload. A client-supplied
 // object key, workspace ID, digest or existing attachment is never accepted.
-export async function attachUpload(
+export async function persistPrivateFile(
   tx: DatabaseTransaction,
   user: string,
-  message: string,
   upload: MessageUpload,
 ) {
-  const { entry, file, filename, contentType } = upload
+  const { entry, file } = upload
   const manifest: WorkspaceManifest = { version: 1, bucket: privateBucket(), entries: [entry] }
   const row = { files: null, manifest }
   const checked = await preflight(tx, user, row, 'sandbox', {
@@ -56,6 +55,17 @@ export async function attachUpload(
   await lockOwner(tx, user)
   if (!(await admits(tx, user, row, 'sandbox', checked)))
     throw new MessageFileError(413, 'STORAGE_QUOTA_EXCEEDED')
+  return manifest
+}
+
+export async function attachUpload(
+  tx: DatabaseTransaction,
+  user: string,
+  message: string,
+  upload: MessageUpload,
+) {
+  const { entry, filename, contentType } = upload
+  const manifest = await persistPrivateFile(tx, user, upload)
   const id = randomUUID()
   // The historical project_attachment_objects table covers all private
   // messages. Its quota trigger, digest ownership and GC are shared.
@@ -87,11 +97,20 @@ export async function readMessageFile(
       AND m.project_deleted_at IS NULL
       AND ${scope === 'project' ? sql`m.project_position IS NOT NULL` : sql`m.project_position IS NULL`}`)
   if (!row) return null
+  return verifiedFileResponse(row, messageFileLimit, head)
+}
+
+export async function verifiedFileResponse(
+  row: { filename: string; size: number; owner: string; manifest: unknown },
+  limit: number,
+  head = false,
+  recheck?: () => Promise<boolean>,
+) {
   const parsed = manifestSchema.safeParse(row.manifest)
   if (!parsed.success || parsed.data.bucket !== privateBucket() || parsed.data.entries.length !== 1)
     throw new WorkspaceStorageError()
   const entry = parsed.data.entries[0]!
-  if (entry.bytes < 1 || entry.bytes !== row.size || entry.bytes > messageFileLimit)
+  if (entry.bytes < 1 || entry.bytes !== row.size || entry.bytes > limit)
     throw new WorkspaceStorageError()
   const filename = encodeURIComponent(row.filename).replace(
     /[!'()*]/g,
@@ -108,7 +127,7 @@ export async function readMessageFile(
   if (head) return new Response(null, { headers })
   // Content-Length allows clients to accept an entire response before
   // seeing a trailing stream error. Verify the complete private object
-  // before exposing headers or bytes, without holding a 16 MiB JS buffer.
+  // before exposing headers or bytes, without holding a large JS buffer.
   const verified = Readable.from(verifiedBytes(row.owner, entry), {
     objectMode: false,
     signal: AbortSignal.timeout(30000),
@@ -117,6 +136,7 @@ export async function readMessageFile(
     return await spool(Readable.toWeb(verified) as ReadableStream<Uint8Array>, async (file) => {
       // Open the file before spool unlinks its temporary pathname. The
       // response owns the descriptor and closes it on EOF or cancellation.
+      if (recheck && !(await recheck())) return null
       const data = await open(file, 'r')
       return new Response(Readable.toWeb(data.createReadStream()) as ReadableStream, { headers })
     })
@@ -125,7 +145,6 @@ export async function readMessageFile(
   }
 }
 
-const envelopeLimit = messageFileLimit + 65536
 const bad = () => new MessageFileError(400, 'INVALID_REQUEST')
 const tooLarge = () => new MessageFileError(413, 'ATTACHMENT_TOO_LARGE')
 const filename = z
@@ -143,7 +162,9 @@ export async function receiveMessageFile<S extends z.ZodTypeAny, T>(
   request: Request,
   fileMessage: S,
   send: (message: z.infer<S>, upload: MessageUpload) => Promise<T>,
+  limit = messageFileLimit,
 ) {
+  const envelopeLimit = limit + 65536
   const type = request.headers.get('content-type') ?? ''
   if (
     !/^multipart\/form-data\s*;/i.test(type) ||
@@ -180,7 +201,7 @@ export async function receiveMessageFile<S extends z.ZodTypeAny, T>(
     Buffer.byteLength(message) > 32768
   )
     throw bad()
-  if (file.size > messageFileLimit) throw tooLarge()
+  if (file.size > limit) throw tooLarge()
   const name = filename.parse(file.name)
   const contentType =
     file.type.length <= 100 && /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(file.type)

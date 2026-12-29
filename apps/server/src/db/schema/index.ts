@@ -225,6 +225,7 @@ export {
   products,
   productTypeEnum,
   reviews,
+  shopFiles,
   shopScopeKindEnum,
   shopStatusEnum,
   shops,

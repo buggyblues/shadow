@@ -156,6 +156,29 @@ export const shops = pgTable(
   }),
 )
 
+export const shopFiles = pgTable(
+  'shop_files',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => shops.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    uploadKey: varchar('upload_key', { length: 200 }).notNull(),
+    filename: text('filename').notNull(),
+    size: integer('size').notNull(),
+    manifest: jsonb('manifest').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => ({
+    upload: unique('shop_file_upload').on(t.shopId, t.userId, t.uploadKey),
+    owner: index('shop_file_owner').on(t.userId),
+    listing: index('shop_file_listing').on(t.shopId, t.createdAt, t.id),
+  }),
+)
+
 /* ──────────────── Product Category ──────────────── */
 
 export const productCategories = pgTable(

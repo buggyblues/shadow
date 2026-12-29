@@ -1,26 +1,43 @@
-import {
-  activeGrant,
-  authorizedGrant,
-  belongsToOrder,
-  availableForRedemption,
-} from '../grant-policy'
 import { and, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm'
 import type { Database } from '../../../db'
 import {
   commerceFulfillmentJobs,
   commerceOffers,
-  entitlements,
   entitlementPeriods,
-  wallets,
-  walletTransactions,
+  entitlements,
   orders,
   products,
+  shopFiles,
   shops,
   users,
+  wallets,
+  walletTransactions,
   workspaceNodes,
 } from '../../../db/schema'
+import {
+  activeGrant,
+  authorizedGrant,
+  availableForRedemption,
+  belongsToOrder,
+} from '../grant-policy'
 
 type DbLike = Database | Parameters<Parameters<Database['transaction']>[0]>[0]
+
+// SQL expressions avoid nulling the entire projection on a missing workspace join.
+const paidFile = {
+  id: sql<string>`coalesce(${shopFiles.id},${workspaceNodes.id})`,
+  name: sql<string>`coalesce(${shopFiles.filename},${workspaceNodes.name})`,
+  mime: sql<string | null>`${workspaceNodes.mime}`,
+  sizeBytes: sql<number | null>`coalesce(${shopFiles.size},${workspaceNodes.sizeBytes})`.mapWith(
+    Number,
+  ),
+  previewUrl: sql<string | null>`${workspaceNodes.previewUrl}`,
+}
+const deliveryFile = and(
+  eq(entitlements.resourceType, 'shop_file'),
+  eq(entitlements.shopId, shopFiles.shopId),
+  sql`${entitlements.resourceId} = ${shopFiles.id}::text`,
+)
 
 export class EntitlementDao {
   constructor(private deps: { db: Database }) {}
@@ -104,13 +121,7 @@ export class EntitlementDao {
           currency: commerceOffers.currency,
           status: commerceOffers.status,
         },
-        paidFile: {
-          id: workspaceNodes.id,
-          name: workspaceNodes.name,
-          mime: workspaceNodes.mime,
-          sizeBytes: workspaceNodes.sizeBytes,
-          previewUrl: workspaceNodes.previewUrl,
-        },
+        paidFile,
         order: {
           id: orders.id,
           orderNo: orders.orderNo,
@@ -133,6 +144,7 @@ export class EntitlementDao {
       .leftJoin(products, eq(entitlements.productId, products.id))
       .leftJoin(commerceOffers, eq(entitlements.offerId, commerceOffers.id))
       .leftJoin(orders, eq(entitlements.orderId, orders.id))
+      .leftJoin(shopFiles, deliveryFile)
       .leftJoin(
         workspaceNodes,
         and(
@@ -188,13 +200,7 @@ export class EntitlementDao {
           currency: commerceOffers.currency,
           status: commerceOffers.status,
         },
-        paidFile: {
-          id: workspaceNodes.id,
-          name: workspaceNodes.name,
-          mime: workspaceNodes.mime,
-          sizeBytes: workspaceNodes.sizeBytes,
-          previewUrl: workspaceNodes.previewUrl,
-        },
+        paidFile,
         buyer: {
           id: users.id,
           username: users.username,
@@ -233,6 +239,7 @@ export class EntitlementDao {
             )
           : eq(entitlements.orderId, orders.id),
       )
+      .leftJoin(shopFiles, deliveryFile)
       .leftJoin(
         workspaceNodes,
         and(
@@ -308,13 +315,7 @@ export class EntitlementDao {
           currency: commerceOffers.currency,
           status: commerceOffers.status,
         },
-        paidFile: {
-          id: workspaceNodes.id,
-          name: workspaceNodes.name,
-          mime: workspaceNodes.mime,
-          sizeBytes: workspaceNodes.sizeBytes,
-          previewUrl: workspaceNodes.previewUrl,
-        },
+        paidFile,
         order: {
           id: orders.id,
           orderNo: orders.orderNo,
@@ -337,6 +338,7 @@ export class EntitlementDao {
       .leftJoin(products, eq(entitlements.productId, products.id))
       .leftJoin(commerceOffers, eq(entitlements.offerId, commerceOffers.id))
       .leftJoin(orders, eq(entitlements.orderId, orders.id))
+      .leftJoin(shopFiles, deliveryFile)
       .leftJoin(
         workspaceNodes,
         and(

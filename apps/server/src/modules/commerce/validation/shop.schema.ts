@@ -43,15 +43,22 @@ export const skuItemSchema = z.object({
   isActive: z.boolean().optional().default(true),
 })
 
-export const entitlementConfigSchema = z.object({
-  resourceType: z.string().min(1).max(80).optional().default('service'),
-  resourceId: z.string().trim().min(1).max(512).optional(),
-  capability: z.string().min(1).max(80).optional().default('use'),
-  durationSeconds: z.number().int().positive().max(315576000).nullable().optional(),
-  renewalPeriodSeconds: z.number().int().positive().max(315576000).nullable().optional(),
-  repeatable: z.boolean().optional(),
-  privilegeDescription: z.string().max(500).optional(),
-})
+export const entitlementConfigSchema = z
+  .object({
+    resourceType: z.string().min(1).max(80).optional().default('service'),
+    resourceId: z.string().trim().min(1).max(512).optional(),
+    capability: z.string().min(1).max(80).optional().default('use'),
+    durationSeconds: z.number().int().positive().max(315576000).nullable().optional(),
+    renewalPeriodSeconds: z.number().int().positive().max(315576000).nullable().optional(),
+    repeatable: z.boolean().optional(),
+    privilegeDescription: z.string().max(500).optional(),
+  })
+  .refine(
+    (value) =>
+      value.resourceType !== 'shop_file' ||
+      (value.capability === 'download' && z.string().uuid().safeParse(value.resourceId).success),
+    'A shop file requires an upload ID and download capability',
+  )
 
 const entitlementConfigListSchema = z.union([
   entitlementConfigSchema,

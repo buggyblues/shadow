@@ -2779,6 +2779,19 @@
       "ownerUserId": "id?",
       "serverId": "id?",
       "serverSlug": "string?"
+    },
+    "ShopFileUpload": {
+      "idempotencyKey": "string"
+    },
+    "ShopFile": {
+      "id": "id",
+      "name": "string",
+      "size": "integer",
+      "createdAt": "string"
+    },
+    "ShopFilePage": {
+      "items": "ShopFile[]",
+      "nextOffset": "integer?"
     }
   },
   "operations": [
@@ -4751,6 +4764,32 @@
       "path": "/shops/:shopId/reviews/:reviewId/reply",
       "response": "ProductReview",
       "body": "ReviewReply"
+    },
+    {
+      "name": "listShopFiles",
+      "source": "shop",
+      "method": "GET",
+      "path": "/shops/:shopId/files",
+      "response": "ShopFilePage",
+      "query": "PageQuery"
+    },
+    {
+      "name": "uploadShopFile",
+      "source": "shop",
+      "method": "POST",
+      "path": "/shops/:shopId/files",
+      "response": "ShopFile",
+      "body": "ShopFileUpload",
+      "status": 201,
+      "multipart": true,
+      "maxFileBytes": 67108864
+    },
+    {
+      "name": "removeShopFile",
+      "source": "shop",
+      "method": "DELETE",
+      "path": "/shops/:shopId/files/:fileId",
+      "response": "Action"
     }
   ],
   "events": {

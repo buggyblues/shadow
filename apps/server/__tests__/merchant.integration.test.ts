@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { db } from '../src/db'
 import { commerceIdempotencyKeys, commerceOffers, members, servers, users } from '../src/db/schema'
 import { businessFixture } from './fixtures/business'
+import { messageBucket } from './fixtures/message-bucket'
 
 describe.runIf(process.env.DATABASE_URL)(
   'First-party storefront, inventory and seller ledger',
@@ -446,5 +447,95 @@ describe.runIf(process.env.DATABASE_URL)(
       const delegated = await json(peer.request('/economy/settlements'))
       expect(delegated.settlements).toHaveLength(0)
     })
+
+    it.runIf(process.env.SHADOW_TEST_OBJECT_STORE === '1')(
+      'delivers private shop uploads only to the active buyer, retaining the purchased version',
+      async () => {
+        const dispose = await messageBucket()
+        try {
+          const files = '/shops/' + shop + '/files'
+          const key = randomUUID()
+          const upload = (text: string, idempotencyKey = key, member = seller) => {
+            const data = new FormData()
+            data.set('message', JSON.stringify({ idempotencyKey }))
+            data.set('file', new File([text], '设计教程.txt'))
+            return member.request(files, 'POST', data)
+          }
+          await json(upload('blocked', randomUUID(), peer), 403)
+          const [first, resume] = await Promise.all([
+            json(upload('first'), 201),
+            json(upload('first'), 201),
+          ])
+          expect(first).toEqual(resume)
+          expect(first).toMatchObject({ name: '设计教程.txt', size: 5 })
+          expect(first.manifest).toBeUndefined()
+          await json(upload('other'), 409)
+          await json(peer.request(files), 403)
+          expect((await json(seller.request(files))).items[0].id).toBe(first.id)
+          const file = (id: string) => ({
+            resourceType: 'shop_file',
+            resourceId: id,
+            capability: 'download',
+            repeatable: false,
+          })
+          const tag = 'class-' + randomUUID().slice(0, 8)
+          const listing = {
+            ...draft(),
+            entitlementConfig: file(first.id),
+            status: 'active',
+            tags: [tag],
+            globalPublic: true,
+          }
+          const other = await json(peer.request('/me/shop'))
+          await json(peer.request('/shops/' + other.id + '/products', 'POST', listing), 403)
+          await json(seller.request('/me/shop', 'POST', { visibility: 'public' }))
+          const entry = await json(seller.request(catalog(), 'POST', listing), 201)
+          const market = await json(buyer.request('/discover/marketplace/products?tag=' + tag))
+          expect(market.products[0]?.id).toBe(entry.id)
+          expect(JSON.stringify(market)).not.toContain('设计教程.txt')
+          const checkout = { expectedAmount: 100, idempotencyKey: randomUUID() }
+          const buy = () =>
+            json(buyer.request(catalog() + '/' + entry.id + '/purchase', 'POST', checkout), 201)
+          const start = await wallet(buyer)
+          const sale = await buy()
+          expect((await buy()).order.id).toBe(sale.order.id)
+          expect(await wallet(buyer)).toBe(start - 100)
+          const owned = await json(buyer.request('/entitlements/' + sale.entitlement.id))
+          expect(owned.paidFile.name).toBe(first.name)
+          expect(owned.usable).toBe(true)
+          expect(sale.primaryAction).toBe('open_content')
+          const preview = await json(
+            buyer.request('/commerce/offers/' + entry.defaultOfferId + '/checkout-preview'),
+          )
+          expect(preview.viewerState).toBe('active')
+          expect(preview.primaryAction).toBe('open_content')
+          expect(preview.paidFile).toBeNull()
+          const mine = await json(buyer.request('/entitlements'))
+          expect(mine.find((item: { id: string }) => item.id === owned.id)?.paidFile.name).toBe(
+            first.name,
+          )
+          const target = '/entitlements/' + sale.entitlement.id + '/download'
+          await json(peer.request(target), 404)
+          const second = await json(upload('second', randomUUID()), 201)
+          await update(entry.id, { entitlementConfig: file(second.id) })
+          const download = await buyer.request(target)
+          expect(download.headers.get('content-disposition')).toMatch(/^attachment/)
+          expect(await download.text()).toBe('first')
+          await json(seller.request(files + '/' + first.id, 'DELETE'), 409)
+          await json(seller.request(files + '/' + second.id, 'DELETE'), 409)
+          const unused = await json(upload('spare', randomUUID()), 201)
+          await json(seller.request(files + '/' + unused.id, 'DELETE'))
+          await json(
+            seller.request('/shops/' + shop + '/orders/' + sale.order.id + '/status', 'PUT', {
+              status: 'refunded',
+            }),
+          )
+          await json(buyer.request(target), 403)
+          expect(await wallet(buyer)).toBe(start)
+        } finally {
+          await dispose()
+        }
+      },
+    )
   },
 )
