@@ -1,4 +1,7 @@
-import { persistLanguagePreference, websiteLanguagePreference } from '@shadowob/views/preferences'
+import {
+  persistLanguagePreference,
+  websiteLanguagePreference,
+} from '@shadowob/ui/views/preferences'
 import { useEffect, useState } from 'react'
 import { useI18n } from 'rspress/runtime'
 import { getHeaderNavGroups } from '../../nav'

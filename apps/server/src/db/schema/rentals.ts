@@ -1,5 +1,7 @@
+import { sql } from 'drizzle-orm'
 import {
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -48,8 +50,8 @@ export const agentListings = pgTable(
     ownerId: uuid('owner_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    /** Linked agent/buddy instance */
-    agentId: uuid('agent_id').references(() => agents.id, { onDelete: 'set null' }),
+    /** Linked agent/bot instance */
+    botId: uuid('agent_id').references(() => agents.id, { onDelete: 'set null' }),
 
     /* ── Listing Info ── */
     title: varchar('title', { length: 200 }).notNull(),
@@ -76,31 +78,18 @@ export const agentListings = pgTable(
     softwareTools: jsonb('software_tools').$type<string[]>().default([]),
 
     /* ── Pricing ── */
-    /** Base hourly rate in 虾币 (smallest unit) */
-    hourlyRate: integer('hourly_rate').default(0).notNull(),
-    /** Discounted daily rate (optional, 0 = use hourly) */
-    dailyRate: integer('daily_rate').default(0).notNull(),
-    /** Discounted monthly rate (optional, 0 = use hourly) */
-    monthlyRate: integer('monthly_rate').default(0).notNull(),
     /** Whether token costs are passed through to tenant */
     tokenFeePassthrough: boolean('token_fee_passthrough').default(true).notNull(),
-    /** Owner's premium markup percentage (0-100) on base rate */
-    premiumMarkup: integer('premium_markup').default(0).notNull(),
     /** Deposit/penalty amount the renter must agree to (违约金) */
     depositAmount: integer('deposit_amount').default(0).notNull(),
 
-    /* ── Billing v2 Pricing ── */
-    /** Base daily fee in 虾币 (charged daily regardless of usage) */
+    /** First day up front, subsequent full intervals only when the Bot is online. */
     baseDailyRate: integer('base_daily_rate').default(0).notNull(),
     /** Per-message fee in 虾币 (charged per tenant message) */
     messageFee: integer('message_fee').default(0).notNull(),
-    /** Pricing version: 1 = legacy (hourly+electricity), 2 = new (daily+message) */
-    pricingVersion: integer('pricing_version').default(1).notNull(),
 
     /* ── Availability ── */
     listingStatus: listingStatusEnum('listing_status').default('draft').notNull(),
-    /** Manual on/off switch — owner can delist anytime */
-    isListed: boolean('is_listed').default(true).notNull(),
     /** Availability window start */
     availableFrom: timestamp('available_from', { withTimezone: true }),
     /** Availability window end (null = indefinite) */
@@ -117,6 +106,10 @@ export const agentListings = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({
+    prices: check(
+      'agent_listing_prices',
+      sql`${t.baseDailyRate}>=0 AND ${t.messageFee}>=0 AND ${t.depositAmount}>=0`,
+    ),
     agentListingsOwnerIdIdx: index('agent_listings_owner_id_idx').on(t.ownerId),
   }),
 )
@@ -149,9 +142,6 @@ export const rentalContracts = pgTable(
     listingSnapshot: jsonb('listing_snapshot').$type<Record<string, unknown>>().default({}),
 
     /* ── Pricing Terms (frozen at sign time) ── */
-    hourlyRate: integer('hourly_rate').notNull(),
-    dailyRate: integer('daily_rate').default(0).notNull(),
-    monthlyRate: integer('monthly_rate').default(0).notNull(),
     /** Platform fee rate in basis points (500 = 5%) */
     platformFeeRate: integer('platform_fee_rate').default(500).notNull(),
     /** Deposit / penalty for contract violations (虾币) */
@@ -175,16 +165,11 @@ export const rentalContracts = pgTable(
 
     /* ── Running Cost ── */
     totalCost: integer('total_cost').default(0).notNull(),
-    /** Agent's totalOnlineSeconds snapshot at last auto-billing (v1 only) */
-    lastBilledOnlineSeconds: integer('last_billed_online_seconds').default(0).notNull(),
 
-    /* ── Billing v2 Fields ── */
     /** Base daily fee frozen at sign time */
     baseDailyRate: integer('base_daily_rate').default(0).notNull(),
     /** Per-message fee frozen at sign time */
     messageFee: integer('message_fee').default(0).notNull(),
-    /** Pricing version: 1 = legacy, 2 = new */
-    pricingVersion: integer('pricing_version').default(1).notNull(),
     /** Timestamp of last daily base fee billing */
     lastBilledDailyAt: timestamp('last_billed_daily_at', { withTimezone: true }),
     /** Running count of tenant messages sent */
@@ -196,6 +181,10 @@ export const rentalContracts = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({
+    prices: check(
+      'rental_contract_prices',
+      sql`${t.baseDailyRate}>=0 AND ${t.messageFee}>=0 AND ${t.depositAmount}>=0`,
+    ),
     rentalContractsListingIdIdx: index('rental_contracts_listing_id_idx').on(t.listingId),
     rentalContractsTenantIdIdx: index('rental_contracts_tenant_id_idx').on(t.tenantId),
     rentalContractsOwnerIdIdx: index('rental_contracts_owner_id_idx').on(t.ownerId),
@@ -214,6 +203,11 @@ export const rentalUsageRecords = pgTable(
       .notNull()
       .references(() => rentalContracts.id, { onDelete: 'cascade' }),
     usageEventId: varchar('usage_event_id', { length: 120 }),
+    // A report alone cannot authorize a charge. The writer must provide its source.
+    billingStatus: text('billing_status')
+      .$type<'platform' | 'included' | 'pending' | 'approved' | 'declined'>()
+      .notNull(),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
 
     startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
     endedAt: timestamp('ended_at', { withTimezone: true }),
@@ -224,16 +218,11 @@ export const rentalUsageRecords = pgTable(
     tokensConsumed: integer('tokens_consumed').default(0).notNull(),
     /** Token cost = tokens × token unit price */
     tokenCost: integer('token_cost').default(0).notNull(),
-    /** Electricity cost = duration × platform electricity rate */
-    electricityCost: integer('electricity_cost').default(0).notNull(),
-    /** Rental cost = rate × duration */
-    rentalCost: integer('rental_cost').default(0).notNull(),
     /** Platform fee = subtotal × platformFeeRate */
     platformFee: integer('platform_fee').default(0).notNull(),
-    /** Total = rentalCost + tokenCost + electricityCost + platformFee */
+    /** Total = baseRentalCost + messageCost + tokenCost + platformFee */
     totalCost: integer('total_cost').default(0).notNull(),
 
-    /* ── Billing v2 Cost Breakdown ── */
     /** Number of messages billed in this record */
     usageMessageCount: integer('message_count').default(0).notNull(),
     /** Cost for messages in this billing period */
@@ -262,7 +251,9 @@ export const rentalViolations = pgTable(
     contractId: uuid('contract_id')
       .notNull()
       .references(() => rentalContracts.id, { onDelete: 'cascade' }),
-    /** Who violated the contract */
+    // Explicit reporting party for reviewed claims. Older reports are unowned.
+    reporterId: uuid('reporter_id'),
+    /** Party named in the report. A claim alone is not a finding. */
     violatorId: uuid('violator_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
@@ -279,10 +270,35 @@ export const rentalViolations = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({
+    rentalClaimQueue: index('rental_claim_queue')
+      .on(t.createdAt, t.id)
+      .where(sql`${t.resolvedAt} IS NULL`),
     rentalViolationsContractIdIdx: index('rental_violations_contract_id_idx').on(t.contractId),
     rentalViolationsViolatorIdIdx: index('rental_violations_violator_id_idx').on(t.violatorId),
     rentalViolationsContractTypeViolatorUnique: unique(
       'rental_violations_contract_type_violator_unique',
     ).on(t.contractId, t.violationType, t.violatorId),
   }),
+)
+
+export const rentalClaimReviews = pgTable(
+  'rental_claim_reviews',
+  {
+    claimId: uuid('claim_id')
+      .primaryKey()
+      .references(() => rentalViolations.id, { onDelete: 'restrict' }),
+    reviewerId: uuid('reviewer_id').notNull(),
+    decision: varchar('decision', { length: 16 }).$type<'confirmed' | 'dismissed'>().notNull(),
+    reason: varchar('reason', { length: 300 }).notNull(),
+    paidAmount: integer('paid_amount').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check('rental_claim_reviews_decision_check', sql`${t.decision} IN ('confirmed','dismissed')`),
+    check('rental_claim_reviews_reason_check', sql`length(btrim(${t.reason}))>=3`),
+    check(
+      'rental_claim_reviews_paid_amount_check',
+      sql`${t.paidAmount}>=0 AND (${t.paidAmount}=0 OR ${t.decision}='confirmed')`,
+    ),
+  ],
 )

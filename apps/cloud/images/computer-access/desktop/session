@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+umask 077
+export LANG=zh_CN.UTF-8 LANGUAGE=zh_CN GSK_RENDERER=cairo GDK_BACKEND=x11
+export XDG_CURRENT_DESKTOP=GNOME GTK_A11Y=none NO_AT_BRIDGE=1
+export XDG_CACHE_HOME="$HOME/.cache" MESA_SHADER_CACHE_DISABLE=true
+dbus-update-activation-environment LANG LANGUAGE GSK_RENDERER GDK_BACKEND XDG_CURRENT_DESKTOP \
+    XDG_CACHE_HOME MESA_SHADER_CACHE_DISABLE
+
+config="$HOME/.config"
+mkdir -p "$config/gtk-3.0" "$config/gtk-4.0" "$config/xfce4/terminal"
+cp /opt/desktop/terminalrc "$config/xfce4/terminal/"
+cp /opt/desktop/gtk.css "$config/gtk-3.0/gtk.css"
+cp /opt/desktop/gtk4.css "$config/gtk-4.0/gtk.css"
+for gtk in gtk-3.0 gtk-4.0; do
+    cp /opt/desktop/settings.ini "$config/$gtk/settings.ini"
+done
+{
+    if [ "${NINOID_DRIVE:-}" = 1 ]; then printf 'file:///projects 开发盘\n'; fi
+    printf 'file:///work 工作文件\n'
+} >"$config/gtk-3.0/bookmarks"
+
+# Disable indexing before Nautilus can be launched. The shared volume can be large.
+gsettings set org.freedesktop.Tracker3.Miner.Files index-recursive-directories '[]'
+gsettings set org.freedesktop.Tracker3.Miner.Files index-single-directories '[]'
+gsettings set org.freedesktop.Tracker3.Miner.Files enable-monitors false
+gsettings set org.gnome.nautilus.icon-view default-zoom-level small-plus
+gsettings set org.gnome.desktop.wm.preferences button-layout 'close,minimize,maximize:'
+gsettings set org.gnome.desktop.interface icon-theme Ninoid
+gsettings set org.gnome.desktop.interface font-name 'Inter 11'
+
+xsettingsd -c /opt/desktop/xsettings &
+hsetroot -fill /opt/desktop/wall.png
+# Wait for the compositor and window manager before showing the Dock.
+picom -b --config /opt/desktop/picom.conf
+exec openbox --sm-disable --startup 'python3 -I /opt/desktop/launchers.py'

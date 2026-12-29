@@ -107,7 +107,6 @@ export function SpaceAppsTab() {
     try {
       const buildParams = (page: number) => {
         const params = new URLSearchParams({
-          includeTotal: '1',
           limit: String(PAGE_SIZE),
           offset: String((page - 1) * PAGE_SIZE),
         })

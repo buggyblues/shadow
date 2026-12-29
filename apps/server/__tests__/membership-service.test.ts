@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { MembershipService } from '../src/services/membership.service'
+import { MembershipService } from '../src/modules/membership/services/membership.service'
 
 describe('MembershipService', () => {
   const userDao = {
@@ -13,6 +13,10 @@ describe('MembershipService', () => {
 
   const service = new MembershipService({
     userDao: userDao as never,
+    subscriptionService: {
+      current: async () => null,
+      redeemInvite: (userId, id) => inviteCodeDao.markUsed(id, userId),
+    },
     inviteCodeDao: inviteCodeDao as never,
   })
 
@@ -53,11 +57,11 @@ describe('MembershipService', () => {
     expect(result.status).toBe('member')
     expect(result.level).toBeGreaterThan(0)
     expect(result.tier.id).toBe('member')
-    expect(result.capabilities).toContain('cloud:deploy')
+    expect(result.capabilities).toEqual(['server:create', 'invite:create', 'oauth_app:create'])
   })
 
   it('blocks advanced capabilities for visitors', async () => {
-    await expect(service.requireMember('user-1', 'cloud:deploy')).rejects.toMatchObject({
+    await expect(service.requireMember('user-1', 'invite:create')).rejects.toMatchObject({
       status: 403,
       code: 'INVITE_REQUIRED',
     })

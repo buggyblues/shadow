@@ -1,11 +1,17 @@
 /** @vitest-environment jsdom */
-import { beforeEach, describe, expect, it } from 'vitest'
-import { fetchApiMock, resetMocks } from '../_shared/test-helpers'
+import { beforeEach, expect, it } from 'vitest'
+import { spaceProducts } from '../../../src/lib/shop-api'
+import { fetchApiMock, resetMocks, serverId } from '../_shared/test-helpers'
+beforeEach(resetMocks)
 
-describe('S04/C02 category filter request params', () => {
-  beforeEach(() => resetMocks())
-  it('分类过滤参数应可体现在请求路径中', async () => {
-    fetchApiMock('/api/servers/sid/shop/products?categoryId=c1', { method: 'GET' })
-    expect(String(fetchApiMock.mock.calls[0]?.[0])).toContain('categoryId=c1')
-  })
+it('encodes a Space category once and follows its complete product page', async () => {
+  fetchApiMock
+    .mockResolvedValueOnce({ items: [{ id: 'p1' }], total: 2, nextOffset: 1 })
+    .mockResolvedValueOnce({ items: [{ id: 'p2' }], total: 2, nextOffset: null })
+  const products = await spaceProducts(serverId, { categoryId: 'c1' })
+  expect(products.map((p) => p.id)).toEqual(['p1', 'p2'])
+  expect(fetchApiMock.mock.calls.map(([path]) => path)).toEqual([
+    '/api/shops/s1/products?categoryId=c1&limit=100&offset=0',
+    '/api/shops/s1/products?categoryId=c1&limit=100&offset=1',
+  ])
 })

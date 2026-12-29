@@ -18,9 +18,9 @@ legacy marketing gallery.
 - `screenshots/` — exported PNG artifacts
 - `../../scripts/e2e/seed-screenshot-env.mjs` — prepares reusable scenario data
 - `../../scripts/e2e/docs-screenshot-faker.mjs` — deterministic business faker for docs screenshots
-- `../../scripts/e2e/seed-docs-screenshot-env.mjs` — prepares the community desktop / Cloud Computers docs scenario
-- `../../apps/desktop/e2e/05_web/00_multi_user_gallery.spec.ts` — multi-user Playwright flow
-- `../../apps/desktop/e2e/05_web/04_docs_screenshots.spec.ts` — product docs screenshot flow
+- `../../scripts/e2e/seed-docs-screenshot-env.mjs` — prepares the IM / Cloud Computers docs scenario
+- `../../apps/web/e2e/00_im_navigation.spec.ts` — login, discovery, and shared channel navigation
+- `../../apps/web/e2e/04_docs_screenshots.spec.ts` — product docs screenshot flow
 - `../../docker-compose.e2e.yml` — dedicated screenshot/E2E compose stack
 
 ## Local usage
@@ -35,21 +35,19 @@ From the repository root:
 - `pnpm e2e:docs-screenshots:seed`
 - `pnpm e2e:docs-screenshots:web`
 
-These commands expect an accessible Shadow web/server stack. For docs screenshot generation, start
-the server with `SHADOWOB_DISABLE_RATE_LIMITS=true` and
-`ENABLE_CLOUD_DEPLOYMENT_PROCESSOR=false`; the seed step creates multiple realistic servers, users,
-channels, files, cloud computer records, and Buddy Inbox tasks in one pass and should not be slowed
-down by request throttling or real cloud deployment reconciliation.
+Use an isolated local web and API stack for screenshot generation. The seed creates sample users,
+channels, files and shop records. The local Compose configuration disables request throttling for the
+fixture setup. Opening the computer page does not require allocating a runtime.
 
 The docs-specific flow uses `DOCS_SCREENSHOT_SEED` to keep generated names, avatars, server
-branding, wallpaper, workspace files, messages, agents, shop data, and desktop layout stable.
-It creates separate community desktop scenes for travel, gaming, family, drawing, and music so product
-docs can show different wallpapers, component layouts, and open-window states. Screenshots use a
+branding, workspace files, messages, agents, and shop data stable.
+It creates separate IM scenes for travel, gaming, family, drawing, and music so product
+docs can show channels, files, and Bot conversations. Screenshots use a
 1600x1000 CSS viewport with `E2E_SCREENSHOT_DEVICE_SCALE_FACTOR=2`, producing retina-ready
 3200x2000 PNG files:
 
-Seeded visual assets must come from `website/docs/public`: wallpapers, workspace photo widgets,
-server icons, Buddy/user avatars, and Space App icons are uploaded from that public asset tree. The
+Seeded visual assets must come from `website/docs/public`: workspace photos,
+server icons, Bot/user avatars, and Space App icons are uploaded from that public asset tree. The
 generated session records the selected public paths in `publicAssets` so stale screenshots can be
 traced back to the source assets that produced them.
 
@@ -60,11 +58,11 @@ DOCS_SCREENSHOT_SEED=shadow-docs-v1 pnpm e2e:docs-screenshots:local
 The seed step writes `.tmp/e2e/docs-screenshot-session.json`. The Playwright step reads that file
 and refreshes:
 
-- `docs-desktop-travel-home.png`
-- `docs-desktop-gaming-channel.png`
-- `docs-desktop-family-file.png`
-- `docs-desktop-art-cloud-computer.png`
-- `docs-desktop-music-buddy-inbox.png`
+- `docs-im-travel-home.png`
+- `docs-im-gaming-channel.png`
+- `docs-im-family-file.png`
+- `docs-im-art-cloud-computer.png`
+- `docs-im-music-channel.png`
 
 ## Docker usage
 
@@ -73,22 +71,18 @@ From the repository root:
 - `pnpm compose:e2e:screenshots`
 
 This uses the dedicated compose file and writes artifacts back into this folder. The compose
-screenshot stack disables rate limits by default through `SHADOWOB_DISABLE_RATE_LIMITS` and keeps the
-cloud deployment processor disabled through `ENABLE_CLOUD_DEPLOYMENT_PROCESSOR=false`.
+screenshot stack disables rate limits by default through `SHADOWOB_DISABLE_RATE_LIMITS` and opens
+the computer entry without allocating a cloud runtime.
 
 ## Notes
 
 - registration is open for basic accounts; screenshot seeds use admin-created invite codes when they need member capabilities
-- the docs seed has its own stable server, user, Buddy, file, wallpaper, and layout data
+- the docs seed has its own stable server, user, Bot, and file data
 - screenshots are intended to be reusable in README, docs, or release materials
 
 ## README image slots
 
 README image assets should reference authenticated product surfaces from `docs/e2e/screenshots/*`.
-
-Current README slot:
-
-- `docs-desktop-travel-home.png` — product desktop overview
 
 ## Current website docs artifact set
 

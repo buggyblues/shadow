@@ -47,7 +47,7 @@ configured STT provider, and returns a `ready` or `failed` transcript. Without p
 returns `failed` with `VOICE_TRANSCRIPT_PROVIDER_NOT_CONFIGURED`.
 
 The message send path also triggers this server fallback automatically for voice attachments that
-do not include `transcriptText`, so Buddy runtimes can receive text when STT is available.
+do not include `transcriptText`, so Bot runtimes can receive text when STT is available.
 
 `PUT /api/attachments/:attachmentId/transcript`
 
@@ -58,8 +58,6 @@ Allows the voice message author/runtime sender to write a visible transcript:
 ```
 
 Transcript text is channel-private and only returned to actors that can read the parent message.
-OpenClaw and Hermes treat a ready voice transcript as the inbound text body when the Shadow message
-content is otherwise empty.
 
 ## Realtime
 

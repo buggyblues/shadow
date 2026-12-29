@@ -12,7 +12,7 @@ x-e2e-node: &e2e-node
   init: true
   environment:
     ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@shadowob.app}
-    ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123456}
+    ADMIN_PASSWORD: ${ADMIN_PASSWORD:-isolated-e2e-only}
     E2E_ORIGIN: http://web:3000
     E2E_APP_BASE_URL: http://web:3000/app/
     E2E_SESSION_PATH: /workspace/docs/e2e/session.json
@@ -23,8 +23,8 @@ x-e2e-node: &e2e-node
     no_proxy: localhost,127.0.0.1,postgres,redis,minio,server,web
   volumes:
     - ./docs/e2e:/workspace/docs/e2e
-    - ./apps/desktop/playwright-report-web:/workspace/apps/desktop/playwright-report-web
-    - ./apps/desktop/test-results:/workspace/apps/desktop/test-results
+    - ./apps/web/playwright-report-web:/workspace/apps/web/playwright-report-web
+    - ./apps/web/test-results:/workspace/apps/web/test-results
 
 services:
   postgres:
@@ -54,8 +54,6 @@ services:
       DATABASE_URL: postgresql://shadow:shadow@postgres:5432/shadow
       REDIS_URL: redis://redis:6379
       SHADOWOB_DISABLE_RATE_LIMITS: ${SHADOWOB_DISABLE_RATE_LIMITS:-true}
-      SHADOWOB_DIY_CLOUD_DAILY_LIMIT: ${SHADOWOB_DIY_CLOUD_DAILY_LIMIT:-24}
-      ENABLE_CLOUD_DEPLOYMENT_PROCESSOR: ${ENABLE_CLOUD_DEPLOYMENT_PROCESSOR:-false}
       # E2E test secret — never used in production
       JWT_SECRET: ci-test-secret-do-not-use-in-prod
       JWT_EXPIRES_IN: 7d
@@ -68,7 +66,7 @@ services:
       MINIO_SECRET_KEY: minioadmin
       MINIO_BUCKET: shadow
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@shadowob.app}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123456}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-isolated-e2e-only}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       OAUTH_BASE_URL: ${OAUTH_BASE_URL:-http://web:3000}
       CORS_ORIGIN: http://web:3000
@@ -93,7 +91,7 @@ services:
       - web
     command: >-
       sh -c "node scripts/e2e/seed-screenshot-env.mjs &&
-             pnpm --filter @shadowob/desktop exec playwright test -c playwright.web.config.ts"
+             pnpm --filter @shadowob/web exec playwright test -c playwright.web.config.ts"
 
 volumes:
   pg_data:

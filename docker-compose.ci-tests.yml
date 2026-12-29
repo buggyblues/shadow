@@ -52,7 +52,6 @@ services:
       DATABASE_URL: postgresql://shadow:shadow@postgres:5432/shadow
       REDIS_URL: redis://redis:6379
       SHADOWOB_DISABLE_RATE_LIMITS: ${SHADOWOB_DISABLE_RATE_LIMITS:-false}
-      SHADOWOB_DIY_CLOUD_DAILY_LIMIT: ${SHADOWOB_DIY_CLOUD_DAILY_LIMIT:-24}
       MINIO_ENDPOINT: minio
       MINIO_PORT: 9000
       MINIO_USE_SSL: false
@@ -64,7 +63,7 @@ services:
       OAUTH_BASE_URL: http://localhost:3000
       CORS_ORIGIN: http://localhost:3000
       ADMIN_EMAIL: admin@shadowob.app
-      ADMIN_PASSWORD: admin123456
+      ADMIN_PASSWORD: isolated-e2e-only
       ADMIN_USERNAME: admin
       NODE_ENV: test
     command: >-

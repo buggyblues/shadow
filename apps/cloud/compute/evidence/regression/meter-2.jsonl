@@ -1,0 +1,2 @@
+{"busyMs":2997,"cpuMilli":[500,1000],"deniedProjectMeter":true,"estimateMicros":208,"exampleHourlyPrice":0.25,"filteredCostsMatch":true,"reservedMs":5993,"runtime":["runc","systrap"],"scenario":"meter","tenantMs":[999,1998]}
+{"plan":"meter","scenario":"complete"}

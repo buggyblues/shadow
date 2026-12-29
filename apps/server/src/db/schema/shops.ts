@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import {
   boolean,
   index,
@@ -8,6 +9,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core'
@@ -310,7 +312,7 @@ export const commerceOffers = pgTable(
       onDelete: 'set null',
     }),
     sellerUserId: uuid('seller_user_id').references(() => users.id, { onDelete: 'set null' }),
-    sellerBuddyUserId: uuid('seller_buddy_user_id').references(() => users.id, {
+    sellerBotUserId: uuid('seller_buddy_user_id').references(() => users.id, {
       onDelete: 'set null',
     }),
     allowedSurfaces: jsonb('allowed_surfaces')
@@ -328,10 +330,13 @@ export const commerceOffers = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({
+    defaultOffer: uniqueIndex('commerce_offers_one_default')
+      .on(t.productId)
+      .where(sql`${t.metadata}->'defaultOffer'='true'::jsonb`),
     commerceOffersShopIdIdx: index('commerce_offers_shop_id_idx').on(t.shopId),
     commerceOffersProductIdIdx: index('commerce_offers_product_id_idx').on(t.productId),
     commerceOffersStatusIdx: index('commerce_offers_status_idx').on(t.status),
-    commerceOffersSellerBuddyIdx: index('commerce_offers_seller_buddy_idx').on(t.sellerBuddyUserId),
+    commerceOffersSellerBotIdx: index('commerce_offers_seller_buddy_idx').on(t.sellerBotUserId),
   }),
 )
 
@@ -348,7 +353,7 @@ export const commerceDeliverables = pgTable(
     kind: commerceDeliverableKindEnum('kind').default('paid_file').notNull(),
     resourceType: varchar('resource_type', { length: 80 }).default('workspace_file').notNull(),
     resourceId: text('resource_id').notNull(),
-    senderBuddyUserId: uuid('sender_buddy_user_id').references(() => users.id, {
+    senderBotUserId: uuid('sender_buddy_user_id').references(() => users.id, {
       onDelete: 'set null',
     }),
     deliveryTiming: varchar('delivery_timing', { length: 40 }).default('after_purchase').notNull(),
@@ -404,6 +409,9 @@ export const walletTransactions = pgTable(
   },
   (t) => ({
     walletTransactionsWalletIdIdx: index('wallet_transactions_wallet_id_idx').on(t.walletId),
+    walletTransactionsOrderProof: index('wallet_transactions_order_proof')
+      .on(t.referenceId, t.type, t.walletId)
+      .where(sql`${t.referenceType}='order'`),
     walletTransactionsCreatedAtIdx: index('wallet_transactions_created_at_idx').on(t.createdAt),
     walletTransactionsReferenceUnique: unique('wallet_transactions_reference_unique').on(
       t.walletId,
@@ -525,6 +533,7 @@ export const reviews = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     rating: integer('rating').notNull(), // 1-5
+    isAnonymous: boolean('is_anonymous').default(false).notNull(),
     content: text('content'),
     /** Review images */
     images: jsonb('images').$type<string[]>().default([]),
@@ -590,6 +599,24 @@ export const entitlements = pgTable(
   }),
 )
 
+export const entitlementPeriods = pgTable(
+  'entitlement_periods',
+  {
+    orderId: uuid('order_id')
+      .primaryKey()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    entitlementId: uuid('entitlement_id')
+      .notNull()
+      .references(() => entitlements.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<'purchase' | 'renewal'>().notNull(),
+    paidAt: timestamp('paid_at', { withTimezone: true }).notNull(),
+    paidAmount: integer('paid_amount').notNull(),
+    startsAt: timestamp('starts_at', { withTimezone: true }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+  },
+  (t) => [index('entitlement_periods_history').on(t.entitlementId, t.paidAt.desc(), t.orderId)],
+)
+
 export const paidFileGrants = pgTable(
   'paid_file_grants',
   {
@@ -634,7 +661,7 @@ export const commerceFulfillmentJobs = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     destinationKind: commerceFulfillmentDestinationKindEnum('destination_kind'),
     destinationId: text('destination_id'),
-    senderBuddyUserId: uuid('sender_buddy_user_id').references(() => users.id, {
+    senderBotUserId: uuid('sender_buddy_user_id').references(() => users.id, {
       onDelete: 'set null',
     }),
     status: commerceFulfillmentStatusEnum('status').default('pending').notNull(),

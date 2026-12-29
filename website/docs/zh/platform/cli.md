@@ -28,8 +28,8 @@ shadowob channels send <channel-id> --content "Hello from CLI"
 
 - `auth`：登录/登出/配置切换
 - `servers` / `channels` / `threads` / `dms`：沟通能力
-- `friends` / `invites` / `notifications`：社交功能
-- `buddies`：AI 伙伴管理
+- `friends` / `invites`：社交功能
+- `bots`：AI 伙伴管理
 - `workspace` / `app` / `shop` / `commerce`：平台业务能力
 - `media`：文件上传和下载
 - `search`：消息搜索
@@ -37,7 +37,6 @@ shadowob channels send <channel-id> --content "Hello from CLI"
 - `api-tokens`：个人访问令牌管理（创建、列表、删除）
 - `discover`：探索热门 Space、频道、店铺和公开资源
 - `profile-comments`：读取和写入主页留言
-- `cloud`：Cloud API 辅助命令，并可透传至 `shadowob-cloud`
 - `config` / `ping` / `status`：配置与健康检查
 - `listen`：实时事件监听
 
@@ -48,7 +47,6 @@ shadowob channels send <channel-id> --content "Hello from CLI"
 ```bash
 shadowob ping --json
 shadowob status --json
-shadowob notifications list --json
 ```
 
 ## 配置文件
@@ -82,7 +80,7 @@ shadowob commerce products context <product-id> --json
 
 # 预览并购买 Offer
 shadowob commerce offers preview <offer-id> --json
-shadowob commerce offers purchase <offer-id> --idempotency-key <unique-operation-id> --json
+shadowob commerce offers purchase <offer-id> --expected-amount <confirmed-total> --idempotency-key <unique-operation-id> --json
 
 # 查看钱包里的购买与交付状态
 shadowob commerce entitlements list --json
@@ -103,10 +101,14 @@ shadowob commerce tips send --recipient-user-id <user-id> --amount 100 --message
 ```bash
 shadowob shop me get --json
 shadowob commerce products context <product-id> --json
-shadowob shop products list-by-shop <shop-id> --status active --limit 20 --json
+shadowob shop products list <shop-id> --status active --limit 20 --json
+shadowob shop products get <product-id> --json
+shadowob shop orders list --json
+shadowob shop orders list --shop-id <shop-id> --json
+shadowob shop orders get <order-id> --json
 shadowob shop offers list <shop-id> --json
-shadowob shop offers deliverables create <shop-id> <offer-id> --data '{"kind":"paid_file","resourceId":"file-id"}' --json
-shadowob shop assets create <shop-id> --data '{"assetType":"badge","name":"Founder Badge","status":"active"}' --json
+shadowob shop offers deliverables create <shop-id> <offer-id> --kind paid_file --resource-id <file-id> --json
+shadowob shop assets create <shop-id> --asset-type badge --name 'Founder Badge' --json
 shadowob shop entitlements list <shop-id> --json
 ```
 
@@ -150,9 +152,9 @@ shadowob space-app list --server <server-id-or-slug> --json
 # 安装前审核 manifest
 shadowob space-app preview --server <server-id-or-slug> --manifest-url https://app.example.com/.well-known/space-app.json --json
 
-# 安装并授予 Buddy 权限
+# 安装并授予 Bot 权限
 shadowob space-app install --server <server-id-or-slug> --manifest-url https://app.example.com/.well-known/space-app.json --json
-shadowob space-app grant demo-desk --server <server-id-or-slug> --buddy <buddy-id> --permissions demo.tickets:write --json
+shadowob space-app grant demo-desk --server <server-id-or-slug> --bot <bot-id> --permissions demo.tickets:write --json
 
 # 卸载 App
 shadowob space-app uninstall demo-desk --server <server-id-or-slug>
@@ -163,7 +165,7 @@ shadowob space-app skills demo-desk --server <server-id-or-slug>
 shadowob space-app call demo-desk tickets.create --server <server-id-or-slug> --json-input '{"title":"Example"}' --json
 ```
 
-应用 命令调用会通过 CLI 绑定 Shadow OAuth 身份和 Buddy 授权。Buddy 不应该用 curl 直接调用 应用 命令路由。
+应用 命令调用会通过 CLI 绑定 Shadow OAuth 身份和 Bot 授权。Bot 不应该用 curl 直接调用 应用 命令路由。
 
 ## 语音命令
 

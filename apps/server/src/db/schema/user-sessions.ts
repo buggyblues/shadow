@@ -9,6 +9,7 @@ export const userSessions = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     refreshTokenHash: varchar('refresh_token_hash', { length: 128 }).notNull().unique(),
+    credentialExpiresAt: timestamp('credential_expires_at', { withTimezone: true }),
     deviceName: varchar('device_name', { length: 128 }),
     userAgent: text('user_agent'),
     ipAddress: varchar('ip_address', { length: 64 }),

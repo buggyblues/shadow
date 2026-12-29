@@ -1,0 +1,245 @@
+#!/usr/bin/env bash
+# Development operator for a private single-VM installation.
+set -euo pipefail
+umask 077
+root=$(cd "$(dirname "$0")" && pwd -P)
+export NINOID_CLOUD_HOME=${NINOID_CLOUD_HOME:-"$HOME/.config/ninoid/cloud/default"}
+state=$NINOID_CLOUD_HOME
+default_bin="${CARGO_TARGET_DIR:-$root/target}/release/ninoid-cloud"
+if [[ ! -f "$root/Cargo.toml" && -x "$root/bin/ninoid-cloud" ]];then default_bin="$root/bin/ninoid-cloud";fi
+bin=${NINOID_CLOUD_BIN:-$default_bin}
+db="$root/tools/db.sh"
+case "$bin" in /*) ;; *) bin="$PWD/$bin";; esac
+die(){ echo "$*" >&2; exit 1; }
+private(){
+  [[ $state = /* && ! -L "$state" && -d "$state" && -O "$state" &&
+    "$(stat -c %a "$state")" = 700 && -f "$state/instance" ]] || die 'Expected an owned private Linux cluster directory (0700)'
+}
+ready(){
+  for i in {1..100};do
+    if "$bin" --profile admin cluster status >/dev/null 2>&1;then return 0;fi
+    sleep .1
+  done
+  die "Controller unavailable. Inspect $state/cloud.log"
+}
+alive(){
+  [[ -f "$state/cloud.pid" ]] || return 1
+  local pid; pid=$(cat "$state/cloud.pid")
+  [[ $pid =~ ^[0-9]+$ && -e /proc/$pid/exe &&
+    /proc/$pid/exe -ef $bin && /proc/$pid/cwd -ef $state ]] &&
+    grep -azFxq 'serve' /proc/"$pid"/cmdline 2>/dev/null
+}
+offline(){
+  # Rust's service locks also catch a supervisor whose executable was replaced.
+  for role in supervisor controller controller-standby scheduler scheduler-standby node migrate;do
+    flock -n "$state/$role.lock" true || die "The $role process still holds the cluster lock"
+  done
+}
+release_build(){
+  # Rust embeds source paths in panic locations even in stripped ELFs.
+  # Use encoded flags so checkouts containing spaces still build.
+  local remap
+  local -a inherited
+  local flags=${CARGO_ENCODED_RUSTFLAGS:-}
+  if [[ -z $flags && -n ${RUSTFLAGS:-} ]];then
+    read -ra inherited <<< "$RUSTFLAGS"
+    flags=$(IFS=$'\x1f'; echo "${inherited[*]}")
+  fi
+  for remap in "$HOME=/builder" "$(rustc --print sysroot)=/rust" "$root=/ninoid" "${CARGO_TARGET_DIR:-$root/target}=/build" "${CARGO_HOME:-$HOME/.cargo}=/cargo";do
+    flags="${flags:+$flags$'\x1f'}--remap-path-prefix=$remap"
+  done
+  CARGO_ENCODED_RUSTFLAGS="$flags" cargo build --release --locked "$@"
+}
+case ${1:-} in
+  init|init-control|image|network-image|up|down|backup|restore|backup-set|restore-set|upgrade-image) source "$root/tools/local-engine.sh";;
+  package)
+    [[ -f "$root/Cargo.toml" && $# -ge 2 && $# -le 3 ]] || die 'In the source tree run ./cloud package FILE.tar.gz [LINUX_TARGET]'
+    dest=$2; [[ $dest = /* ]] || dest="$PWD/$dest"
+    triple=${3:-$(rustc -vV | sed -n 's/^host: //p')}
+    case $triple in x86_64-unknown-linux-gnu|aarch64-unknown-linux-gnu) ;; *) die 'Select an x86_64 or aarch64 Linux GNU target';; esac
+    cd "$root"
+    source "$root/tools/bundle-viewer.sh"
+    prepare_viewer
+    release_build --no-default-features --target "$triple" --bins
+    binaries="${CARGO_TARGET_DIR:-$root/target}/$triple/release"
+    cargo run --quiet --locked --no-default-features --bin ninoid-cloud -- schema |
+      python3 tools/package.py "$dest" "$triple" "$binaries"
+    exit;;
+  smoke)
+    [[ $# -le 2 ]] || die 'Usage: ./cloud smoke [GUEST_IMAGE]'
+    exec bash "$root/tools/smoke.sh" "${2:-ninoid-guest:dev}";;
+esac
+if [[ ${1:-} == build ]];then
+  [[ -f "$root/Cargo.toml" ]] || die 'Rebuild from the included source/ directory using cargo build --release --locked --bins'
+  cd "$root"
+  source "$root/tools/bundle-viewer.sh"
+  prepare_viewer
+  release_build --bins
+  exit
+fi
+if [[ ${1:-} == network-image ]];then
+  [[ $# == 3 && $2 =~ ^[a-z0-9][a-zA-Z0-9./_:@-]*$ && $3 != "$2" ]] ||
+    die 'Usage: ./cloud network-image DESKTOP_IMAGE NEW_TAG'
+  [[ $(docker image inspect "$2" --format '{{index .Config.Labels "shadow.desktop"}}') == ninoid ]] ||
+    die 'Expected a locally built Ninoid desktop image'
+  relay=${SHADOW_EGRESS_BIN:-"$(dirname "$bin")/ninoid-egress"}
+  [[ -f "$relay" && -x "$relay" ]] || die 'Build ninoid-egress for the Linux host first'
+  desktop="$root/../images/computer-access"
+  if [[ ! -f "$root/Cargo.toml" ]];then desktop="$root/images/computer-access";fi
+  tmp=$(mktemp -d)
+  trap 'rm -f "$tmp/ninoid-egress" "$tmp/browser.py" "$tmp/network.sh" "$tmp/Dockerfile"; rmdir "$tmp"' EXIT
+  cp "$relay" "$tmp/ninoid-egress"
+  cp "$desktop/browser.py" "$desktop/network.sh" "$tmp/"
+  cp "$desktop/Dockerfile.egress" "$tmp/Dockerfile"
+  docker build --pull=false --build-arg "DESKTOP_IMAGE=$2" --tag "$3" "$tmp"
+  docker image inspect "$3" --format '{{.Id}}'
+  exit
+fi
+if [[ ${1:-} == image ]];then
+  guest=${NINOID_GUEST:-"$(dirname "$bin")/ninoid-guest"}
+  [[ -x "$guest" ]] || die 'Build the Linux guest first'
+  # Send only a trusted Dockerfile and a binary. Never use an operator home as the context.
+  tmp=$(mktemp -d)
+  trap 'rm -f "$tmp/ninoid-guest" "$tmp/Dockerfile"; rmdir "$tmp"' EXIT
+  cp "$guest" "$tmp/ninoid-guest"
+  cp "$root/images/Dockerfile" "$tmp/Dockerfile"
+  docker build --build-arg "BASE=${NINOID_GUEST_BASE:-debian:bookworm-slim}" --build-arg "WITH_BLENDER=${NINOID_WITH_BLENDER:-0}" --tag "${2:-ninoid-guest:dev}" "$tmp"
+  exit
+fi
+if [[ ${1:-} == help || $# == 0 ]]; then
+  echo 'Ninoid Cloud: ./cloud build | image [tag] | network-image DESKTOP_IMAGE NEW_TAG | init CLUSTER [PORT] [IMAGE] | init-control CLUSTER [PORT] | up [--standby] | logs | down | backup PATH | restore PATH | backup-set DIRECTORY | verify-set DIRECTORY | restore-set DIRECTORY IMAGE | status | upgrade-image OLD_ID NEW_IMAGE'
+  echo 'Distribution: ./cloud package OUT.tar.gz [LINUX_TARGET] (source tree) | build-info | preflight [--runtime NAME] | smoke [IMAGE]'
+  echo 'CLI examples: ./cloud doctor   ./cloud -p demo whoami   ./cloud --help'
+  [[ -x "$bin" ]] && "$bin" --help
+  exit 0
+fi
+[[ -x "$bin" ]] || die "Build with ./cloud build or set NINOID_CLOUD_BIN"
+case $1 in
+  init-control)
+    [[ $# -ge 2 && $# -le 3 ]] || die 'init-control CLUSTER [PORT]'
+    bash "$root/tools/bootstrap.sh" "$2" "${3:-0}"
+    private
+    bash "$db" start
+    "$bin" service migrate
+    echo 'Initialized controller only. Start with ./cloud up and enrol a node.'
+    ;;
+  init)
+    [[ $# -ge 2 && $# -le 4 ]] || die 'init CLUSTER [PORT] [IMAGE]'
+    if [[ -n ${NINOID_DISK_POOL:-} ]];then
+      [[ ${NINOID_TRUSTED_LOCAL_DISK:-0} == 1 ]] || die 'A disk pool requires a dedicated trusted node'
+      "$bin" disk-pool check "$NINOID_DISK_POOL" >/dev/null
+    fi
+    host_cpu=$("$bin" --json preflight --runtime runc | python3 -c 'import sys,json;d=json.load(sys.stdin);assert d["resourceChecks"] and "error" not in d;print(min(2, d["cpu"])*1000)')
+    mem=${NINOID_NODE_MIB:-576}
+    slots=${NINOID_NODE_SLOTS:-2}
+    [[ $mem =~ ^[0-9]{2,6}$ && $slots =~ ^[0-9]{1,3}$ ]] || die 'Expected node memory in MiB and numeric slots'
+    [[ $mem -ge 64 && $slots -ge 1 && $slots -le 128 ]] || die 'Invalid node limits'
+    if [[ ${NINOID_TRUSTED_LOCAL_DISK:-0} = 1 && $mem -lt 384 ]];then
+      die 'Development homes require NINOID_NODE_MIB >= 384'
+    fi
+    image=$(docker inspect --type image "${4:-ninoid-guest:dev}" --format '{{.Id}}')
+    [[ $image =~ ^sha256:[a-f0-9]{64}$ ]] || die 'Build the local guest with ./cloud image'
+    bash "$root/tools/bootstrap.sh" "$2" "${3:-0}"
+    private
+    bash "$db" start
+    "$bin" service migrate
+    "$bin" service controller >>"$state/cloud.log" 2>&1 &
+    controller=$!
+    trap 'kill "$controller" 2>/dev/null || true; wait "$controller" 2>/dev/null || true' EXIT
+    ready
+    tenant_limits=()
+    if [[ ${NINOID_TRUSTED_LOCAL_DISK:-0} = 1 ]];then
+      tenant_limits+=(--cpu "$host_cpu" --mem "$mem")
+    fi
+    "$bin" -p admin tenant put local --pool private --allow-runc "${tenant_limits[@]}"
+    "$bin" -p admin nodes put vm1 --pool private --tenant local --runtimes runc --cpu "$host_cpu" --mem "$mem" --slots "$slots"
+    "$bin" -p admin project issue local demo --save demo --ttl 604800
+    features=()
+    if [[ ${NINOID_TRUSTED_LOCAL_DISK:-0} = 1 ]]; then
+      features+=(--disk-tenant local)
+    fi
+    "$bin" service configure-node vm1 "${features[@]}" --image "$image" --runtimes runc --cpu "$host_cpu" --mem "$mem" --slots "$slots"
+    echo 'Initialized a private runc node. Start with ./cloud up'
+    ;;
+  up)
+    private
+    options=()
+    if [[ $# == 2 && $2 == --standby ]];then
+      options+=(--standby)
+      if alive && ! grep -azFxq -- '--standby' /proc/"$(cat "$state/cloud.pid")"/cmdline;then
+        die "Existing supervisor is in direct mode. Drain it before changing modes."
+      fi
+    elif [[ $# != 1 ]];then die "usage: ./cloud up [--standby]";fi
+    [[ ! -e "$state/restore.pending" ]] || die "Restore incomplete. Keep this cluster offline."
+    if ! alive;then
+      bash "$db" start
+      "$bin" service migrate
+      nohup "$bin" service serve "${options[@]}" >>"$state/cloud.log" 2>&1 </dev/null &
+      echo $! >"$state/cloud.pid"
+    fi
+    ready
+    for i in {1..100};do
+      alive || die "Supervisor exited. Inspect $state/cloud.log"
+      if [[ ! -f "$state/node.json" ]] || "$bin" -p admin doctor >/dev/null 2>&1;then echo "https://$(cat "$state/address")";exit;fi
+      sleep .15
+    done
+    die "Node or scheduler not ready. Inspect $state/cloud.log"
+    ;;
+  status) private; alive || die 'Local supervisor is down'; "$bin" -p admin cluster status;;
+  logs) private; tail -n 100 "$state/cloud.log";;
+  down)
+    private
+    if alive;then
+      result=$("$bin" -p admin --json cluster status)
+      printf '%s\n' "$result" | python3 -c 'import json,sys
+s=json.load(sys.stdin)
+if s["placed"] or s["pending"] or s["running"] or s["queued"]:
+    sys.exit("Stop or sleep computers before shutting down")'
+      kill -TERM "$(cat "$state/cloud.pid")"
+      for i in {1..50};do alive || break;sleep .1;done
+      if alive;then die 'Supervisor did not exit';fi
+    fi
+    offline
+    bash "$db" stop
+    ;;
+  upgrade-image)
+    private
+    [[ $# == 3 && $2 =~ ^sha256:[a-f0-9]{64}$ ]] || die 'upgrade-image OLD_IMAGE_ID NEW_IMAGE'
+    offline
+    id=$(cat "$state/instance")
+    [[ $id =~ ^nc-[a-f0-9]{20}$ && $(docker inspect --type container -f '{{.State.Status}}' "$id-db") == exited ]] || die 'Use ./cloud down first'
+    image=$(docker inspect --type image "$3" -f '{{.Id}}')
+    [[ $image =~ ^sha256:[a-f0-9]{64}$ ]] || die 'Guest image not found'
+    bash "$db" start
+    trap 'bash "$db" stop' EXIT
+    "$bin" service replace-image "$2" "$image"
+    ;;
+  backup|restore|backup-set|restore-set)
+    [[ $# -ge 2 && $2 = /* && $2 != / ]] || die 'Specify an absolute path for the private backup'
+    image=
+    if [[ $1 == restore-set ]];then
+      [[ $# == 3 ]] || die 'restore-set /absolute/directory IMAGE'
+      "$bin" --json verify-set "$2" --for-restore >/dev/null
+      image=$(docker inspect --type image -f '{{.Id}}' "$3")
+      [[ $image =~ ^sha256:[a-f0-9]{64}$ ]] || die 'Expected a trusted local image'
+    elif [[ $# != 2 ]];then die 'Specify only the backup path'
+    fi
+    if [[ $1 == restore || $1 == restore-set ]];then
+      [[ $1 == restore-set || -f $2 ]] || die 'restore /absolute/path/to/private.dump'
+      bash "$root/tools/bootstrap.sh" recovered
+      cp "$state/instance" "$state/restore.pending"
+    fi
+    private
+    offline
+    if alive;then die 'Use ./cloud down first. This operation requires an offline cluster.';fi
+    # Hold the runtime locks through the final volume import. An unrelated
+    # controller must not start while old credentials are being invalidated.
+    for role in supervisor controller scheduler node;do
+      exec {lock}>"$state/$role.lock"
+      flock -n "$lock" || die "Stop $role before backup or restore"
+    done
+    bash "$root/tools/backup.sh" "$1" "$2" "$bin" "$image"
+    if [[ $1 == restore || $1 == restore-set ]];then mv "$state/restore.pending" "$state/restore.complete";fi
+    ;;
+  *) exec "$bin" "$@";;
+esac

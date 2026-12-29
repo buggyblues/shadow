@@ -44,12 +44,7 @@ Local services:
 | API | `http://localhost:3002` | REST API and Socket.IO |
 | MinIO Console | `http://localhost:9001` | Local object storage console |
 
-Seeded admin account:
-
-```text
-Email:    admin@shadowob.app
-Password: admin123456
-```
+To create a local operator, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` before starting with an empty users table. Use a dedicated local credential and remove it after setup. [Operator setup](docs/api/account-operations.md) covers existing installations.
 
 For hot reload:
 
@@ -67,19 +62,15 @@ pnpm compose:dev
 
 | Path | Responsibility |
 |---|---|
-| `apps/server` | Hono API, Socket.IO, Drizzle schema/migrations, services, DAOs, security policy, Cloud SaaS bridge. |
+| `apps/server` | Hono API, Socket.IO, Drizzle schema/migrations, services, DAOs, security policy, cloud resource control. |
 | `apps/web` | Main React product app. |
-| `apps/mobile` | Expo Router / React Native client. |
-| `apps/desktop` | Electron client and Playwright visual/E2E suites. |
 | `apps/admin` | Admin dashboard. |
-| `apps/cloud` | Shadow Cloud CLI, HTTP server, dashboard, SaaS UI, templates, plugins, deployment services. |
-| `integrations/flash` | Interactive Flash runtime and Space App installation. |
-| `packages/shared` | Shared types, constants, play catalog, utilities. |
+| `apps/cloud` | Isolated compute images, deployment, gateway and recovery tooling. |
+| `packages/shared` | Shared types, constants and utilities. |
 | `packages/sdk` | TypeScript REST and Socket.IO SDK. |
 | `packages/sdk-python` | Python REST and Socket.IO SDK. |
 | `packages/cli` | `shadowob` CLI. |
 | `packages/oauth` | OAuth integration helpers. |
-| `packages/openclaw-shadowob` | OpenClaw channel plugin for Shadow Buddies. |
 | `packages/ui` | Shared React UI primitives. |
 | `website` | Rspress product, platform, legal, blog, and public asset docs site. |
 | `docs` | Engineering docs, development plans, design-system notes, decision records, and E2E screenshots. |
@@ -88,20 +79,19 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing cross-cutting 
 
 ## Documentation Ownership
 
-Product and API documentation live in `website/docs`.
+See [product scope](PRODUCT.md) and [cloud service responsibilities](docs/decisions/infrastructure-and-creative-runtime.md) before changing integration boundaries. Public product and API documentation live in `website/docs`. Engineering contracts live in `docs/api`.
 
 Use these locations:
 
-- English product docs: `website/docs/en/product`
+- English product docs: `website/docs/en`
 - English platform/API docs: `website/docs/en/platform`
-- Chinese product docs: `website/docs/zh/product`
+- Chinese product docs: `website/docs/zh`
 - Chinese platform/API docs: `website/docs/zh/platform`
 - Website public assets: `website/docs/public`
 - Reusable product screenshots: `docs/e2e/screenshots`, exposed through `website/docs/public/screenshots`
 - Engineering docs and plans: `docs`
 
-Do not recreate old wiki-style docs under `docs/wiki`. Do not add new product/API docs under root
-`docs`; update the website docs instead.
+Keep user guides on the website and update the corresponding service contract when behavior changes.
 
 ## Development Workflow
 
@@ -141,7 +131,7 @@ pnpm format
 pnpm exec biome check --write <paths>
 ```
 
-Keep user-facing UI copy in i18n files for web, mobile, admin, Cloud UI, and website pages.
+Keep user-facing UI copy in i18n files for web, admin, Hub and website pages.
 
 ## Backend Changes
 
@@ -153,11 +143,11 @@ handler -> service -> DAO -> database
 
 For new or changed API behavior:
 
-1. Add or update validators in `apps/server/src/validators`.
-2. Add handler routes in `apps/server/src/handlers` and mount them in `apps/server/src/app.ts`.
-3. Put business rules in `apps/server/src/services`.
-4. Put database access in `apps/server/src/dao`.
-5. Register services and DAOs in `apps/server/src/container.ts`.
+1. Update the contract and validation rules in the owning domain under `apps/server/src/modules`.
+2. Register the HTTP module once in `bootstrap/routes.ts`. Select first-party session operations in `packages/contracts/account-business.v1.json` and run `pnpm generate:business`.
+3. Keep business rules in the domain services. Verify the live actor and resource scope before any effect.
+4. Keep storage access in the domain's data layer. Review cross-domain service imports in `scripts/cloud-module-exports.json`.
+5. Register dependencies in the module's `services.ts` and run `pnpm check:cloud`.
 6. Add or update Drizzle schema and migrations when storage changes.
 7. Add unit and integration tests.
 8. Update website platform docs, TypeScript SDK, Python SDK, CLI, and clients when exposed behavior changes.
@@ -175,21 +165,16 @@ Always review generated migration SQL before applying it.
 
 ## Frontend And Product Changes
 
-For user-facing product features, keep web and mobile behavior aligned when the feature applies to
-both clients.
-
 Common checks:
 
 ```bash
 pnpm --filter @shadowob/web typecheck
-pnpm --filter @shadowob/mobile typecheck
 pnpm --filter @shadowob/admin typecheck
-pnpm --filter @shadowob/cloud typecheck
 pnpm --filter @shadowob/website build
 ```
 
 For UI changes, include screenshots in the PR. Product screenshots used by website docs are captured
-through the Playwright suites under `apps/desktop/e2e`.
+through the Playwright suites under `apps/web/e2e`.
 
 ## Security Requirements
 
@@ -219,7 +204,7 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm --filter @shadowob/server test
-pnpm --filter @shadowob/cloud test
+pnpm test:cloud-images
 ```
 
 Before relying on results for CI, run the matching Docker Compose stack:

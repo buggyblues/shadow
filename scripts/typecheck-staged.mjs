@@ -18,7 +18,6 @@ const PACKAGE_MAP = [
   { prefix: 'packages/sdk/', filter: '@shadowob/sdk' },
   { prefix: 'packages/cli/', filter: '@shadowob/cli' },
   { prefix: 'packages/oauth/', filter: '@shadowob/oauth' },
-  { prefix: 'packages/openclaw-shadowob/', filter: '@shadowob/openclaw-shadowob' },
   { prefix: 'packages/ui/', filter: '@shadowob/ui' },
 ]
 

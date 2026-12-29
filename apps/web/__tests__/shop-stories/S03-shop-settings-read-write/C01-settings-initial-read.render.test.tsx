@@ -20,8 +20,11 @@ describe('S03/C01 settings initial read render', () => {
           bannerUrl: '/banner.png',
         })
       }
-      if (String(path).includes('/shop/products') && (!options?.method || options.method === 'GET'))
-        return Promise.resolve({ products: [], total: 0 })
+      if (
+        String(path).includes('/api/shops/s1/products') &&
+        (!options?.method || options.method === 'GET')
+      )
+        return Promise.resolve({ nextOffset: null, items: [], total: 0 })
       if (
         String(path).includes('/shop/categories') &&
         (!options?.method || options.method === 'GET')

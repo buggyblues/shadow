@@ -22,7 +22,7 @@ export function getMessageAuthorContext({
     : EMPTY_MEMBER_ENTRIES
   const authorMember = membersList.find((member) => member.userId === author?.id)
   const buddyAgentsList = serverId
-    ? (queryClient.getQueryData<BuddyAgentEntry[]>(['members-buddy-agents', serverId]) ??
+    ? (queryClient.getQueryData<BuddyAgentEntry[]>(['members-bots', serverId]) ??
       EMPTY_BUDDY_AGENT_ENTRIES)
     : EMPTY_BUDDY_AGENT_ENTRIES
   const buddyAgent = author?.isBot

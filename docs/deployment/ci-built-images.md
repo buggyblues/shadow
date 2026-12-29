@@ -8,21 +8,10 @@ passes on `main`:
 - `ghcr.io/buggyblues/shadow-web`
 - `ghcr.io/buggyblues/shadow-admin`
 
-The same main revision also publishes Cloud runner images used by Cloud
-Buddies:
-
-- `ghcr.io/buggyblues/openclaw-runner`
-- `ghcr.io/buggyblues/claude-runner`
-- `ghcr.io/buggyblues/codex-runner`
-- `ghcr.io/buggyblues/opencode-runner`
-- `ghcr.io/buggyblues/hermes-runner`
-
-Integration images use a separate publishing/deployment chain so an integration
-image issue cannot block the main app rollout. The integrations chain publishes:
-
-- `ghcr.io/buggyblues/shadow-integrations`
-- `ghcr.io/buggyblues/shadow-integration-flash`
-- `ghcr.io/buggyblues/shadow-integration-space`
+The same revision publishes the sandbox probe image `ghcr.io/buggyblues/sandbox-runner`.
+The generic deployment workflow waits for this image before deploying the API, web app and admin.
+See [runtime images](../../apps/cloud/README.md) for separately configured compute workers.
+The [Ninoid release procedure](../../apps/cloud/deployment.md) uses its own containers.
 
 The workflow publishes three useful tag styles:
 

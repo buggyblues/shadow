@@ -1,12 +1,20 @@
 /** @vitest-environment jsdom */
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, expect, it } from 'vitest'
+import { spaceShopId, spaceOrders, spaceProducts } from '../../../src/lib/shop-api'
 import { fetchApiMock, resetMocks } from '../_shared/test-helpers'
+beforeEach(resetMocks)
 
-describe('S09/C04 route contract alignment web vs server', () => {
-  beforeEach(() => resetMocks())
-  it('核心路由前缀应保持 /api/servers/:id/shop', () => {
-    fetchApiMock('/api/servers/abc/shop/products', { method: 'GET' })
-    expect(String(fetchApiMock.mock.calls[0][0])).toContain('/api/servers/')
-    expect(String(fetchApiMock.mock.calls[0][0])).toContain('/shop/')
-  })
+it('resolves a Space to its actual shop once before listing products or orders', async () => {
+  const space = 'another-space'
+  fetchApiMock
+    .mockResolvedValueOnce({ id: 'shop-2' })
+    .mockResolvedValue({ items: [], total: 0, nextOffset: null })
+  expect(await spaceShopId(space)).toBe('shop-2')
+  await spaceProducts(space, { status: 'all' })
+  await spaceOrders(space, 'buyer')
+  expect(fetchApiMock.mock.calls.map(([path]) => path)).toEqual([
+    '/api/servers/another-space/shop',
+    '/api/shops/shop-2/products?status=all&limit=100&offset=0',
+    '/api/orders?shopId=shop-2&limit=100&offset=0',
+  ])
 })

@@ -21,12 +21,12 @@ import { drizzle } from 'drizzle-orm/postgres-js'
 import { Hono } from 'hono'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { type AppContainer, createAppContainer } from '../src/container'
+import { type AppContainer, createAppContainer } from '../src/bootstrap/services'
 import type { Database } from '../src/db'
 import * as schema from '../src/db/schema'
-import { createServerHandler } from '../src/handlers/server.handler'
-import { createShopHandler } from '../src/handlers/shop.handler'
-import { signAccessToken } from '../src/lib/jwt'
+import { createServerHandler } from '../src/modules/community/routes/server.handler'
+import { createShopHandler } from '../src/modules/commerce/routes/shop.handler'
+import { createCredentialMiddleware } from '../src/middleware/auth.middleware'
 
 /* ══════════════════════════════════════════════════════════
    Setup — connects to real Postgres, creates test users/server
@@ -43,11 +43,11 @@ let app: Hono
 let adminUserId: string
 let adminUsername: string
 let buyerUserId: string
-let buddyUserId: string
-let buddyUsername: string
+let botUserId: string
+let botUsername: string
 let adminToken: string
 let buyerToken: string
-let buddyToken: string
+let botToken: string
 let serverId: string
 let serverSlug: string
 
@@ -96,6 +96,7 @@ async function json<T = unknown>(res: Response): Promise<T> {
 }
 
 function orderBody(input: {
+  expectedAmount: number
   items: Array<{ productId: string; skuId?: string; quantity: number }>
   buyerNote?: string
 }) {
@@ -114,8 +115,9 @@ beforeAll(async () => {
 
   // Build Hono app with shop routes + global error handler
   app = new Hono()
+  app.use('*', createCredentialMiddleware(container))
 
-  // Mirror the global onError from app.ts so thrown errors get proper status codes
+  // Mirror the global onError from bootstrap/application.ts so thrown errors get proper status codes
   app.onError((error, c) => {
     const message = error instanceof Error ? error.message : 'Internal Server Error'
     const status = (error as { status?: number }).status ?? 500
@@ -145,36 +147,28 @@ beforeAll(async () => {
   })
   buyerUserId = buyer!.id
 
-  const buddy = await userDao.create({
-    email: `shop-buddy-${ts}@test.local`,
-    username: `shopbuddy${ts}`,
+  const bot = await userDao.create({
+    email: `shop-bot-${ts}@test.local`,
+    username: `shopbot${ts}`,
     passwordHash: 'not-used',
   })
-  buddyUserId = buddy!.id
-  buddyUsername = buddy!.username
+  botUserId = bot!.id
+  botUsername = bot!.username
+  const { eq: equal } = await import('drizzle-orm')
+  await db.update(schema.users).set({ isBot: true }).where(equal(schema.users.id, botUserId))
 
-  adminToken = signAccessToken({
-    userId: adminUserId,
-    email: admin!.email,
-    username: admin!.username,
-  })
-  buyerToken = signAccessToken({
-    userId: buyerUserId,
-    email: buyer!.email,
-    username: buyer!.username,
-  })
-  buddyToken = signAccessToken({
-    userId: buddyUserId,
-    email: buddy!.email,
-    username: buddy!.username,
-  })
-
-  await container.resolve('agentDao').create({
-    userId: buddyUserId,
+  adminToken = (await container.resolve('accountCredentials').createSessionTokens(admin!))
+    .accessToken
+  buyerToken = (await container.resolve('accountCredentials').createSessionTokens(buyer!))
+    .accessToken
+  const botAgent = await container.resolve('agentDao').create({
+    status: 'running',
+    userId: botUserId,
     ownerId: adminUserId,
     kernelType: 'test',
-    config: { shadowob: { buddyId: 'shop-e2e-buddy' } },
+    config: { botMode: 'shareable', shadowob: { botId: 'shop-e2e-bot' } },
   })
+  botToken = (await container.resolve('botService').generateToken(botAgent!.id, adminUserId)).token
 
   // Create a server + admin membership
   const server = await serverDao.create({ name: `ShopTestServer-${ts}`, ownerId: adminUserId })
@@ -182,7 +176,7 @@ beforeAll(async () => {
   serverSlug = (server as { slug?: string }).slug || ''
   await serverDao.addMember(serverId, adminUserId, 'owner')
   await serverDao.addMember(serverId, buyerUserId, 'member')
-  await serverDao.addMember(serverId, buddyUserId, 'member')
+  await serverDao.addMember(serverId, botUserId, 'member')
 
   if (!serverSlug) {
     const serverService = container.resolve('serverService')
@@ -215,7 +209,7 @@ afterAll(async () => {
     // Delete users
     if (adminUserId) await db.delete(users).where(eq(users.id, adminUserId))
     if (buyerUserId) await db.delete(users).where(eq(users.id, buyerUserId))
-    if (buddyUserId) await db.delete(users).where(eq(users.id, buddyUserId))
+    if (botUserId) await db.delete(users).where(eq(users.id, botUserId))
   } catch (e) {
     console.warn('Cleanup warning:', e)
   }
@@ -335,7 +329,7 @@ describe('Categories', () => {
 
 describe('Products — CRUD & listing', () => {
   it('admin creates physical product with media & SKU', async () => {
-    const res = await req('POST', `/api/servers/${serverId}/shop/products`, {
+    const res = await req('POST', `/api/shops/${shopId}/products`, {
       token: adminToken,
       body: {
         name: '虾币充值卡A',
@@ -379,7 +373,7 @@ describe('Products — CRUD & listing', () => {
   })
 
   it('admin creates entitlement product', async () => {
-    const res = await req('POST', `/api/servers/${serverId}/shop/products`, {
+    const res = await req('POST', `/api/shops/${shopId}/products`, {
       token: adminToken,
       body: {
         name: 'VIP会员',
@@ -408,7 +402,7 @@ describe('Products — CRUD & listing', () => {
   })
 
   it('admin creates draft product (not visible to buyers)', async () => {
-    const res = await req('POST', `/api/servers/${serverId}/shop/products`, {
+    const res = await req('POST', `/api/shops/${shopId}/products`, {
       token: adminToken,
       body: { name: '草稿商品', slug: 'draft-item', status: 'draft', basePrice: 50 },
     })
@@ -416,7 +410,7 @@ describe('Products — CRUD & listing', () => {
   })
 
   it('non-admin cannot create product', async () => {
-    const res = await req('POST', `/api/servers/${serverId}/shop/products`, {
+    const res = await req('POST', `/api/shops/${shopId}/products`, {
       token: buyerToken,
       body: { name: 'Hack', slug: 'hack', basePrice: 0 },
     })
@@ -424,83 +418,86 @@ describe('Products — CRUD & listing', () => {
   })
 
   it('buyer sees only active products', async () => {
-    const res = await req('GET', `/api/servers/${serverId}/shop/products`, { token: buyerToken })
+    const res = await req('GET', `/api/shops/${shopId}/products`, { token: buyerToken })
     expect(res.status).toBe(200)
     const data = await json<{
-      products: { id: string; status: string; media?: Array<{ url: string }> }[]
+      items: { id: string; status: string; media?: Array<{ url: string }> }[]
       total: number
     }>(res)
-    expect(data.products.every((p) => p.status === 'active')).toBe(true)
-    expect(data.total).toBe(data.products.length)
+    expect(data.items.every((p) => p.status === 'active')).toBe(true)
+    expect(data.total).toBe(data.items.length)
     // draft product should not be in this list
-    expect(data.products.length).toBeGreaterThanOrEqual(2)
+    expect(data.items.length).toBeGreaterThanOrEqual(2)
 
-    const withImage = data.products.find((p) => p.id === productId1)
+    const withImage = data.items.find((p) => p.id === productId1)
     expect(withImage?.media?.[0]?.url).toBe('https://img.test/card1.jpg')
   })
 
   it('admin sees all products including drafts', async () => {
-    const res = await req('GET', `/api/servers/${serverId}/shop/products`, { token: adminToken })
+    const res = await req('GET', `/api/shops/${shopId}/products`, {
+      token: adminToken,
+      query: { status: 'all' },
+    })
     expect(res.status).toBe(200)
-    const data = await json<{ products: { status: string }[]; total: number }>(res)
+    const data = await json<{ items: { status: string }[]; total: number }>(res)
     // Admin should see at least 3: 2 active + 1 draft
-    expect(data.products.length).toBeGreaterThanOrEqual(3)
-    expect(data.products.some((p) => p.status === 'draft')).toBe(true)
+    expect(data.items.length).toBeGreaterThanOrEqual(3)
+    expect(data.items.some((p) => p.status === 'draft')).toBe(true)
   })
 
   it('filter by category', async () => {
-    const res = await req('GET', `/api/servers/${serverId}/shop/products`, {
+    const res = await req('GET', `/api/shops/${shopId}/products`, {
       token: buyerToken,
       query: { categoryId: categoryId1 },
     })
     expect(res.status).toBe(200)
-    const data = await json<{ products: { id: string }[] }>(res)
-    expect(data.products.length).toBe(1)
-    expect(data.products[0]!.id).toBe(productId1)
+    const data = await json<{ items: { id: string }[] }>(res)
+    expect(data.items.length).toBe(1)
+    expect(data.items[0]!.id).toBe(productId1)
   })
 
   it('search by keyword', async () => {
-    const res = await req('GET', `/api/servers/${serverId}/shop/products`, {
+    const res = await req('GET', `/api/shops/${shopId}/products`, {
       token: buyerToken,
       query: { keyword: '充值' },
     })
     expect(res.status).toBe(200)
-    const data = await json<{ products: { name: string }[] }>(res)
-    expect(data.products.length).toBeGreaterThanOrEqual(1)
-    expect(data.products[0]!.name).toContain('充值')
+    const data = await json<{ items: { name: string }[] }>(res)
+    expect(data.items.length).toBeGreaterThanOrEqual(1)
+    expect(data.items[0]!.name).toContain('充值')
   })
 
   it('search with no results', async () => {
-    const res = await req('GET', `/api/servers/${serverId}/shop/products`, {
+    const res = await req('GET', `/api/shops/${shopId}/products`, {
       token: buyerToken,
       query: { keyword: 'zzzznotexist999' },
     })
     expect(res.status).toBe(200)
-    const data = await json<{ products: unknown[]; total: number }>(res)
-    expect(data.products).toHaveLength(0)
+    const data = await json<{ items: unknown[]; total: number }>(res)
+    expect(data.items).toHaveLength(0)
     expect(data.total).toBe(0)
   })
 
-  it('buddy shop owner can preview checkout state for a buyer', async () => {
-    const shopRes = await req('GET', `/api/users/${buddyUserId}/shop/manage`, {
+  it('bot shop owner can preview checkout state for a buyer', async () => {
+    const shopRes = await req('GET', `/api/users/${botUserId}/shop/manage`, {
       token: adminToken,
     })
     expect(shopRes.status).toBe(200)
-    const buddyShop = await json<{ id: string; ownerUserId: string }>(shopRes)
-    expect(buddyShop.ownerUserId).toBe(buddyUserId)
+    const botShop = await json<{ id: string; ownerUserId: string }>(shopRes)
+    expect(botShop.ownerUserId).toBe(botUserId)
 
-    const productRes = await req('POST', `/api/shops/${buddyShop.id}/products`, {
+    const productRes = await req('POST', `/api/shops/${botShop.id}/products`, {
       token: adminToken,
       body: {
-        name: 'Buddy Paid File',
-        slug: `buddy-paid-file-${Date.now()}`,
+        name: 'Bot Paid File',
+        slug: `bot-paid-file-${Date.now()}`,
         type: 'entitlement',
         status: 'active',
-        summary: 'A Buddy-owned paid file entitlement',
+        summary: 'A Bot-owned paid file entitlement',
         basePrice: 8,
         entitlementConfig: {
           resourceType: 'service',
-          resourceId: 'buddy-paid-file',
+          resourceId: 'bot-paid-file',
           capability: 'use',
           durationSeconds: 86400,
         },
@@ -509,7 +506,7 @@ describe('Products — CRUD & listing', () => {
     expect(productRes.status).toBe(201)
     const product = await json<{ id: string }>(productRes)
 
-    const offersRes = await req('GET', `/api/shops/${buddyShop.id}/offers`, {
+    const offersRes = await req('GET', `/api/shops/${botShop.id}/offers`, {
       token: adminToken,
     })
     expect(offersRes.status).toBe(200)
@@ -518,13 +515,13 @@ describe('Products — CRUD & listing', () => {
     expect(offer?.id).toBeDefined()
 
     const previewRes = await req('GET', `/api/commerce/offers/${offer!.id}/checkout-preview`, {
-      token: buddyToken,
+      token: botToken,
       query: { viewerUserId: buyerUserId },
     })
     expect(previewRes.status).toBe(200)
-    const preview = await json<{ viewerState: string; nextAction: string }>(previewRes)
+    const preview = await json<{ viewerState: string; primaryAction: string }>(previewRes)
     expect(preview.viewerState).toBe('not_purchased')
-    expect(preview.nextAction).toBe('purchase')
+    expect(preview.primaryAction).toBe('purchase')
   })
 })
 
@@ -534,7 +531,7 @@ describe('Products — CRUD & listing', () => {
 
 describe('Product detail & update', () => {
   it('get product detail with media and skus', async () => {
-    const res = await req('GET', `/api/servers/${serverId}/shop/products/${productId1}`, {
+    const res = await req('GET', `/api/products/${productId1}`, {
       token: buyerToken,
     })
     expect(res.status).toBe(200)
@@ -551,7 +548,7 @@ describe('Product detail & update', () => {
   })
 
   it('admin can update product name and price', async () => {
-    const res = await req('PUT', `/api/servers/${serverId}/shop/products/${productId1}`, {
+    const res = await req('PUT', `/api/shops/${shopId}/products/${productId1}`, {
       token: adminToken,
       body: { name: '虾币充值卡 Pro', basePrice: 120 },
     })
@@ -562,7 +559,7 @@ describe('Product detail & update', () => {
   })
 
   it('admin can update product media (replace all)', async () => {
-    const res = await req('PUT', `/api/servers/${serverId}/shop/products/${productId1}`, {
+    const res = await req('PUT', `/api/shops/${shopId}/products/${productId1}`, {
       token: adminToken,
       body: {
         media: [{ url: 'https://img.test/new-card.jpg', type: 'image', position: 0 }],
@@ -576,13 +573,13 @@ describe('Product detail & update', () => {
 
   it('admin can change product status to archived', async () => {
     // Create a temp product to archive
-    const createRes = await req('POST', `/api/servers/${serverId}/shop/products`, {
+    const createRes = await req('POST', `/api/shops/${shopId}/products`, {
       token: adminToken,
       body: { name: '待归档', slug: 'to-archive', status: 'active', basePrice: 10 },
     })
     const tempProduct = await json<{ id: string }>(createRes)
 
-    const res = await req('PUT', `/api/servers/${serverId}/shop/products/${tempProduct.id}`, {
+    const res = await req('PUT', `/api/shops/${shopId}/products/${tempProduct.id}`, {
       token: adminToken,
       body: { status: 'archived' },
     })
@@ -591,20 +588,20 @@ describe('Product detail & update', () => {
     expect(p.status).toBe('archived')
 
     // Buyer should NOT see archived product
-    const listRes = await req('GET', `/api/servers/${serverId}/shop/products`, {
+    const listRes = await req('GET', `/api/shops/${shopId}/products`, {
       token: buyerToken,
     })
-    const data = await json<{ products: { id: string }[] }>(listRes)
-    expect(data.products.find((pr) => pr.id === tempProduct.id)).toBeUndefined()
+    const data = await json<{ items: { id: string }[] }>(listRes)
+    expect(data.items.find((pr) => pr.id === tempProduct.id)).toBeUndefined()
 
     // Cleanup
-    await req('DELETE', `/api/servers/${serverId}/shop/products/${tempProduct.id}`, {
+    await req('DELETE', `/api/shops/${shopId}/products/${tempProduct.id}`, {
       token: adminToken,
     })
   })
 
   it('non-admin cannot update product', async () => {
-    const res = await req('PUT', `/api/servers/${serverId}/shop/products/${productId1}`, {
+    const res = await req('PUT', `/api/shops/${shopId}/products/${productId1}`, {
       token: buyerToken,
       body: { name: 'Hacked' },
     })
@@ -627,22 +624,32 @@ describe('Wallet', () => {
 
   it('test grant seeds wallet balance', async () => {
     const wallet = await container
-      .resolve('walletService')
-      .topUp(buyerUserId, 5000, 'Test balance seed')
-    expect(wallet?.balance).toBe(INITIAL_WALLET_BALANCE + 5000)
+      .resolve('ledgerService')
+      .credit({ userId: buyerUserId, amount: 5000, type: 'topup', note: 'Test balance seed' })
+    expect(wallet).toBe(INITIAL_WALLET_BALANCE + 5000)
   })
 
   it('test grant again and verify accumulation', async () => {
     const wallet = await container
-      .resolve('walletService')
-      .topUp(buyerUserId, 1000, 'Test balance seed')
-    expect(wallet?.balance).toBe(INITIAL_WALLET_BALANCE + 6000)
+      .resolve('ledgerService')
+      .credit({ userId: buyerUserId, amount: 1000, type: 'topup', note: 'Test balance seed' })
+    expect(wallet).toBe(INITIAL_WALLET_BALANCE + 6000)
   })
 
   it('check transaction history', async () => {
     const res = await req('GET', '/api/wallet/transactions', { token: buyerToken })
     expect(res.status).toBe(200)
-    const txs = await json<{ type: string; amount: number }[]>(res)
+    const {
+      items: txs,
+      total,
+      nextOffset,
+    } = await json<{
+      items: { type: string; amount: number }[]
+      total: number
+      nextOffset: number | null
+    }>(res)
+    expect(total).toBe(txs.length)
+    expect(nextOffset).toBeNull()
     expect(txs.length).toBeGreaterThanOrEqual(2)
     expect(txs.every((t) => t.type === 'topup')).toBe(true)
   })
@@ -720,7 +727,7 @@ describe('Cart', () => {
 
   it('cannot add non-active product to cart', async () => {
     // Create draft product
-    const createRes = await req('POST', `/api/servers/${serverId}/shop/products`, {
+    const createRes = await req('POST', `/api/shops/${shopId}/products`, {
       token: adminToken,
       body: { name: '不可加入购物车', slug: 'no-cart', status: 'draft', basePrice: 10 },
     })
@@ -733,7 +740,7 @@ describe('Cart', () => {
     expect(res.status).toBe(400)
 
     // Cleanup
-    await req('DELETE', `/api/servers/${serverId}/shop/products/${draftProduct.id}`, {
+    await req('DELETE', `/api/shops/${shopId}/products/${draftProduct.id}`, {
       token: adminToken,
     })
   })
@@ -751,9 +758,10 @@ describe('Order — creation & payment', () => {
     )
     const balanceBefore = walletBefore.balance
 
-    const res = await req('POST', `/api/servers/${serverId}/shop/orders`, {
+    const res = await req('POST', `/api/shops/${shopId}/orders`, {
       token: buyerToken,
       body: orderBody({
+        expectedAmount: 100,
         items: [{ productId: productId1, skuId: skuId1, quantity: 2 }],
         buyerNote: '请尽快发货',
       }),
@@ -784,9 +792,9 @@ describe('Order — creation & payment', () => {
   })
 
   it('create order for entitlement product', async () => {
-    const res = await req('POST', `/api/servers/${serverId}/shop/orders`, {
+    const res = await req('POST', `/api/shops/${shopId}/orders`, {
       token: buyerToken,
-      body: orderBody({ items: [{ productId: productId2, quantity: 1 }] }),
+      body: orderBody({ expectedAmount: 200, items: [{ productId: productId2, quantity: 1 }] }),
     })
     expect(res.status).toBe(201)
     const order = await json<{
@@ -800,14 +808,10 @@ describe('Order — creation & payment', () => {
     orderId2 = order.id
 
     for (const status of ['processing', 'shipped', 'delivered', 'completed'] as const) {
-      const statusRes = await req(
-        'PUT',
-        `/api/servers/${serverId}/shop/orders/${orderId2}/status`,
-        {
-          token: adminToken,
-          body: { status },
-        },
-      )
+      const statusRes = await req('PUT', `/api/shops/${shopId}/orders/${orderId2}/status`, {
+        token: adminToken,
+        body: { status },
+      })
       expect(statusRes.status).toBe(200)
       const updated = await json<{ status: string; completedAt?: string | null }>(statusRes)
       expect(updated.status).toBe(status)
@@ -816,7 +820,7 @@ describe('Order — creation & payment', () => {
   })
 
   it('rejects a second active non-repeatable entitlement order', async () => {
-    const productRes = await req('POST', `/api/servers/${serverId}/shop/products`, {
+    const productRes = await req('POST', `/api/shops/${shopId}/products`, {
       token: adminToken,
       body: {
         name: '一次性数字权益',
@@ -838,15 +842,15 @@ describe('Order — creation & payment', () => {
     expect(productRes.status).toBe(201)
     const product = await json<{ id: string }>(productRes)
 
-    const firstOrderRes = await req('POST', `/api/servers/${serverId}/shop/orders`, {
+    const firstOrderRes = await req('POST', `/api/shops/${shopId}/orders`, {
       token: buyerToken,
-      body: orderBody({ items: [{ productId: product.id, quantity: 1 }] }),
+      body: orderBody({ expectedAmount: 10, items: [{ productId: product.id, quantity: 1 }] }),
     })
     expect(firstOrderRes.status).toBe(201)
 
-    const repeatOrderRes = await req('POST', `/api/servers/${serverId}/shop/orders`, {
+    const repeatOrderRes = await req('POST', `/api/shops/${shopId}/orders`, {
       token: buyerToken,
-      body: orderBody({ items: [{ productId: product.id, quantity: 1 }] }),
+      body: orderBody({ expectedAmount: 10, items: [{ productId: product.id, quantity: 1 }] }),
     })
     expect(repeatOrderRes.status).toBe(409)
     expect(await json<{ error: string }>(repeatOrderRes)).toMatchObject({
@@ -862,7 +866,7 @@ describe('Order — creation & payment', () => {
   })
 
   it('product sales count incremented', async () => {
-    const res = await req('GET', `/api/servers/${serverId}/shop/products/${productId1}`, {
+    const res = await req('GET', `/api/products/${productId1}`, {
       token: buyerToken,
     })
     const p = await json<{ salesCount: number }>(res)
@@ -870,7 +874,7 @@ describe('Order — creation & payment', () => {
   })
 
   it('order details retrievable', async () => {
-    const res = await req('GET', `/api/servers/${serverId}/shop/orders/${orderId1}`, {
+    const res = await req('GET', `/api/orders/${orderId1}`, {
       token: buyerToken,
     })
     expect(res.status).toBe(200)
@@ -887,20 +891,23 @@ describe('Order — creation & payment', () => {
     )
 
     // Try ordering something more expensive than balance
-    const createRes = await req('POST', `/api/servers/${serverId}/shop/products`, {
+    const createRes = await req('POST', `/api/shops/${shopId}/products`, {
       token: adminToken,
       body: { name: '超贵商品', slug: 'expensive', status: 'active', basePrice: 999999 },
     })
     const expensiveProduct = await json<{ id: string }>(createRes)
 
-    const res = await req('POST', `/api/servers/${serverId}/shop/orders`, {
+    const res = await req('POST', `/api/shops/${shopId}/orders`, {
       token: buyerToken,
-      body: orderBody({ items: [{ productId: expensiveProduct.id, quantity: 1 }] }),
+      body: orderBody({
+        expectedAmount: 999999,
+        items: [{ productId: expensiveProduct.id, quantity: 1 }],
+      }),
     })
     expect(res.status).toBe(402)
 
     // Cleanup
-    await req('DELETE', `/api/servers/${serverId}/shop/products/${expensiveProduct.id}`, {
+    await req('DELETE', `/api/shops/${shopId}/products/${expensiveProduct.id}`, {
       token: adminToken,
     })
   })
@@ -912,45 +919,49 @@ describe('Order — creation & payment', () => {
 
 describe('Order listing & filtering', () => {
   it('buyer can list their orders', async () => {
-    const res = await req('GET', `/api/servers/${serverId}/shop/orders`, { token: buyerToken })
+    const res = await req('GET', '/api/orders', { token: buyerToken })
     expect(res.status).toBe(200)
-    const orders = await json<{ id: string; status: string }[]>(res)
+    const { items: orders } = await json<{ items: { id: string; status: string }[] }>(res)
+    expect(orders).toBeInstanceOf(Array)
     expect(orders.length).toBeGreaterThanOrEqual(2)
   })
 
   it('buyer can filter by status', async () => {
-    const res = await req('GET', `/api/servers/${serverId}/shop/orders`, {
+    const res = await req('GET', '/api/orders', {
       token: buyerToken,
       query: { status: 'paid' },
     })
     expect(res.status).toBe(200)
-    const orders = await json<{ status: string }[]>(res)
+    const { items: orders } = await json<{ items: { status: string }[] }>(res)
+    expect(orders).toBeInstanceOf(Array)
     expect(orders.every((o) => o.status === 'paid')).toBe(true)
   })
 
   it('admin can list all shop orders via manage endpoint', async () => {
-    const res = await req('GET', `/api/servers/${serverId}/shop/orders/manage`, {
+    const res = await req('GET', `/api/shops/${shopId}/orders`, {
       token: adminToken,
     })
     expect(res.status).toBe(200)
-    const orders = await json<{ id: string }[]>(res)
+    const { items: orders } = await json<{ items: { id: string }[] }>(res)
+    expect(orders).toBeInstanceOf(Array)
     expect(orders.length).toBeGreaterThanOrEqual(2)
   })
 
   it('non-admin cannot access manage endpoint', async () => {
-    const res = await req('GET', `/api/servers/${serverId}/shop/orders/manage`, {
+    const res = await req('GET', `/api/shops/${shopId}/orders`, {
       token: buyerToken,
     })
     expect(res.status).toBe(403)
   })
 
   it('admin can filter managed orders by status', async () => {
-    const res = await req('GET', `/api/servers/${serverId}/shop/orders/manage`, {
+    const res = await req('GET', `/api/shops/${shopId}/orders`, {
       token: adminToken,
       query: { status: 'paid' },
     })
     expect(res.status).toBe(200)
-    const orders = await json<{ status: string }[]>(res)
+    const { items: orders } = await json<{ items: { status: string }[] }>(res)
+    expect(orders).toBeInstanceOf(Array)
     expect(orders.every((o) => o.status === 'paid')).toBe(true)
   })
 })
@@ -961,7 +972,7 @@ describe('Order listing & filtering', () => {
 
 describe('Order status management', () => {
   it('admin can update order to processing', async () => {
-    const res = await req('PUT', `/api/servers/${serverId}/shop/orders/${orderId1}/status`, {
+    const res = await req('PUT', `/api/shops/${shopId}/orders/${orderId1}/status`, {
       token: adminToken,
       body: { status: 'processing', sellerNote: '正在处理' },
     })
@@ -972,7 +983,7 @@ describe('Order status management', () => {
   })
 
   it('admin can ship order with tracking number', async () => {
-    const res = await req('PUT', `/api/servers/${serverId}/shop/orders/${orderId1}/status`, {
+    const res = await req('PUT', `/api/shops/${shopId}/orders/${orderId1}/status`, {
       token: adminToken,
       body: { status: 'shipped', trackingNo: 'SF1234567890' },
     })
@@ -984,7 +995,7 @@ describe('Order status management', () => {
   })
 
   it('admin can mark order as delivered', async () => {
-    const res = await req('PUT', `/api/servers/${serverId}/shop/orders/${orderId1}/status`, {
+    const res = await req('PUT', `/api/shops/${shopId}/orders/${orderId1}/status`, {
       token: adminToken,
       body: { status: 'delivered' },
     })
@@ -994,7 +1005,7 @@ describe('Order status management', () => {
   })
 
   it('buyer can confirm delivered order completion', async () => {
-    const res = await req('POST', `/api/servers/${serverId}/shop/orders/${orderId1}/complete`, {
+    const res = await req('POST', `/api/orders/${orderId1}/complete`, {
       token: buyerToken,
     })
     expect(res.status).toBe(200)
@@ -1004,7 +1015,7 @@ describe('Order status management', () => {
   })
 
   it('admin can complete order', async () => {
-    const res = await req('PUT', `/api/servers/${serverId}/shop/orders/${orderId1}/status`, {
+    const res = await req('PUT', `/api/shops/${shopId}/orders/${orderId1}/status`, {
       token: adminToken,
       body: { status: 'completed' },
     })
@@ -1015,16 +1026,21 @@ describe('Order status management', () => {
   })
 
   it('rejects invalid transition from paid directly to completed', async () => {
-    await container.resolve('walletService').topUp(buyerUserId, 500, 'Test balance seed')
-    const createRes = await req('POST', `/api/servers/${serverId}/shop/orders`, {
+    await container
+      .resolve('ledgerService')
+      .credit({ userId: buyerUserId, amount: 500, type: 'topup', note: 'Test balance seed' })
+    const createRes = await req('POST', `/api/shops/${shopId}/orders`, {
       token: buyerToken,
-      body: orderBody({ items: [{ productId: productId1, skuId: skuId1, quantity: 1 }] }),
+      body: orderBody({
+        expectedAmount: 50,
+        items: [{ productId: productId1, skuId: skuId1, quantity: 1 }],
+      }),
     })
     expect(createRes.status).toBe(201)
     const created = await json<{ id: string; status: string }>(createRes)
     expect(created.status).toBe('paid')
 
-    const res = await req('PUT', `/api/servers/${serverId}/shop/orders/${created.id}/status`, {
+    const res = await req('PUT', `/api/shops/${shopId}/orders/${created.id}/status`, {
       token: adminToken,
       body: { status: 'completed' },
     })
@@ -1032,7 +1048,7 @@ describe('Order status management', () => {
   })
 
   it('non-admin cannot update order status', async () => {
-    const res = await req('PUT', `/api/servers/${serverId}/shop/orders/${orderId1}/status`, {
+    const res = await req('PUT', `/api/shops/${shopId}/orders/${orderId1}/status`, {
       token: buyerToken,
       body: { status: 'completed' },
     })
@@ -1048,11 +1064,16 @@ describe('Order cancellation & refund', () => {
   let cancelOrderId: string
 
   it('create an order to cancel', async () => {
-    await container.resolve('walletService').topUp(buyerUserId, 500, 'Test balance seed')
+    await container
+      .resolve('ledgerService')
+      .credit({ userId: buyerUserId, amount: 500, type: 'topup', note: 'Test balance seed' })
 
-    const res = await req('POST', `/api/servers/${serverId}/shop/orders`, {
+    const res = await req('POST', `/api/shops/${shopId}/orders`, {
       token: buyerToken,
-      body: orderBody({ items: [{ productId: productId1, skuId: skuId2, quantity: 1 }] }),
+      body: orderBody({
+        expectedAmount: 100,
+        items: [{ productId: productId1, skuId: skuId2, quantity: 1 }],
+      }),
     })
     expect(res.status).toBe(201)
     const order = await json<{ id: string; status: string; totalAmount: number }>(res)
@@ -1066,7 +1087,7 @@ describe('Order cancellation & refund', () => {
       await req('GET', '/api/wallet', { token: buyerToken }),
     )
 
-    const res = await req('POST', `/api/servers/${serverId}/shop/orders/${cancelOrderId}/cancel`, {
+    const res = await req('POST', `/api/orders/${cancelOrderId}/cancel`, {
       token: buyerToken,
     })
     expect(res.status).toBe(200)
@@ -1083,7 +1104,7 @@ describe('Order cancellation & refund', () => {
 
   it('cannot cancel already completed order', async () => {
     // orderId1 is already 'completed'
-    const res = await req('POST', `/api/servers/${serverId}/shop/orders/${orderId1}/cancel`, {
+    const res = await req('POST', `/api/orders/${orderId1}/cancel`, {
       token: buyerToken,
     })
     expect(res.status).toBe(400)
@@ -1091,34 +1112,45 @@ describe('Order cancellation & refund', () => {
 
   it('other user cannot cancel someone else order', async () => {
     // Create a new order as buyer so it's in 'paid' status
-    await container.resolve('walletService').topUp(buyerUserId, 500, 'Test balance seed')
-    const createRes = await req('POST', `/api/servers/${serverId}/shop/orders`, {
+    await container
+      .resolve('ledgerService')
+      .credit({ userId: buyerUserId, amount: 500, type: 'topup', note: 'Test balance seed' })
+    const createRes = await req('POST', `/api/shops/${shopId}/orders`, {
       token: buyerToken,
-      body: orderBody({ items: [{ productId: productId1, skuId: skuId1, quantity: 1 }] }),
+      body: orderBody({
+        expectedAmount: 50,
+        items: [{ productId: productId1, skuId: skuId1, quantity: 1 }],
+      }),
     })
     const newOrder = await json<{ id: string }>(createRes)
 
     // Admin trying to cancel buyer's order via the cancel endpoint
-    const res = await req('POST', `/api/servers/${serverId}/shop/orders/${newOrder.id}/cancel`, {
+    const res = await req('POST', `/api/orders/${newOrder.id}/cancel`, {
       token: adminToken,
     })
     expect(res.status).toBe(403)
 
     // Buyer can cancel their own order (cleanup)
-    const buyerCancelRes = await req(
-      'POST',
-      `/api/servers/${serverId}/shop/orders/${newOrder.id}/cancel`,
-      {
-        token: buyerToken,
-      },
-    )
+    const buyerCancelRes = await req('POST', `/api/orders/${newOrder.id}/cancel`, {
+      token: buyerToken,
+    })
     expect(buyerCancelRes.status).toBe(200)
   })
 
   it('wallet transaction history includes purchase and refund', async () => {
     const res = await req('GET', '/api/wallet/transactions', { token: buyerToken })
     expect(res.status).toBe(200)
-    const txs = await json<{ type: string; amount: number }[]>(res)
+    const {
+      items: txs,
+      total,
+      nextOffset,
+    } = await json<{
+      items: { type: string; amount: number }[]
+      total: number
+      nextOffset: number | null
+    }>(res)
+    expect(total).toBe(txs.length)
+    expect(nextOffset).toBeNull()
     expect(txs.some((t) => t.type === 'purchase')).toBe(true)
     expect(txs.some((t) => t.type === 'refund')).toBe(true)
   })
@@ -1130,16 +1162,21 @@ describe('Order cancellation & refund', () => {
 
 describe('Reviews', () => {
   it('cannot review order that is not completed/delivered', async () => {
-    await container.resolve('walletService').topUp(buyerUserId, 500, 'Test balance seed')
-    const createRes = await req('POST', `/api/servers/${serverId}/shop/orders`, {
+    await container
+      .resolve('ledgerService')
+      .credit({ userId: buyerUserId, amount: 500, type: 'topup', note: 'Test balance seed' })
+    const createRes = await req('POST', `/api/shops/${shopId}/orders`, {
       token: buyerToken,
-      body: orderBody({ items: [{ productId: productId1, skuId: skuId1, quantity: 1 }] }),
+      body: orderBody({
+        expectedAmount: 50,
+        items: [{ productId: productId1, skuId: skuId1, quantity: 1 }],
+      }),
     })
     expect(createRes.status).toBe(201)
     const paidOrder = await json<{ id: string; status: string }>(createRes)
     expect(paidOrder.status).toBe('paid')
 
-    const res = await req('POST', `/api/servers/${serverId}/shop/orders/${paidOrder.id}/review`, {
+    const res = await req('POST', `/api/orders/${paidOrder.id}/reviews`, {
       token: buyerToken,
       body: { productId: productId1, rating: 5, content: '太好了' },
     })
@@ -1148,7 +1185,7 @@ describe('Reviews', () => {
 
   it('review completed order', async () => {
     // First, mark orderId1 review eligible — it's already 'completed'
-    const res = await req('POST', `/api/servers/${serverId}/shop/orders/${orderId1}/review`, {
+    const res = await req('POST', `/api/orders/${orderId1}/reviews`, {
       token: buyerToken,
       body: {
         productId: productId1,
@@ -1164,7 +1201,7 @@ describe('Reviews', () => {
   })
 
   it('cannot review same order twice', async () => {
-    const res = await req('POST', `/api/servers/${serverId}/shop/orders/${orderId1}/review`, {
+    const res = await req('POST', `/api/orders/${orderId1}/reviews`, {
       token: buyerToken,
       body: { productId: productId1, rating: 3, content: '重复评价' },
     })
@@ -1172,17 +1209,17 @@ describe('Reviews', () => {
   })
 
   it('get product reviews', async () => {
-    const res = await req('GET', `/api/servers/${serverId}/shop/products/${productId1}/reviews`, {
+    const res = await req('GET', `/api/products/${productId1}/reviews`, {
       token: buyerToken,
     })
     expect(res.status).toBe(200)
-    const reviews = await json<{ rating: number; content: string }[]>(res)
+    const { items: reviews } = await json<{ items: { rating: number; content: string }[] }>(res)
     expect(reviews.length).toBeGreaterThanOrEqual(1)
     expect(reviews[0]!.rating).toBe(5)
   })
 
   it('product rating stats updated', async () => {
-    const res = await req('GET', `/api/servers/${serverId}/shop/products/${productId1}`, {
+    const res = await req('GET', `/api/products/${productId1}`, {
       token: buyerToken,
     })
     const p = await json<{ avgRating: number; ratingCount: number }>(res)
@@ -1192,17 +1229,13 @@ describe('Reviews', () => {
 
   it('admin can reply to review', async () => {
     // Get review id from the product reviews
-    const listRes = await req(
-      'GET',
-      `/api/servers/${serverId}/shop/products/${productId1}/reviews`,
-      {
-        token: adminToken,
-      },
-    )
-    const reviews = await json<{ id: string }[]>(listRes)
+    const listRes = await req('GET', `/api/products/${productId1}/reviews`, {
+      token: adminToken,
+    })
+    const { items: reviews } = await json<{ items: { id: string }[] }>(listRes)
     const reviewId = reviews[0]!.id
 
-    const res = await req('PUT', `/api/servers/${serverId}/shop/reviews/${reviewId}/reply`, {
+    const res = await req('PUT', `/api/shops/${shopId}/reviews/${reviewId}/reply`, {
       token: adminToken,
       body: { reply: '感谢您的好评！' },
     })
@@ -1213,16 +1246,12 @@ describe('Reviews', () => {
   })
 
   it('non-admin cannot reply to review', async () => {
-    const listRes = await req(
-      'GET',
-      `/api/servers/${serverId}/shop/products/${productId1}/reviews`,
-      {
-        token: buyerToken,
-      },
-    )
-    const reviews = await json<{ id: string }[]>(listRes)
+    const listRes = await req('GET', `/api/products/${productId1}/reviews`, {
+      token: buyerToken,
+    })
+    const { items: reviews } = await json<{ items: { id: string }[] }>(listRes)
 
-    const res = await req('PUT', `/api/servers/${serverId}/shop/reviews/${reviews[0]!.id}/reply`, {
+    const res = await req('PUT', `/api/shops/${shopId}/reviews/${reviews[0]!.id}/reply`, {
       token: buyerToken,
       body: { reply: 'Hacked reply' },
     })
@@ -1254,7 +1283,7 @@ describe('Entitlements', () => {
   })
 
   it('completed entitlement order cannot be cancelled after instant delivery', async () => {
-    const cancelRes = await req('POST', `/api/servers/${serverId}/shop/orders/${orderId2}/cancel`, {
+    const cancelRes = await req('POST', `/api/orders/${orderId2}/cancel`, {
       token: buyerToken,
     })
     expect(cancelRes.status).toBe(400)
@@ -1299,7 +1328,7 @@ describe('Deletion', () => {
   })
 
   it('non-admin cannot delete product', async () => {
-    const res = await req('DELETE', `/api/servers/${serverId}/shop/products/${productId1}`, {
+    const res = await req('DELETE', `/api/shops/${shopId}/products/${productId1}`, {
       token: buyerToken,
     })
     expect(res.status).toBe(403)
@@ -1312,17 +1341,18 @@ describe('Deletion', () => {
 
 describe('Edge cases & validation', () => {
   it('empty order items rejected', async () => {
-    const res = await req('POST', `/api/servers/${serverId}/shop/orders`, {
+    const res = await req('POST', `/api/shops/${shopId}/orders`, {
       token: buyerToken,
-      body: orderBody({ items: [] }),
+      body: orderBody({ expectedAmount: 1, items: [] }),
     })
     expect(res.status).toBe(400)
   })
 
   it('order with non-existent product fails', async () => {
-    const res = await req('POST', `/api/servers/${serverId}/shop/orders`, {
+    const res = await req('POST', `/api/shops/${shopId}/orders`, {
       token: buyerToken,
       body: orderBody({
+        expectedAmount: 1,
         items: [{ productId: '00000000-0000-0000-0000-000000000000', quantity: 1 }],
       }),
     })
@@ -1330,7 +1360,7 @@ describe('Edge cases & validation', () => {
   })
 
   it('invalid product slug creation fails', async () => {
-    const res = await req('POST', `/api/servers/${serverId}/shop/products`, {
+    const res = await req('POST', `/api/shops/${shopId}/products`, {
       token: adminToken,
       body: { name: '', slug: '', basePrice: 0 },
     })
@@ -1338,7 +1368,7 @@ describe('Edge cases & validation', () => {
   })
 
   it('negative price rejected', async () => {
-    const res = await req('POST', `/api/servers/${serverId}/shop/products`, {
+    const res = await req('POST', `/api/shops/${shopId}/products`, {
       token: adminToken,
       body: { name: 'Bad Product', slug: 'bad', basePrice: -100 },
     })
@@ -1346,44 +1376,44 @@ describe('Edge cases & validation', () => {
   })
 
   it('pagination works for products', async () => {
-    const res = await req('GET', `/api/servers/${serverId}/shop/products`, {
+    const res = await req('GET', `/api/shops/${shopId}/products`, {
       token: adminToken,
       query: { limit: '1', offset: '0' },
     })
     expect(res.status).toBe(200)
-    const data = await json<{ products: unknown[]; total: number }>(res)
-    expect(data.products.length).toBeLessThanOrEqual(1)
+    const data = await json<{ items: unknown[]; total: number }>(res)
+    expect(data.items.length).toBeLessThanOrEqual(1)
     expect(data.total).toBeGreaterThanOrEqual(1)
   })
 
   it('pagination offset works', async () => {
-    const res = await req('GET', `/api/servers/${serverId}/shop/products`, {
+    const res = await req('GET', `/api/shops/${shopId}/products`, {
       token: adminToken,
       query: { limit: '1', offset: '1' },
     })
     expect(res.status).toBe(200)
-    const data = await json<{ products: unknown[] }>(res)
+    const data = await json<{ items: unknown[] }>(res)
     // Offset 1 should return second product or empty if only 1 total active
-    expect(data.products.length).toBeLessThanOrEqual(1)
+    expect(data.items.length).toBeLessThanOrEqual(1)
   })
 })
 
 describe('Support ticket workflow', () => {
-  it('admin can save buddy in shop settings', async () => {
+  it('admin can save bot in shop settings', async () => {
     const res = await req('PUT', `/api/servers/${serverId}/shop`, {
       token: adminToken,
       body: {
         settings: {
-          supportBuddyUserId: buddyUserId,
+          supportBotUserId: botUserId,
         },
       },
     })
     expect(res.status).toBe(200)
-    const shop = await json<{ settings: { supportBuddyUserId?: string } }>(res)
-    expect(shop.settings.supportBuddyUserId).toBe(buddyUserId)
+    const shop = await json<{ settings: { supportBotUserId?: string } }>(res)
+    expect(shop.settings.supportBotUserId).toBe(botUserId)
   })
 
-  it('buyer support ticket creates channel, mentions owner+buddy, and stores attachments', async () => {
+  it('buyer support ticket creates channel, mentions owner+bot, and stores attachments', async () => {
     const supportRes = await req('POST', `/api/servers/${serverId}/shop/support`, {
       token: buyerToken,
       body: {
@@ -1397,18 +1427,18 @@ describe('Support ticket workflow', () => {
       channelId: string
       channelName: string
       ownerUserId?: string | null
-      buddyUserId?: string | null
-      buddyReady?: boolean
-      buddyStatus?: 'running' | 'stopped' | 'error' | null
+      botUserId?: string | null
+      botReady?: boolean
+      botStatus?: 'running' | 'stopped' | 'error' | null
     }>(supportRes)
 
     expect(support.channelId).toBeDefined()
     expect(support.channelName).toContain('shop-support-')
     expect(support.ownerUserId).toBe(adminUserId)
-    expect(support.buddyUserId).toBe(buddyUserId)
-    expect(typeof support.buddyReady).toBe('boolean')
-    if (support.buddyReady) {
-      expect(support.buddyStatus).toBe('running')
+    expect(support.botUserId).toBe(botUserId)
+    expect(typeof support.botReady).toBe('boolean')
+    if (support.botReady) {
+      expect(support.botStatus).toBe('running')
     }
 
     const { and, eq } = await import('drizzle-orm')
@@ -1422,7 +1452,7 @@ describe('Support ticket workflow', () => {
 
     const created = latestMessage[latestMessage.length - 1]
     expect(created?.content).toContain(`@${adminUsername}`)
-    expect(created?.content).toContain(`@${buddyUsername}`)
+    expect(created?.content).toContain(`@${botUsername}`)
 
     if (!created) throw new Error('Support message not created')
     const atts = await db.select().from(attachments).where(eq(attachments.messageId, created.id))

@@ -79,12 +79,11 @@
       "!**/build",
       "!**/.next",
       "!**/coverage",
-      "!apps/desktop/playwright-report-web",
-      "!apps/desktop/test-results",
+      "!apps/web/playwright-report-web",
+      "!apps/web/test-results",
       "!docs/e2e/screenshots",
       "!**/*.min.js",
-      "!**/drizzle",
-      "!apps/cloud/src/interfaces/dashboard/styles/globals.css"
+      "!**/drizzle"
     ]
   }
 }

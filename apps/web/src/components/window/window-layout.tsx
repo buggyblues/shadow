@@ -53,7 +53,9 @@ export function OsWindowSidebarLayout({
   const { t } = useTranslation()
   const [sidebarCollapsed, setSidebarCollapsed] = useState(defaultSidebarCollapsed)
   const ToggleIcon = sidebarCollapsed ? PanelLeftOpen : PanelLeftClose
-  const sidebarToggleLabel = t(sidebarCollapsed ? 'os.showSidebar' : 'os.hideSidebar')
+  const sidebarToggleLabel = t(
+    sidebarCollapsed ? 'spaceNavigation.showSidebar' : 'spaceNavigation.hideSidebar',
+  )
   const sidebarToggle = useStableHeaderTool(
     <button
       type="button"

@@ -1,13 +1,13 @@
 import {
-  type BuddyPresenceStatus,
-  normalizeBuddyRuntimePresenceStatus,
+  type BotPresenceStatus,
+  normalizeBotRuntimePresenceStatus,
   normalizeUserStatus,
   resolvePresenceStatus,
 } from '@shadowob/shared'
 import { cn } from '@shadowob/ui'
 import { UserAvatar } from './avatar'
 
-const statusDotClass: Record<BuddyPresenceStatus, string> = {
+const statusDotClass: Record<BotPresenceStatus, string> = {
   online: 'bg-success shadow-[0_0_10px_rgba(87,242,135,0.5)]',
   busy: 'bg-primary shadow-[0_0_10px_rgba(88,101,242,0.5)]',
   idle: 'bg-warning shadow-[0_0_10px_rgba(250,176,5,0.4)]',
@@ -15,7 +15,7 @@ const statusDotClass: Record<BuddyPresenceStatus, string> = {
   offline: 'bg-text-muted',
 }
 
-export type PresenceAvatarStatus = BuddyPresenceStatus
+export type PresenceAvatarStatus = BotPresenceStatus
 
 export function getPresenceAvatarStatusClass(status: PresenceAvatarStatus) {
   return statusDotClass[status] ?? statusDotClass.offline
@@ -27,7 +27,7 @@ export function PresenceAvatar({
   displayName,
   status,
   isBot,
-  agentStatus,
+  botStatus,
   lastHeartbeat,
   busy = false,
   size = 'sm',
@@ -39,7 +39,7 @@ export function PresenceAvatar({
   displayName?: string | null
   status?: string | null
   isBot?: boolean | null
-  agentStatus?: string | null
+  botStatus?: string | null
   lastHeartbeat?: string | number | Date | null
   busy?: boolean
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
@@ -49,7 +49,7 @@ export function PresenceAvatar({
   const presence = resolvePresenceStatus({
     userStatus: status,
     isBot,
-    agentStatus,
+    botStatus,
     lastHeartbeat,
     busy,
   })
@@ -76,20 +76,20 @@ export function normalizePresenceAvatarStatus(status?: string | null) {
   return normalizeUserStatus(status)
 }
 
-export function normalizeBuddyAgentPresenceStatus({
+export function normalizeBotPresence({
   userStatus,
-  agentStatus,
+  botStatus,
   lastHeartbeat,
   busy = false,
 }: {
   userStatus?: string | null
-  agentStatus?: string | null
+  botStatus?: string | null
   lastHeartbeat?: string | number | Date | null
   busy?: boolean
 }): PresenceAvatarStatus {
-  return normalizeBuddyRuntimePresenceStatus({
+  return normalizeBotRuntimePresenceStatus({
     userStatus,
-    agentStatus,
+    botStatus,
     lastHeartbeat,
     busy,
   })

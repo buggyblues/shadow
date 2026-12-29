@@ -1,11 +1,10 @@
 # Commerce Marketplace Products
 
-`GET /api/discover/marketplace/products`
+The account service exposes `GET /api/v1/business/discover/marketplace/products` and `GET /api/v1/business/discover/marketplace/categories`. The full service supports the same calls and the authenticated `/api/discover/marketplace/*` paths. `GET /api/v1/business/discover/business` returns a combined directory of available rentals, eligible products, shops and public Spaces. Use `defaultOfferId` for checkout and confirm the live price for the selected SKU.
 
-Returns globally public virtual products for the unified network marketplace. The list only includes active public offers from active shops where:
+The directory only includes active products with an active, public default offer inside its sale window and a current seller able to trade. The shop must be active. A personal shop must be public. A Space shop must allow signed-in visitors and belong to a public Space. A separate promotion cannot make an unlisted product public.
 
-- server shops belong to public servers; or
-- personal shops have `visibility = "public"`.
+`GET /api/discover/feed` and `GET /api/discover/search` return public directory metadata only. Their signed-in counterparts use the `/api/v1/business/discover` prefix. Filter by `type=servers|channels|rentals|all`, `q`, `offset` and `limit` (up to 50). Search needs at least two characters. Channel entries never include messages. Public Spaces do not expose invitation codes. A rental item refers to an available listing by listing ID. Contract details are only available through the rental service.
 
 Query parameters:
 
@@ -51,7 +50,7 @@ Response:
 }
 ```
 
-Product creation and update payloads now accept `globalPublic?: boolean`. Setting it to `true` marks the product's default commerce offer as `visibility = "public"`; discovery still requires the surrounding shop/server visibility rule above.
+Set `globalPublic` to `true` when creating or updating a product to publish its default offer. Shop and Space visibility still apply.
 
 ## Smart Categories
 

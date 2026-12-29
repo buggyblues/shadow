@@ -1,7 +1,37 @@
 # Messages API
 
+## Search and pins
+
+The full API uses `/api` and first-party sessions use `/api/v1/business`. Both apply the same membership, private channel, archive and direct block checks. Project messages are scoped to [project channels](project-channels.md).
+
+| Method and relative path | Request and response |
+| --- | --- |
+| `GET /search/messages` | `q` is required and has 2–256 characters. Optional `serverId`, `channelId`, `authorId` and `hasAttachment=true` restrict results. Conflicting Space and channel IDs fail. |
+| `GET /channels/:channelId/pins` | Lists pinned messages in that channel. |
+| `PUT /channels/:channelId/pins/:messageId` | Pins an accessible message in the selected channel and returns the message. |
+| `DELETE /channels/:channelId/pins/:messageId` | Removes the pin and returns the message. |
+
+Lists return `{messages,nextOffset}`. Pass the next offset until it is null. `limit` is 1–100 and defaults to 30. `offset` is 0–99,999,999 and defaults to 0. Results are sorted by creation time and message ID, newest first. Both SDKs take the channel ID before the message ID. Unknown query fields and invalid pagination return HTTP 400.
+
+## Channel history
+
 Channel messages are returned oldest-to-newest inside each page. Access is scoped by channel
 membership and the authenticated user.
+
+For first-party sessions, see [contact controls](contacts.md) and [conversation events, read positions and private attachments](conversation-events.md).
+
+For Ninoid project conversations, see [project channels](project-channels.md) and [project IM](project-im.md). Access to a community channel or direct message does not grant access to a project.
+
+## Channel content feed
+
+Use [the first-party API](account-business.md) under `/api/v1/business` for the content feed,
+read position and subscriptions. The full service serves the same handlers under `/api`.
+The feed indexes attachments and Space application cards on top-level community messages.
+Direct messages, project rooms and replies stay in their own conversations.
+
+- Read `GET /content-feed` with an optional channel or Space filter. Use `nextCursor` with the same filters and ordering. A saved event and its position survive an edit to the message.
+- `GET /channels/:channelId/content-subscription` returns the effective rule. A default rule has a synthetic `default:<channel UUID>` identifier. Pass that whole identifier to update or pause it. Use the stored ID returned after the first update.
+- Pausing a subscription hides its feed items. Joining a Space, installing a Bot, subscribing to a channel and receiving a feed event are separate actions. Bots need membership in the specific channel. Every feed read checks current access.
 
 ## Message Metadata
 
@@ -31,7 +61,9 @@ to grant channel, server, wallet, deployment, or plugin access.
 Query parameters:
 
 - `limit`: optional page size, default `50`.
-- `cursor`: optional ISO timestamp. When present, returns messages older than the cursor.
+- `cursor` accepts the opaque `nextCursor` from the preceding page. The server retains timestamp precision and breaks ties by message ID. Existing ISO timestamps are still accepted.
+
+The [first-party API](account-business.md) exposes messages, reactions and threads with the account cookie. A parent can have one active thread. Reopening a previous thread while another is active returns 409. An archived thread rejects new messages. Replies must target the same channel and thread or its parent. Thread history returns an array ordered oldest to newest within the page. Use the first item's `cursor` to request the preceding page until the array is empty.
 
 Response:
 

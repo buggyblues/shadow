@@ -1,0 +1,87 @@
+{
+    "appSameBuild": true,
+    "badConfirmationDenied": true,
+    "botStatePreserved": true,
+    "botTurnOnce": true,
+    "capacityHeld": true,
+    "deleteCancelsMove": true,
+    "humanControlProtected": true,
+    "lateDestinationFenced": true,
+    "noOvercommit": true,
+    "noRedirectBeforeProof": true,
+    "offlineNoDuplicate": true,
+    "oldGenerationRejected": true,
+    "physicalHosts": 1,
+    "pinnedVolumeProtected": true,
+    "projectDenied": true,
+    "projectFiles": true,
+    "repeatMoveReplays": 11,
+    "runs": [
+        {
+            "admit12Ms": 67,
+            "afterResumeMs": 833,
+            "appBotThroughReplyMs": [
+                1099,
+                1135
+            ],
+            "blockedMs": 4383,
+            "bothLostToPendingMs": 2927,
+            "controlRecoveryMs": 360,
+            "moveThroughReadMs": [
+                856,
+                861,
+                798,
+                796,
+                822,
+                834
+            ],
+            "redirectThroughReadMs": 622
+        },
+        {
+            "admit12Ms": 65,
+            "afterResumeMs": 817,
+            "appBotThroughReplyMs": [
+                1164,
+                1234
+            ],
+            "blockedMs": 4337,
+            "bothLostToPendingMs": 2927,
+            "controlRecoveryMs": 306,
+            "moveThroughReadMs": [
+                884,
+                798,
+                786,
+                803,
+                805,
+                805
+            ],
+            "redirectThroughReadMs": 618
+        },
+        {
+            "admit12Ms": 65,
+            "afterResumeMs": 813,
+            "appBotThroughReplyMs": [
+                1169,
+                1146
+            ],
+            "blockedMs": 4374,
+            "bothLostToPendingMs": 3163,
+            "controlRecoveryMs": 200,
+            "moveThroughReadMs": [
+                821,
+                808,
+                809,
+                863,
+                801,
+                795
+            ],
+            "redirectThroughReadMs": 616
+        }
+    ],
+    "savedHome": true,
+    "staleRedirectDenied": true,
+    "taskReceipt": true,
+    "test": "native-handoff",
+    "unmovedStillOnline": true,
+    "wssPrincipals": 2
+}

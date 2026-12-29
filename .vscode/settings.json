@@ -37,9 +37,8 @@
     "**/build": true,
     "**/pnpm-lock.yaml": true,
     "**/coverage": true,
-    "apps/desktop/out": true,
-    "apps/desktop/playwright-report-web": true,
-    "apps/desktop/test-results": true
+    "apps/web/playwright-report-web": true,
+    "apps/web/test-results": true
   },
   "files.watcherExclude": {
     "**/node_modules/**": true,

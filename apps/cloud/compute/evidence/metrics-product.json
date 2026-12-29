@@ -1,0 +1,1 @@
+{"activeSamples": 4, "clearedOnStop": true, "cpuLimitMilli": 500, "freshSamples": 4, "idleMemoryBytes": 585728, "largestCpuMilli": 511, "noHostDetails": true, "peakObservedBytes": 26746880, "processChange": true, "runtime": "runc", "test": "live-counters"}

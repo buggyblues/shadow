@@ -2,9 +2,7 @@ import {
   SHADOW_BRIDGE_CAPABILITIES,
   ShadowBridge,
   type ShadowBridgeAuthorizeOAuthInput,
-  type ShadowBridgeOpenBuddyCreatorInput,
   type ShadowBridgeOpenChannelInput,
-  type ShadowBridgeOpenCopilotInput,
   type ShadowBridgeOpenWorkspaceResourceInput,
   type ShadowBridgeRefreshLaunchInput,
   type ShadowBridgeShareSpaceAppInput,
@@ -36,8 +34,6 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { QuickCreateBuddyModal } from '../components/buddy-management/quick-create-buddy-modal'
-import type { Agent } from '../components/buddy-management/types'
 import { FilePreviewPanel } from '../components/chat/file-preview-panel'
 import {
   BridgeOAuthAuthorizationOverlay,
@@ -46,11 +42,7 @@ import {
 import { resolveWorkspaceMediaUrl } from '../components/workspace/workspace-media'
 import { fetchApi } from '../lib/api'
 import { copyToClipboard } from '../lib/clipboard'
-import {
-  getCopilotChannelIdFromSearch,
-  type RouteSearch,
-  withCopilotChannelSearch,
-} from '../lib/copilot-route'
+import { getCopilotChannelIdFromSearch, type RouteSearch } from '../lib/copilot-route'
 import { leaveChannel } from '../lib/socket'
 import {
   approveBridgeOAuth as approveBridgeOAuthRequest,
@@ -91,15 +83,7 @@ interface BridgeCapabilitiesRequest {
   requestId: string
 }
 
-interface BridgeOpenCopilotRequest extends ShadowBridgeOpenCopilotInput {
-  requestId: string
-}
-
 interface BridgeOpenWorkspaceResourceRequest extends ShadowBridgeOpenWorkspaceResourceInput {
-  requestId: string
-}
-
-interface BridgeOpenBuddyCreatorRequest extends ShadowBridgeOpenBuddyCreatorInput {
   requestId: string
 }
 
@@ -238,8 +222,6 @@ export function SpaceAppsPageRoute({
     appKey: string
   } | null>(null)
   const [iframeSrc, setIframeSrc] = useState<string | null>(null)
-  const [buddyCreatorRequest, setBuddyCreatorRequest] =
-    useState<BridgeOpenBuddyCreatorRequest | null>(null)
   const [workspacePreviewFile, setWorkspacePreviewFile] =
     useState<WorkspacePreviewAttachment | null>(null)
   const [oauthAuthorization, setOauthAuthorization] =
@@ -475,32 +457,6 @@ export function SpaceAppsPageRoute({
     [postBridgeResponse],
   )
 
-  const callBridgeOpenCopilot = useCallback(
-    (request: BridgeOpenCopilotRequest) => {
-      const channelId = request.delivery?.channelId
-      if (!serverSlug || !activeApp?.appKey || !channelId) {
-        postBridgeResponse(
-          request.requestId,
-          { ok: false, error: 'Missing Copilot channel id' },
-          ShadowBridge.openCopilotResponseType,
-        )
-        return
-      }
-      navigate({
-        to: '/servers/$serverSlug/space-apps/$appKey',
-        params: { serverSlug, appKey: activeApp.appKey },
-        search: withCopilotChannelSearch(routeSearch, channelId),
-        replace: true,
-      })
-      postBridgeResponse(
-        request.requestId,
-        { ok: true, result: { opened: true } },
-        ShadowBridge.openCopilotResponseType,
-      )
-    },
-    [activeApp?.appKey, navigate, postBridgeResponse, routeSearch, serverSlug],
-  )
-
   const callBridgeOpenChannel = useCallback(
     (request: BridgeOpenChannelRequest) => {
       if (!serverSlug || !request.channelId) {
@@ -581,10 +537,6 @@ export function SpaceAppsPageRoute({
     },
     [navigate, postBridgeResponse, serverSlug],
   )
-
-  const callBridgeOpenBuddyCreator = useCallback((request: BridgeOpenBuddyCreatorRequest) => {
-    setBuddyCreatorRequest(request)
-  }, [])
 
   const callBridgeRefreshLaunch = useCallback(
     async (request: BridgeRefreshLaunchRequest) => {
@@ -825,14 +777,6 @@ export function SpaceAppsPageRoute({
         })
         return
       }
-      if (data.type === ShadowBridge.openCopilotRequestType) {
-        if (typeof data.requestId !== 'string') return
-        callBridgeOpenCopilot({
-          requestId: data.requestId,
-          delivery: getRecord(data.delivery) as BridgeOpenCopilotRequest['delivery'],
-        })
-        return
-      }
       if (data.type === ShadowBridge.openChannelRequestType) {
         if (typeof data.requestId !== 'string' || typeof data.channelId !== 'string') return
         callBridgeOpenChannel({
@@ -847,14 +791,6 @@ export function SpaceAppsPageRoute({
         void callBridgeOpenWorkspaceResource({
           requestId: data.requestId,
           resource: getRecord(data.resource) as BridgeOpenWorkspaceResourceRequest['resource'],
-        })
-        return
-      }
-      if (data.type === ShadowBridge.openBuddyCreatorRequestType) {
-        if (typeof data.requestId !== 'string') return
-        callBridgeOpenBuddyCreator({
-          requestId: data.requestId,
-          landing: getRecord(data.landing) as BridgeOpenBuddyCreatorRequest['landing'],
         })
         return
       }
@@ -883,37 +819,13 @@ export function SpaceAppsPageRoute({
   }, [
     activeApp,
     callBridgeCapabilities,
-    callBridgeOpenCopilot,
     callBridgeOpenChannel,
     callBridgeOpenWorkspaceResource,
-    callBridgeOpenBuddyCreator,
     callBridgeRefreshLaunch,
     callBridgeAuthorizeOAuth,
     callBridgeRouteChanged,
     openShareSheet,
   ])
-
-  const closeBuddyCreator = () => {
-    if (buddyCreatorRequest) {
-      postBridgeResponse(
-        buddyCreatorRequest.requestId,
-        { ok: false, error: t('common.cancel') },
-        ShadowBridge.openBuddyCreatorResponseType,
-      )
-    }
-    setBuddyCreatorRequest(null)
-  }
-
-  const handleBuddyCreated = (agent: Agent) => {
-    if (buddyCreatorRequest) {
-      postBridgeResponse(
-        buddyCreatorRequest.requestId,
-        { ok: true, result: { opened: true, agent } },
-        ShadowBridge.openBuddyCreatorResponseType,
-      )
-    }
-    setBuddyCreatorRequest(null)
-  }
 
   const sharePath = normalizeSpaceAppRoutePath(shareSheet?.path, appRoutePath) ?? '/'
   const shareTitle = shareSheet?.title || activeApp?.name || ''
@@ -1093,15 +1005,6 @@ export function SpaceAppsPageRoute({
           {t('spaceApps.noIframe')}
         </div>
       )}
-      <QuickCreateBuddyModal
-        open={!!buddyCreatorRequest}
-        onClose={closeBuddyCreator}
-        onSuccess={handleBuddyCreated}
-        landing={{
-          title: buddyCreatorRequest?.landing?.title,
-          description: buddyCreatorRequest?.landing?.description,
-        }}
-      />
       {workspacePreviewFile ? (
         <FilePreviewPanel
           attachment={workspacePreviewFile}

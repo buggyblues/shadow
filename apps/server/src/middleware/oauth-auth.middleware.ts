@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { Context, Next } from 'hono'
-import type { AppContainer } from '../container'
+import type { AppContainer } from '../bootstrap/services'
 import type { Actor } from '../security/actor'
 
 export interface OAuthTokenPayload {

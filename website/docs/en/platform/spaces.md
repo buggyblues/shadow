@@ -43,7 +43,7 @@ server = client.create_server(
 GET /api/servers
 ```
 
-Returns all Spaces the current user is a member of.
+Returns the user's Spaces. Each HTTP entry contains `server` and the caller's `member` record. Read `server.id` and `server.name` in either SDK. The listing never grants membership. Use `member.userId` for the user and `member.id` for the membership.
 
 :::code-group
 
@@ -183,7 +183,7 @@ POST /api/servers/:id/join
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `inviteCode` | string | No | Required for private Spaces |
+| `inviteCode` | string | Yes | Must match the target Space. Without a code use `POST /api/servers/:id/join-requests` |
 
 :::code-group
 
@@ -234,10 +234,10 @@ GET /api/servers/:id/members
 | `membershipTier` | string | 账户会员等级（`visitor` / `member`） |
 | `membershipLevel` | number | 会员等级数值 |
 | `isMember` | boolean | 是否会员 |
-| `totalOnlineSeconds` | number | 在线累计时长（Buddy） |
-| `buddyTag` | string? | Buddy Tag，来自 Buddy 配置 |
-| `creator` | object? | Buddy 创建者信息（仅对 Buddy 成员） |
-| `isBot` | boolean | Whether this member is a Buddy |
+| `totalOnlineSeconds` | number | Total seconds online for a Bot |
+| `botTag` | string? | Tag from the Bot configuration |
+| `creator` | object? | Creator profile for Bot members |
+| `isBot` | boolean | Whether this member is a Bot |
 
 :::code-group
 
@@ -317,33 +317,33 @@ result = client.regenerate_invite_code("server-id")
 
 ---
 
-## Add agents to Space
+## Add Bots to a Space
 
 ```
-POST /api/servers/:id/agents
+POST /api/servers/:id/bots
 ```
 
-Any Space member can add a Buddy they own or actively rent, provided that Buddy's sharing policy allows it to join the Space. Administrative Space access is not required.
+Any Space member can add a Bot they own or actively rent, provided that Bot's sharing policy allows it to join the Space. Administrative Space access is not required.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `agentIds` | string[] | Array of agent IDs to add |
+| `botIds` | string[] | Array of Bot IDs to add |
 
 :::code-group
 
 ```ts [TypeScript]
-const { added, failed } = await client.addAgentsToServer('server-id', ['agent-1', 'agent-2'])
+const { added, failed } = await client.addSpaceBots('server-id', ['bot-1', 'bot-2'])
 ```
 
 ```python [Python]
-result = client.add_agents_to_server("server-id", ["agent-1", "agent-2"])
+result = client.add_space_bots("server-id", ["bot-1", "bot-2"])
 ```
 
 ```json
 {
-  "added": ["agent-1"],
+  "added": ["bot-1"],
   "failed": [
-    { "agentId": "agent-2", "error": "Not the owner" }
+    { "botId": "bot-2", "error": "Not the Bot owner or active tenant" }
   ]
 }
 ```

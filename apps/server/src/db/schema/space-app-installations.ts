@@ -87,7 +87,6 @@ export type SpaceAppManifest = {
       description?: string
       marketplace?: SpaceAppMarketplaceI18nMetadata
       help?: SpaceAppManifestHelp
-      notifications?: Record<string, { title?: string; description?: string }>
     }
   >
   iframe?: {
@@ -149,13 +148,6 @@ export type SpaceAppManifest = {
     commandHints?: string[]
   }>
   events?: string[]
-  notifications?: Array<{
-    key: string
-    title: string
-    description?: string
-    defaultEnabled?: boolean
-    defaultChannels?: Array<'in_app' | 'mobile_push' | 'web_push' | 'email'>
-  }>
   widgets?: ShadowWidgetDefinition[]
   help?: SpaceAppManifestHelp
   realtime?: {
@@ -252,6 +244,7 @@ export const spaceAppCatalogEntries = pgTable(
 export const spaceAppCommandTokens = pgTable(
   'space_app_command_tokens',
   {
+    authority: text('authority'),
     id: uuid('id').primaryKey().defaultRandom(),
     tokenHash: text('token_hash').notNull(),
     spaceAppId: uuid('space_app_id')
@@ -266,7 +259,7 @@ export const spaceAppCommandTokens = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     actorKind: varchar('actor_kind', { length: 24 }).notNull(),
-    buddyAgentId: uuid('buddy_agent_id').references(() => agents.id, { onDelete: 'set null' }),
+    botId: uuid('buddy_agent_id').references(() => agents.id, { onDelete: 'set null' }),
     ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }),
     channelId: uuid('channel_id'),
     taskMessageId: uuid('task_message_id'),
@@ -281,6 +274,7 @@ export const spaceAppCommandTokens = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({
+    expiry: index('space_app_token_expiry').on(t.expiresAt),
     spaceAppCommandTokensHashUnique: uniqueIndex('space_app_command_tokens_hash_unique').on(
       t.tokenHash,
     ),
@@ -291,14 +285,14 @@ export const spaceAppCommandTokens = pgTable(
   }),
 )
 
-export const spaceAppBuddyGrants = pgTable(
+export const spaceAppBotGrants = pgTable(
   'space_app_buddy_grants',
   {
     id: uuid('id').primaryKey().defaultRandom(),
     spaceAppId: uuid('space_app_id')
       .notNull()
       .references(() => spaceAppInstallations.id, { onDelete: 'cascade' }),
-    buddyAgentId: uuid('buddy_agent_id')
+    botId: uuid('buddy_agent_id')
       .notNull()
       .references(() => agents.id, { onDelete: 'cascade' }),
     permissions: jsonb('permissions').$type<string[]>().notNull().default([]),
@@ -312,18 +306,17 @@ export const spaceAppBuddyGrants = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({
-    spaceAppBuddyGrantsSpaceAppIdIdx: index('space_app_buddy_grants_space_app_id_idx').on(
+    spaceAppBotGrantsSpaceAppIdIdx: index('space_app_buddy_grants_space_app_id_idx').on(
       t.spaceAppId,
     ),
-    spaceAppBuddyGrantsBuddyAgentIdIdx: index('space_app_buddy_grants_buddy_agent_id_idx').on(
-      t.buddyAgentId,
-    ),
+    spaceAppBotGrantsBotIdIdx: index('space_app_buddy_grants_buddy_agent_id_idx').on(t.botId),
   }),
 )
 
 export const spaceAppCommandConsents = pgTable(
   'space_app_command_consents',
   {
+    authority: text('authority'),
     id: uuid('id').primaryKey().defaultRandom(),
     spaceAppId: uuid('space_app_id')
       .notNull()
@@ -337,7 +330,7 @@ export const spaceAppCommandConsents = pgTable(
     subjectKind: varchar('subject_kind', { length: 24 }).notNull(),
     subjectKey: text('subject_key').notNull(),
     subjectUserId: uuid('subject_user_id').references(() => users.id, { onDelete: 'cascade' }),
-    buddyAgentId: uuid('buddy_agent_id').references(() => agents.id, { onDelete: 'cascade' }),
+    botId: uuid('buddy_agent_id').references(() => agents.id, { onDelete: 'cascade' }),
     grantedByUserId: uuid('granted_by_user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),

@@ -1,0 +1,106 @@
+{
+    "imageMiB": 256,
+    "rawDirect": [
+        {
+            "create0444": "ok",
+            "git128Ms": 82.22,
+            "venvExecMs": 100.94,
+            "sqliteWal40Ms": 194.2,
+            "write32SyncMs": 57.25,
+            "read32Ms": 134.83
+        },
+        {
+            "create0444": "ok",
+            "git128Ms": 54.21,
+            "venvExecMs": 97.8,
+            "sqliteWal40Ms": 185.15,
+            "write32SyncMs": 53.49,
+            "read32Ms": 128.42
+        },
+        {
+            "create0444": "ok",
+            "git128Ms": 75.49,
+            "venvExecMs": 95.67,
+            "sqliteWal40Ms": 178.41,
+            "write32SyncMs": 54.88,
+            "read32Ms": 98.43
+        }
+    ],
+    "rawBounded": [
+        {
+            "create0444": "EACCES",
+            "git128Ms": null,
+            "gitResult": "object insertion denied",
+            "venvExecMs": 75.45,
+            "sqliteWal40Ms": 294.83,
+            "write32SyncMs": 462.35,
+            "read32Ms": 161.72
+        },
+        {
+            "create0444": "EACCES",
+            "git128Ms": null,
+            "gitResult": "object insertion denied",
+            "venvExecMs": 85.41,
+            "sqliteWal40Ms": 303.58,
+            "write32SyncMs": 402.31,
+            "read32Ms": 146.85
+        },
+        {
+            "create0444": "EACCES",
+            "git128Ms": null,
+            "gitResult": "object insertion denied",
+            "venvExecMs": 70.87,
+            "sqliteWal40Ms": 282.17,
+            "write32SyncMs": 433.34,
+            "read32Ms": 177.63
+        }
+    ],
+    "medianDirect": {
+        "git128Ms": 75.49,
+        "venvExecMs": 97.8,
+        "sqliteWal40Ms": 185.15,
+        "write32SyncMs": 54.88,
+        "read32Ms": 128.42
+    },
+    "medianBounded": {
+        "venvExecMs": 75.45,
+        "sqliteWal40Ms": 294.83,
+        "write32SyncMs": 433.34,
+        "read32Ms": 161.72
+    },
+    "helperPssKiB": 2198,
+    "bounds": {
+        "capacity": 251637760,
+        "available": 207728640,
+        "filledBytes": 207724544,
+        "limitErrno": "ENOSPC"
+    },
+    "unprivileged": true,
+    "otherUidDenied": true,
+    "readOnlyParent": true,
+    "cleanRemount": true,
+    "fsckClean": true,
+    "helperSigkill": [
+        {
+            "initialFsckCode": 0,
+            "blocked": "ENOTCONN",
+            "checkedFsckCode": 0,
+            "markerAndWal": "survived"
+        },
+        {
+            "initialFsckCode": 0,
+            "blocked": "ENOTCONN",
+            "checkedFsckCode": 0,
+            "markerAndWal": "survived"
+        },
+        {
+            "initialFsckCode": 0,
+            "blocked": "ENOTCONN",
+            "checkedFsckCode": 0,
+            "markerAndWal": "survived"
+        }
+    ],
+    "permissionChecks": "kernel+helper",
+    "modeAndOwnerEnforced": true,
+    "helperVersion": "1.47.0-2.4~exp1ubuntu4.1"
+}

@@ -56,6 +56,15 @@ import {
 } from '../components/shop/ui/shop-layout'
 import { WorkspaceFilePicker } from '../components/workspace/WorkspaceFilePicker'
 import type { CommunityAsset } from '../hooks/use-community-economy'
+import {
+  shopProducts,
+  writeProduct,
+  removeProduct,
+  buyProduct,
+  orderReviews as readReviews,
+  writeReview,
+  buyerAction,
+} from '../lib/shop-api'
 import { fetchApi } from '../lib/api'
 import { getApiErrorMessage } from '../lib/api-errors'
 import { copyToClipboard } from '../lib/clipboard'
@@ -1247,14 +1256,16 @@ export function PersonalShopPage({
   }
 
   const { data: productsData, isFetching: isFetchingProducts } = useQuery({
-    queryKey: ['personal-shop-products', shop?.id, keyword],
-    queryFn: () =>
-      fetchApi<{ products: Product[] }>(
-        `/api/shops/${shop!.id}/products?keyword=${encodeURIComponent(keyword.trim())}`,
+    queryKey: ['personal-shop-products', shop?.id, keyword, canManage],
+    queryFn: ({ signal }) =>
+      shopProducts(
+        shop!.id,
+        { keyword: keyword.trim(), status: canManage ? 'all' : undefined },
+        signal,
       ),
     enabled: Boolean(shop?.id),
   })
-  const products = productsData?.products ?? []
+  const products = productsData ?? []
 
   const { data: shopAssetsData } = useQuery({
     queryKey: ['shop-community-assets', shop?.id],
@@ -1369,15 +1380,7 @@ export function PersonalShopPage({
         },
       }
 
-      const product = await fetchApi<Product>(
-        editingProduct
-          ? `/api/shops/${shop!.id}/products/${editingProduct.id}`
-          : `/api/shops/${shop!.id}/products`,
-        {
-          method: editingProduct ? 'PUT' : 'POST',
-          body: JSON.stringify(productPayload),
-        },
-      )
+      const product = await writeProduct(shop!.id, productPayload, editingProduct?.id)
       if (assetDefinition && !editingProduct) {
         const offers = await fetchApi<{ offers: Array<{ id: string; productId: string }> }>(
           `/api/shops/${shop!.id}/offers?keyword=${encodeURIComponent(name.trim())}`,
@@ -1416,8 +1419,7 @@ export function PersonalShopPage({
   })
 
   const deleteProduct = useMutation({
-    mutationFn: (product: Product) =>
-      fetchApi(`/api/shops/${product.shopId}/products/${product.id}`, { method: 'DELETE' }),
+    mutationFn: (product: Product) => removeProduct(product.shopId, product.id),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['personal-shop-products', shop?.id] })
       showToast(t('commerce.productDeleted'), 'success')
@@ -2490,14 +2492,11 @@ export function ProductDetailPage() {
 
   const purchase = useMutation({
     mutationFn: () =>
-      fetchApi<{
+      buyProduct<{
         entitlement: Entitlement
         provisioning?: Provisioning
         fulfillmentJobs?: FulfillmentJob[]
-      }>(`/api/shops/${product!.shopId}/products/${product!.id}/purchase`, {
-        method: 'POST',
-        body: JSON.stringify({ idempotencyKey: crypto.randomUUID() }),
-      }),
+      }>(product!),
     onSuccess: async (result) => {
       setPurchaseError(null)
       await queryClient.invalidateQueries({ queryKey: ['entitlements'] })
@@ -2731,7 +2730,7 @@ export function AssetHomePage() {
   })
   const { data: productsData } = useQuery({
     queryKey: ['asset-home-products', shopId, asset?.definition.id],
-    queryFn: () => fetchApi<{ products: Product[] }>(`/api/shops/${shopId}/products`),
+    queryFn: ({ signal }) => shopProducts(shopId!, {}, signal),
     enabled: Boolean(shopId && asset?.definition.id),
   })
 
@@ -2740,7 +2739,7 @@ export function AssetHomePage() {
   }
 
   const { grant, definition } = asset
-  const linkedProducts = (productsData?.products ?? []).filter((product) => {
+  const linkedProducts = (productsData ?? []).filter((product) => {
     const config = firstEntitlementConfig(product)
     return config?.resourceType === 'community_asset' && config.resourceId === definition.id
   })
@@ -3410,16 +3409,12 @@ export function PurchaseOrderDetailPage() {
         : loadEntitlementDetail(params.entitlementId),
     enabled: Boolean(params.entitlementId),
   })
-  const reviewServerId = entitlement?.shop?.serverId ?? entitlement?.serverId ?? null
   const reviewOrderId = entitlement?.order?.id ?? entitlement?.orderId ?? null
   const reviewProductId = entitlement?.product?.id ?? entitlement?.productId ?? null
   const { data: orderReviews = [] } = useQuery({
-    queryKey: ['purchase-order-reviews', reviewServerId, reviewOrderId],
-    queryFn: () =>
-      fetchApi<OrderReview[]>(
-        `/api/servers/${reviewServerId}/shop/orders/${reviewOrderId}/reviews`,
-      ),
-    enabled: Boolean(reviewServerId && reviewOrderId),
+    queryKey: ['order-reviews', reviewOrderId],
+    queryFn: () => readReviews<OrderReview>(reviewOrderId!),
+    enabled: Boolean(reviewOrderId),
   })
 
   const openPaidFile = useMutation({
@@ -3481,12 +3476,7 @@ export function PurchaseOrderDetailPage() {
   const confirmOrder = useMutation({
     mutationFn: () => {
       if (!reviewOrderId) throw new Error('ORDER_CONTEXT_MISSING')
-      const path = reviewServerId
-        ? `/api/servers/${reviewServerId}/shop/orders/${reviewOrderId}/complete`
-        : `/api/orders/${reviewOrderId}/complete`
-      return fetchApi(path, {
-        method: 'POST',
-      })
+      return buyerAction(reviewOrderId, 'complete')
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: entitlementDetailQueryKey })
@@ -3499,17 +3489,14 @@ export function PurchaseOrderDetailPage() {
 
   const submitReview = useMutation({
     mutationFn: () => {
-      if (!reviewServerId || !reviewOrderId || !reviewProductId) {
+      if (!reviewOrderId || !reviewProductId) {
         throw new Error('ORDER_CONTEXT_MISSING')
       }
-      return fetchApi(`/api/servers/${reviewServerId}/shop/orders/${reviewOrderId}/review`, {
-        method: 'POST',
-        body: JSON.stringify({
-          productId: reviewProductId,
-          rating: reviewRating,
-          content: reviewContent.trim() || undefined,
-          isAnonymous: reviewAnonymous,
-        }),
+      return writeReview(reviewOrderId, {
+        productId: reviewProductId,
+        rating: reviewRating,
+        content: reviewContent.trim() || undefined,
+        isAnonymous: reviewAnonymous,
       })
     },
     onSuccess: async () => {
@@ -3518,7 +3505,7 @@ export function PurchaseOrderDetailPage() {
       setReviewContent('')
       setReviewAnonymous(false)
       await queryClient.invalidateQueries({
-        queryKey: ['purchase-order-reviews', reviewServerId, reviewOrderId],
+        queryKey: ['order-reviews', reviewOrderId],
       })
       await queryClient.invalidateQueries({ queryKey: entitlementDetailQueryKey })
       await queryClient.invalidateQueries({ queryKey: ['product-reviews', reviewProductId] })
@@ -3580,7 +3567,7 @@ export function PurchaseOrderDetailPage() {
   const hasReviewed = orderReviews.length > 0
   const canReview =
     entitlement.order?.status === 'completed' &&
-    Boolean(reviewServerId && reviewOrderId && reviewProductId) &&
+    Boolean(reviewOrderId && reviewProductId) &&
     !hasReviewed
   const buyerName =
     entitlement.buyer?.displayName ?? entitlement.buyer?.username ?? entitlement.userId

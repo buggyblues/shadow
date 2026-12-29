@@ -18,8 +18,11 @@ describe('S01/C07 category delete 500 error toast', () => {
   })
   it('删除分类失败应提示错误', async () => {
     fetchApiMock.mockImplementation((path: string, options?: RequestInit) => {
-      if (String(path).includes('/shop/products') && (!options?.method || options.method === 'GET'))
-        return Promise.resolve({ products: [], total: 0 })
+      if (
+        String(path).includes('/api/shops/s1/products') &&
+        (!options?.method || options.method === 'GET')
+      )
+        return Promise.resolve({ nextOffset: null, items: [], total: 0 })
       if (
         String(path).endsWith('/shop/categories') &&
         (!options?.method || options.method === 'GET')

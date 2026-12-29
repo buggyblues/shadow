@@ -1,14 +1,10 @@
 import { Button, cn } from '@shadowob/ui'
 import { useQuery } from '@tanstack/react-query'
-import { useLocation, useNavigate } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import {
-  Cloud,
   Coins,
   type LucideIcon,
-  Maximize2,
-  Minimize2,
   Monitor,
-  MonitorCog,
   Palette,
   PawPrint,
   Settings,
@@ -21,28 +17,15 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { fetchApi } from '../../lib/api'
 import type { AuthenticatedUser } from '../../lib/auth-session'
-import { getDesktopSettingsBridge } from '../../lib/desktop-settings-bridge'
 import { SettingsModal, type SettingsModalTab } from '../../pages/settings/settings-modal'
 import { UserAvatar } from '../common/avatar'
-import { NotificationBell } from '../notification/notification-bell'
+import { NotificationCenter } from '../notification/notification-center'
 import { ShrimpCoinIcon } from '../shop/ui/currency'
 
 interface UserAvatarMenuProps {
   user: AuthenticatedUser | null | undefined
   onNavigate?: () => void
-  mode?: 'web' | 'os'
-  variant?: 'sidebar' | 'os-topbar'
   menuZIndex?: number
-  onExit?: () => void
-  onOpenProfile?: () => void
-  onOpenSettings?: (tab?: SettingsModalTab) => void
-  onOpenBuddy?: () => void
-  onOpenCloud?: () => void
-  onOpenTasks?: () => void
-  onOpenWallet?: () => void
-  onOpenShop?: () => void
-  isFullscreen?: boolean
-  onToggleFullscreen?: () => void
 }
 
 interface UserMenuSummary {
@@ -50,14 +33,8 @@ interface UserMenuSummary {
     balance: number
     frozenAmount: number
   }
-  notifications: {
-    unreadCount: number
-  }
-  buddy: {
+  bot: {
     count: number
-  }
-  cloud: {
-    deployedCount: number
   }
 }
 
@@ -90,25 +67,9 @@ function AvatarMenuItem({
   )
 }
 
-export function UserAvatarMenu({
-  user,
-  onNavigate,
-  mode = 'web',
-  variant = 'sidebar',
-  menuZIndex = 100,
-  onOpenProfile,
-  onOpenSettings,
-  onOpenBuddy,
-  onOpenCloud,
-  onOpenTasks,
-  onOpenWallet,
-  onOpenShop,
-  isFullscreen,
-  onToggleFullscreen,
-}: UserAvatarMenuProps) {
+export function UserAvatarMenu({ user, onNavigate, menuZIndex = 100 }: UserAvatarMenuProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuAnchor, setMenuAnchor] = useState<DOMRect | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -127,29 +88,6 @@ export function UserAvatarMenu({
     enabled: menuOpen,
   })
 
-  const currentServerSlug = (() => {
-    const match = location.pathname.match(/(?:^|\/)servers\/([^/]+)/u)
-    return match?.[1] ? decodeURIComponent(match[1]) : undefined
-  })()
-
-  const currentOsTarget = (() => {
-    const channelMatch = location.pathname.match(/(?:^|\/)servers\/[^/]+\/channels\/([^/]+)/u)
-    if (channelMatch?.[1]) return { channel: decodeURIComponent(channelMatch[1]) }
-    const appMatch = location.pathname.match(/(?:^|\/)servers\/[^/]+\/space-apps\/([^/]+)/u)
-    if (appMatch?.[1]) return { app: decodeURIComponent(appMatch[1]) }
-    if (/(?:^|\/)servers\/[^/]+\/workspace(?:\/|$)/u.test(location.pathname)) {
-      return { builtin: 'workspace' as const }
-    }
-    if (/(?:^|\/)servers\/[^/]+\/shop(?:\/|$)/u.test(location.pathname)) {
-      return { builtin: 'shop' as const }
-    }
-    return {}
-  })()
-  const isOsMode = mode === 'os'
-  const isTopBarVariant = variant === 'os-topbar'
-  const desktopSettingsBridge = getDesktopSettingsBridge()
-  const canOpenDesktopSettings = Boolean(desktopSettingsBridge)
-
   useLayoutEffect(() => {
     if (!menuOpen) return
     updateMenuAnchor()
@@ -164,12 +102,6 @@ export function UserAvatarMenu({
   const menuPosition = (() => {
     if (!menuAnchor || typeof window === 'undefined') return { left: 96, top: 20 }
     const menuWidth = 292
-    if (isTopBarVariant) {
-      return {
-        left: Math.max(12, Math.min(menuAnchor.left, window.innerWidth - menuWidth - 12)),
-        top: Math.max(12, Math.min(menuAnchor.bottom + 8, window.innerHeight - 24)),
-      }
-    }
     return {
       left: Math.max(12, Math.min(menuAnchor.right + 12, window.innerWidth - menuWidth - 12)),
       top: Math.max(12, Math.min(menuAnchor.top, window.innerHeight - 24)),
@@ -178,14 +110,9 @@ export function UserAvatarMenu({
 
   if (!user) {
     return (
-      <div
-        className={cn('grid place-items-center', isTopBarVariant ? 'mr-1.5 h-8 w-8' : 'h-16 w-16')}
-      >
+      <div className={cn('grid place-items-center', 'h-16 w-16')}>
         <div
-          className={cn(
-            'animate-pulse rounded-full bg-white/8 ring-1 ring-white/5',
-            isTopBarVariant ? 'h-8 w-8' : 'h-14 w-14',
-          )}
+          className={cn('animate-pulse rounded-full bg-white/8 ring-1 ring-white/5', 'h-14 w-14')}
         />
       </div>
     )
@@ -199,39 +126,24 @@ export function UserAvatarMenu({
   }
 
   const openSettings = (tab: SettingsModalTab) => {
-    if (isOsMode && onOpenSettings) {
-      onOpenSettings(tab)
-      afterNavigate()
-      return
-    }
     setSettingsTab(tab)
     setSettingsOpen(true)
     afterNavigate()
   }
 
   const selectProfile = () => {
-    if (isOsMode && onOpenProfile) {
-      onOpenProfile()
-      afterNavigate()
-      return
-    }
     navigate({ to: '/profile/$userId', params: { userId: user.id } })
     afterNavigate()
   }
 
-  const selectRouteOrWindow = (windowCallback: (() => void) | undefined, route: string) => {
-    if (isOsMode && windowCallback) {
-      windowCallback()
-      afterNavigate()
-      return
-    }
+  const selectRoute = (route: string) => {
     navigate({ to: route })
     afterNavigate()
   }
 
   return (
     <>
-      <div className={cn('relative shrink-0', isTopBarVariant ? 'mr-1.5 h-8 w-8' : 'h-16 w-16')}>
+      <div className={cn('relative shrink-0', 'h-16 w-16')}>
         <Button
           ref={avatarButtonRef}
           variant="ghost"
@@ -245,24 +157,15 @@ export function UserAvatarMenu({
           }}
           className={cn(
             'rounded-full p-0',
-            isTopBarVariant
-              ? 'h-8 w-8 aspect-square overflow-hidden bg-transparent text-white transition hover:scale-[1.03] hover:bg-white/8 focus-visible:ring-2 focus-visible:ring-primary/70'
-              : 'absolute left-1 top-1 z-10 h-14 w-14 overflow-visible transition-all duration-200 bouncy hover:ring-[3px] hover:ring-primary hover:shadow-[0_0_24px_rgba(0,243,255,0.4)]',
-            menuOpen &&
-              (isTopBarVariant
-                ? 'ring-2 ring-primary/70'
-                : 'ring-[3px] ring-primary/80 shadow-[0_0_24px_rgba(0,243,255,0.32)]'),
+            'absolute left-1 top-1 z-10 h-14 w-14 overflow-visible transition-all duration-200 bouncy hover:ring-[3px] hover:ring-primary hover:shadow-[0_0_24px_rgba(0,243,255,0.4)]',
+            menuOpen && 'ring-[3px] ring-primary/80 shadow-[0_0_24px_rgba(0,243,255,0.32)]',
           )}
         >
           <UserAvatar
             userId={user.id}
             avatarUrl={user.avatarUrl}
             displayName={displayName}
-            className={cn(
-              isTopBarVariant
-                ? '!h-8 !w-8 aspect-square shadow-[0_8px_24px_rgba(0,0,0,0.24)]'
-                : '!h-14 !w-14 aspect-square',
-            )}
+            className={cn('!h-14 !w-14 aspect-square')}
             loading="eager"
           />
         </Button>
@@ -322,60 +225,34 @@ export function UserAvatarMenu({
                 <AvatarMenuItem
                   icon={PawPrint}
                   label={t('settings.tabBuddy')}
-                  onSelect={() => selectRouteOrWindow(onOpenBuddy, '/settings/buddy')}
+                  onSelect={() => selectRoute('/settings/buddy')}
                   end={
-                    summary?.buddy.count != null ? (
+                    summary?.bot.count != null ? (
                       <span className="ml-2 shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-black text-primary">
                         {t('settings.buddyCount', {
-                          count: summary.buddy.count,
+                          count: summary.bot.count,
                         })}
                       </span>
                     ) : null
                   }
                 />
-                {!isOsMode ? (
-                  <AvatarMenuItem
-                    icon={Monitor}
-                    label={t('os.switchToOs')}
-                    onSelect={() => {
-                      if (currentServerSlug) {
-                        navigate({
-                          to: '/spaces/$serverIdOrSlug',
-                          params: { serverIdOrSlug: currentServerSlug },
-                          search: currentOsTarget,
-                        })
-                      } else {
-                        navigate({ to: '/space' })
-                      }
-                      afterNavigate()
-                    }}
-                  />
-                ) : null}
-                {!isOsMode ? (
-                  <AvatarMenuItem
-                    icon={Cloud}
-                    label={t('server.shadowCloud')}
-                    onSelect={() => selectRouteOrWindow(onOpenCloud, '/cloud')}
-                    end={
-                      summary?.cloud.deployedCount != null ? (
-                        <span className="ml-2 shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-black text-primary">
-                          {t('settings.cloudDeployedCount', {
-                            count: summary.cloud.deployedCount,
-                          })}
-                        </span>
-                      ) : null
-                    }
-                  />
-                ) : null}
+                <AvatarMenuItem
+                  icon={Monitor}
+                  label={t('studioCloud.title')}
+                  onSelect={() => {
+                    navigate({ to: '/computers' })
+                    afterNavigate()
+                  }}
+                />
                 <AvatarMenuItem
                   icon={Coins}
                   label={t('settings.tabTasks')}
-                  onSelect={() => selectRouteOrWindow(onOpenTasks, '/settings/tasks')}
+                  onSelect={() => selectRoute('/settings/tasks')}
                 />
                 <AvatarMenuItem
                   icon={Wallet}
                   label={t('settings.tabWallet')}
-                  onSelect={() => selectRouteOrWindow(onOpenWallet, '/settings/wallet')}
+                  onSelect={() => selectRoute('/settings/wallet')}
                   end={
                     summary?.wallet.balance != null ? (
                       <span className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-full bg-warning/10 px-2 py-0.5 text-[11px] font-black tabular-nums text-warning">
@@ -388,7 +265,7 @@ export function UserAvatarMenu({
                 <AvatarMenuItem
                   icon={Store}
                   label={t('settings.tabShop')}
-                  onSelect={() => selectRouteOrWindow(onOpenShop, '/settings/shop')}
+                  onSelect={() => selectRoute('/settings/shop')}
                 />
 
                 <div className="my-1.5 h-px bg-border-subtle" />
@@ -398,50 +275,24 @@ export function UserAvatarMenu({
                   label={t('settings.sectionSettings')}
                   onSelect={() => openSettings('account')}
                 />
-                {canOpenDesktopSettings ? (
-                  <AvatarMenuItem
-                    icon={MonitorCog}
-                    label={t('os.desktopSettings')}
-                    onSelect={() => {
-                      void desktopSettingsBridge?.showSettings?.('general')
-                      afterNavigate()
-                    }}
-                  />
-                ) : null}
-                {isOsMode && onToggleFullscreen ? (
-                  <AvatarMenuItem
-                    icon={isFullscreen ? Minimize2 : Maximize2}
-                    label={t(isFullscreen ? 'common.exitFullscreen' : 'os.enterFullscreenMode')}
-                    onSelect={() => {
-                      onToggleFullscreen()
-                      afterNavigate()
-                    }}
-                  />
-                ) : null}
               </div>
             </>,
             document.body,
           )}
 
-        {!isTopBarVariant ? (
-          <NotificationBell
-            compact
-            rootClassName="absolute left-[40px] top-[40px] z-[80]"
-            className="avatar-notification-bell h-6 w-6 rounded-full border text-primary hover:text-primary"
-            onOpenChange={(open) => {
-              if (open) setMenuOpen(false)
-            }}
-          />
-        ) : null}
-      </div>
-
-      {!isOsMode || !onOpenSettings ? (
-        <SettingsModal
-          open={settingsOpen}
-          onClose={() => setSettingsOpen(false)}
-          initialTab={settingsTab}
+        <NotificationCenter
+          rootClassName="absolute left-[40px] top-[40px] z-[80]"
+          className="avatar-notification-center h-6 w-6 rounded-full border text-primary hover:text-primary"
+          onOpenChange={(open) => {
+            if (open) setMenuOpen(false)
+          }}
         />
-      ) : null}
+      </div>
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        initialTab={settingsTab}
+      />
     </>
   )
 }

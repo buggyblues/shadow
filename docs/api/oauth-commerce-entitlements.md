@@ -134,9 +134,14 @@ Response:
 }
 ```
 
-Repeated calls with the same `idempotencyKey` return the completed redemption response. A new
-idempotency key redeems the newest active entitlement that has not already been redeemed for the
-same app resource and capability.
+The resource, capability and metadata must match when retrying the same idempotency key.
+A retry returns the original receipt. Each new key consumes one unit of the newest eligible
+purchase. A cart checkout for multiple units uses the quantity recorded on the paid order line.
+A prior receipt remains valid as history. Check current access separately.
+
+The service commits the receipt and redemption together. It checks the issuing shop and active
+application on each new redemption. If an external delivery was consumed, a buyer seeking a
+refund must contact the merchant for review. The buyer may still stop future renewals.
 
 Common errors:
 
@@ -145,6 +150,7 @@ Common errors:
 | `OAUTH_COMMERCE_RESOURCE_TYPE_FORBIDDEN` | 403 | OAuth commerce can only access `external_app` resources. |
 | `OAUTH_COMMERCE_RESOURCE_FORBIDDEN` | 403 | The `resourceId` does not belong to the caller OAuth app. |
 | `EXTERNAL_ENTITLEMENT_NOT_ACTIVE` | 404 | No active entitlement exists for the token user and app resource. |
+| `IDEMPOTENCY_KEY_CONFLICT` | 409 | An earlier request used the same key with different input. |
 | `EXTERNAL_ENTITLEMENT_ALREADY_REDEEMED` | 409 | Matching active entitlements exist, but each one is already redeemed. |
 | `ECONOMY_OPERATION_IN_PROGRESS` | 409 | Another request is processing the same idempotency key. |
 

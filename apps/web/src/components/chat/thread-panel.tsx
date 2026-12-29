@@ -1,4 +1,4 @@
-import { Button, GlassPanel, TooltipIconButton } from '@shadowob/ui'
+import { GlassPanel, TooltipIconButton } from '@shadowob/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNow } from 'date-fns'
 import { FileText, Hash, Loader2, MessageSquare, X } from 'lucide-react'
@@ -320,7 +320,6 @@ export function ThreadPanel({
   )
 
   const threadTitle = thread.name || t('chat.thread')
-  const isBuddyInboxThread = channelName?.startsWith('inbox-buddy-') ?? false
   const sourceTime = useMemo(() => {
     if (!parentMessage) return ''
     return formatDistanceToNow(new Date(parentMessage.createdAt), {
@@ -359,12 +358,8 @@ export function ThreadPanel({
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-black text-text-primary">{threadTitle}</div>
             <div className="flex min-w-0 items-center gap-1 text-xs font-semibold text-text-muted">
-              {isBuddyInboxThread ? <MessageSquare size={12} /> : <Hash size={12} />}
-              <span className="truncate">
-                {isBuddyInboxThread
-                  ? t('chat.threadReplies')
-                  : (channelName ?? t('chat.channelFallback'))}
-              </span>
+              <Hash size={12} />
+              <span className="truncate">{channelName ?? t('chat.channelFallback')}</span>
               <span className="shrink-0 text-text-muted/70">·</span>
               <span className="shrink-0 font-black text-text-secondary">{messageCount}</span>
             </div>

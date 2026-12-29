@@ -1,15 +1,20 @@
+import { botAdmissionError } from '../src/modules/agents/services/bot-access'
 import { Hono } from 'hono'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createMediaHandler, createSignedMediaHandler } from '../src/handlers/media.handler'
+import {
+  createMediaHandler,
+  createSignedMediaHandler,
+} from '../src/modules/storage/routes/media.handler'
 import { authMiddleware } from '../src/middleware/auth.middleware'
-import { MediaService } from '../src/services/media.service'
-import { MessageService } from '../src/services/message.service'
-import { NotificationService } from '../src/services/notification.service'
-import { ServerService } from '../src/services/server.service'
+import { MediaService } from '../src/modules/storage/services/media.service'
+import { MessageService } from '../src/modules/messaging/message-service'
+import { ServerService } from '../src/modules/community/services/server.service'
 
 // Mock DAO helpers
 function createMockServerDao(overrides = {}) {
   return {
+    join: vi.fn(),
+    createWithOwner: vi.fn(),
     findById: vi.fn(),
     findBySlug: vi.fn(),
     findByInviteCode: vi.fn(),
@@ -67,27 +72,6 @@ function createMockUserDao(overrides = {}) {
   }
 }
 
-function createMockNotificationDao(overrides = {}) {
-  return {
-    findByUserId: vi.fn(),
-    findUnreadByUserId: vi.fn().mockResolvedValue([]),
-    create: vi.fn(),
-    markAsRead: vi.fn(),
-    markAllAsRead: vi.fn(),
-    getUnreadCount: vi.fn(),
-    getPreference: vi.fn().mockResolvedValue({
-      userId: 'u1',
-      strategy: 'all',
-      mutedServerIds: [],
-      mutedChannelIds: [],
-    }),
-    upsertPreference: vi.fn(),
-    findMessageScopesByMessageIds: vi.fn().mockResolvedValue([]),
-    findChannelScopes: vi.fn().mockResolvedValue([]),
-    ...overrides,
-  }
-}
-
 function createMockChannelMemberDao(overrides = {}) {
   return {
     addBulk: vi.fn(),
@@ -101,34 +85,12 @@ afterEach(() => {
 
 describe('ServerService', () => {
   describe('getUserServers', () => {
-    it('ensures the configured official community server is joined before listing servers', async () => {
-      vi.stubEnv('SHADOWOB_OFFICIAL_OS_SERVER', 'official')
-      const officialServer = { id: 'srv-official', slug: 'official', name: 'Official' }
-      const userServers = [{ server: officialServer, member: { role: 'member' } }]
-      const serverDao = createMockServerDao({
-        findBySlug: vi.fn().mockResolvedValue(officialServer),
-        getMember: vi.fn().mockResolvedValue(null),
-        addMember: vi.fn().mockResolvedValue({ id: 'member-1' }),
-        findByUserId: vi.fn().mockResolvedValue(userServers),
-      })
-      const channelDao = createMockChannelDao({
-        findByServerId: vi.fn().mockResolvedValue([
-          { id: 'channel-public', isPrivate: false },
-          { id: 'channel-private', isPrivate: true },
-        ]),
-      })
-      const channelMemberDao = createMockChannelMemberDao()
-      const service = new ServerService({
-        serverDao: serverDao as any,
-        channelDao: channelDao as any,
-        channelMemberDao: channelMemberDao as any,
-      })
-
-      const result = await service.getUserServers('user-1')
-
-      expect(result).toEqual(userServers)
-      expect(serverDao.addMember).toHaveBeenCalledWith('srv-official', 'user-1', 'member')
-      expect(channelMemberDao.addBulk).toHaveBeenCalledWith(['channel-public'], 'user-1')
+    it('lists only granted Spaces without implicitly joining any configured Space', async () => {
+      vi.stubEnv('SHADOWOB_OFFICIAL_OS_SERVER', 'private')
+      const serverDao = createMockServerDao({ findByUserId: vi.fn().mockResolvedValue([]) })
+      const service = new ServerService({ serverDao } as any)
+      expect(await service.getUserServers('user-1')).toEqual([])
+      expect(serverDao.join).not.toHaveBeenCalled()
       expect(serverDao.findByUserId).toHaveBeenCalledWith('user-1')
     })
   })
@@ -302,67 +264,13 @@ describe('ServerService', () => {
     })
   })
 
-  describe('addBotMember', () => {
-    it('rejects private Buddies when the server is not allowlisted', async () => {
-      const serverDao = createMockServerDao({
-        findById: vi.fn().mockResolvedValue({ id: 'srv1', name: 'Server' }),
-        getMember: vi.fn().mockResolvedValue(null),
-      })
-      const channelDao = createMockChannelDao()
-      const agentDao = {
-        findByUserId: vi.fn().mockResolvedValue({
-          id: 'agent1',
-          userId: 'bot1',
-          config: { buddyMode: 'private', allowedServerIds: [] },
-        }),
-      }
-      const service = new ServerService({
-        serverDao: serverDao as any,
-        channelDao: channelDao as any,
-        agentDao: agentDao as any,
-      })
-
-      await expect(service.addBotMember('srv1', 'bot1')).rejects.toThrow(
-        'Private Buddy is not allowlisted for this server',
-      )
-      expect(serverDao.addMember).not.toHaveBeenCalled()
-    })
-
-    it('allows private Buddies when the server is allowlisted', async () => {
-      const member = { id: 'member1', serverId: 'srv1', userId: 'bot1', role: 'member' }
-      const serverDao = createMockServerDao({
-        findById: vi.fn().mockResolvedValue({ id: 'srv1', name: 'Server' }),
-        getMember: vi.fn().mockResolvedValue(null),
-        addMember: vi.fn().mockResolvedValue(member),
-      })
-      const channelDao = createMockChannelDao()
-      const agentDao = {
-        findByUserId: vi.fn().mockResolvedValue({
-          id: 'agent1',
-          userId: 'bot1',
-          config: { buddyMode: 'private', allowedServerIds: ['srv1'] },
-        }),
-      }
-      const service = new ServerService({
-        serverDao: serverDao as any,
-        channelDao: channelDao as any,
-        agentDao: agentDao as any,
-      })
-
-      await expect(service.addBotMember('srv1', 'bot1')).resolves.toEqual(member)
-      expect(serverDao.addMember).toHaveBeenCalledWith('srv1', 'bot1', 'member')
-    })
-  })
-
   describe('join', () => {
     it('should add member when invite code is valid and user is not a member', async () => {
       const mockServer = { id: 'srv1', name: 'Server', inviteCode: 'abcd1234' }
       const serverDao = createMockServerDao({
         findByInviteCode: vi.fn().mockResolvedValue(mockServer),
         getMember: vi.fn().mockResolvedValue(null),
-        addMember: vi
-          .fn()
-          .mockResolvedValue({ id: 'm1', serverId: 'srv1', userId: 'u1', role: 'member' }),
+        join: vi.fn().mockResolvedValue(mockServer),
       })
       const channelDao = createMockChannelDao()
       const service = new ServerService({
@@ -370,16 +278,21 @@ describe('ServerService', () => {
         channelDao: channelDao as any,
       })
 
-      const result = await service.join('abcd1234', 'u1')
+      const result = await service.join('abcd1234', 'u1', 'srv1')
       expect(result).toEqual(mockServer)
-      expect(serverDao.addMember).toHaveBeenCalledWith('srv1', 'u1', 'member')
+      expect(serverDao.join).toHaveBeenCalledWith('srv1', 'u1', {
+        kind: 'invite',
+        code: 'abcd1234',
+      })
     })
 
     it('should throw 409 when user is already a member', async () => {
       const mockServer = { id: 'srv1', name: 'Server', inviteCode: 'abcd1234' }
       const serverDao = createMockServerDao({
         findByInviteCode: vi.fn().mockResolvedValue(mockServer),
-        getMember: vi.fn().mockResolvedValue({ id: 'm1' }),
+        join: vi
+          .fn()
+          .mockRejectedValue(Object.assign(new Error('Already a member'), { status: 409 })),
       })
       const channelDao = createMockChannelDao()
       const service = new ServerService({
@@ -387,7 +300,7 @@ describe('ServerService', () => {
         channelDao: channelDao as any,
       })
 
-      await expect(service.join('abcd1234', 'u1')).rejects.toThrow('Already a member')
+      await expect(service.join('abcd1234', 'u1', 'srv1')).rejects.toThrow('Already a member')
     })
   })
 
@@ -395,7 +308,7 @@ describe('ServerService', () => {
     it('should create server with description and isPublic', async () => {
       const mockServer = { id: 'srv1', name: 'My Server', description: 'Cool', isPublic: true }
       const serverDao = createMockServerDao({
-        create: vi.fn().mockResolvedValue(mockServer),
+        createWithOwner: vi.fn().mockResolvedValue(mockServer),
         addMember: vi.fn().mockResolvedValue({}),
       })
       const channelDao = createMockChannelDao({
@@ -411,7 +324,7 @@ describe('ServerService', () => {
         'user1',
       )
       expect(result.name).toBe('My Server')
-      expect(serverDao.create).toHaveBeenCalledWith({
+      expect(serverDao.createWithOwner).toHaveBeenCalledWith({
         name: 'My Server',
         ownerId: 'user1',
         iconUrl: undefined,
@@ -500,7 +413,7 @@ describe('MediaService', () => {
 describe('MediaHandler', () => {
   it('serves public avatar media without requiring bearer auth', async () => {
     const mediaService = {
-      getPublicAvatarResponse: vi.fn().mockResolvedValue({
+      readAvatar: vi.fn().mockResolvedValue({
         body: new ReadableStream<Uint8Array>({
           start(controller) {
             controller.enqueue(new TextEncoder().encode('avatar'))
@@ -525,14 +438,13 @@ describe('MediaHandler', () => {
     const handler = new Hono()
     handler.route('/api', createSignedMediaHandler(container))
 
-    const response = await handler.request('/api/media/avatar/shadow/uploads/avatar.png')
+    const response = await handler.request('/api/avatars/01115712-6e39-4790-a2dc-6ca50e310465')
 
     expect(response.status).toBe(200)
     expect(await response.text()).toBe('avatar')
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*')
-    expect(mediaService.getPublicAvatarResponse).toHaveBeenCalledWith(
-      'shadow',
-      'uploads/avatar.png',
+    expect(mediaService.readAvatar).toHaveBeenCalledWith(
+      '01115712-6e39-4790-a2dc-6ca50e310465',
       undefined,
     )
   })
@@ -674,7 +586,7 @@ describe('MessageService', () => {
       expect(result.threadId).toBe('thread-1')
     })
 
-    it('ensures a discussion thread for messages mentioning multiple Buddies', async () => {
+    it('ensures a discussion thread for messages mentioning multiple Bots', async () => {
       const parentMessage = {
         id: 'message-1',
         content: '@alpha @beta compare approaches',
@@ -684,7 +596,7 @@ describe('MessageService', () => {
         metadata: {
           mentions: [
             {
-              kind: 'buddy',
+              kind: 'bot',
               targetId: 'bot-user-1',
               userId: 'bot-user-1',
               token: '@alpha',
@@ -692,7 +604,7 @@ describe('MessageService', () => {
               isBot: true,
             },
             {
-              kind: 'buddy',
+              kind: 'bot',
               targetId: 'bot-user-2',
               userId: 'bot-user-2',
               token: '@beta',
@@ -722,7 +634,7 @@ describe('MessageService', () => {
         userDao: createMockUserDao() as any,
       })
 
-      const result = await service.tryEnsureMultiBuddyMentionThread(parentMessage, 'user-1', {
+      const result = await service.tryEnsureMultiBotMentionThread(parentMessage, 'user-1', {
         channelKind: 'text',
       })
 
@@ -738,7 +650,7 @@ describe('MessageService', () => {
       expect(messageDao.moveRepliesToThread).toHaveBeenCalledWith('message-1', 'thread-1')
     })
 
-    it('does not create a discussion thread for a single Buddy mention', async () => {
+    it('does not create a discussion thread for a single Bot mention', async () => {
       const parentMessage = {
         id: 'message-1',
         content: '@alpha can you check this?',
@@ -748,7 +660,7 @@ describe('MessageService', () => {
         metadata: {
           mentions: [
             {
-              kind: 'buddy',
+              kind: 'bot',
               targetId: 'bot-user-1',
               userId: 'bot-user-1',
               token: '@alpha',
@@ -766,716 +678,12 @@ describe('MessageService', () => {
         userDao: createMockUserDao() as any,
       })
 
-      const result = await service.tryEnsureMultiBuddyMentionThread(parentMessage, 'user-1', {
+      const result = await service.tryEnsureMultiBotMentionThread(parentMessage, 'user-1', {
         channelKind: 'text',
       })
 
       expect(result).toBeNull()
       expect(messageDao.createThread).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('Inbox task replies', () => {
-    it('routes bare Buddy Inbox task replies into the task thread', async () => {
-      const agentId = 'agent-1'
-      const buddyUserId = 'bot-user-1'
-      const channelId = 'inbox-channel-1'
-      const taskMessageId = 'task-message-1'
-      const taskThreadId = 'task-thread-1'
-      const taskMessage = {
-        id: taskMessageId,
-        content: 'Find the trace from context',
-        channelId,
-        authorId: 'human-user-1',
-        threadId: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        metadata: {
-          cards: [
-            {
-              id: 'task-card-1',
-              kind: 'task',
-              version: 1,
-              title: 'Context smoke',
-              status: 'running',
-              assignee: { agentId, userId: buddyUserId, label: 'BrandScout' },
-              data: {
-                task: {
-                  threadId: taskThreadId,
-                },
-              },
-              progress: [],
-              createdAt: new Date().toISOString(),
-            },
-          ],
-        },
-      }
-      const thread = {
-        id: taskThreadId,
-        channelId,
-        parentMessageId: taskMessageId,
-        creatorId: 'human-user-1',
-        name: 'Context smoke',
-        isArchived: false,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }
-      const created = {
-        id: 'reply-message-1',
-        content: 'TRACE found.',
-        channelId,
-        authorId: buddyUserId,
-        threadId: taskThreadId,
-        replyToId: taskMessageId,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        isEdited: false,
-        isPinned: false,
-      }
-      const messageDao = createMockMessageDao({
-        findById: vi.fn(async (id: string) => (id === taskMessageId ? taskMessage : null)),
-        findByChannelId: vi.fn().mockResolvedValue({ messages: [taskMessage], hasMore: false }),
-        findThreadById: vi.fn().mockResolvedValue(thread),
-        create: vi.fn().mockResolvedValue(created),
-        updateMetadata: vi.fn(async (id: string, metadata: Record<string, unknown> | null) => ({
-          ...taskMessage,
-          id,
-          metadata,
-        })),
-      })
-      const emit = vi.fn()
-      const service = new MessageService({
-        messageDao: messageDao as any,
-        userDao: createMockUserDao({
-          findById: vi.fn(async (userId: string) => ({
-            id: userId,
-            username: userId === buddyUserId ? 'brandscout' : 'admin',
-            displayName: userId === buddyUserId ? 'BrandScout' : 'Admin',
-            avatarUrl: null,
-            status: 'online',
-            isBot: userId === buddyUserId,
-          })),
-        }) as any,
-        channelDao: {
-          updateLastMessageAt: vi.fn(),
-          findById: vi.fn().mockResolvedValue({
-            id: channelId,
-            topic: `shadow:buddy-inbox:${agentId}`,
-          }),
-        } as any,
-        agentDao: {
-          findByUserId: vi.fn().mockResolvedValue({ id: agentId, userId: buddyUserId }),
-          findById: vi.fn().mockResolvedValue({ id: agentId, userId: buddyUserId }),
-        } as any,
-        agentDashboardDao: {
-          incrementMessageCount: vi.fn(),
-          incrementHourlyMessage: vi.fn(),
-          createEvent: vi.fn(),
-        } as any,
-        io: { to: vi.fn(() => ({ emit })) } as any,
-      })
-
-      const result = await service.send(channelId, buddyUserId, {
-        content: created.content,
-      })
-
-      expect(messageDao.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          threadId: taskThreadId,
-          replyToId: taskMessageId,
-        }),
-      )
-      expect(messageDao.touchThread).toHaveBeenCalledWith(taskThreadId)
-      expect(result.threadId).toBe(taskThreadId)
-      expect(messageDao.updateMetadata).toHaveBeenCalledWith(
-        taskMessageId,
-        expect.objectContaining({
-          cards: [
-            expect.objectContaining({
-              id: 'task-card-1',
-              progress: [
-                expect.objectContaining({
-                  status: 'running',
-                  note: expect.stringContaining('Buddy replied:'),
-                }),
-              ],
-            }),
-          ],
-        }),
-      )
-    })
-
-    it('keeps explicit replies to ordinary Inbox chat out of a recent task thread', async () => {
-      const agentId = 'agent-1'
-      const buddyUserId = 'bot-user-1'
-      const channelId = 'inbox-channel-1'
-      const ordinaryMessageId = 'ordinary-message-1'
-      const taskThreadId = 'task-thread-1'
-      const ordinaryMessage = {
-        id: ordinaryMessageId,
-        content: '周六下雨，奥赛之后怎么走？',
-        channelId,
-        authorId: 'human-user-1',
-        threadId: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        metadata: {},
-      }
-      const taskMessage = {
-        id: 'task-message-1',
-        content: 'Plan the trip',
-        channelId,
-        authorId: 'human-user-1',
-        threadId: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        metadata: {
-          cards: [
-            {
-              id: 'task-card-1',
-              kind: 'task',
-              version: 1,
-              title: 'Trip plan',
-              status: 'running',
-              assignee: { agentId, userId: buddyUserId, label: '旅行小助手' },
-              data: { task: { threadId: taskThreadId } },
-              progress: [],
-              createdAt: new Date().toISOString(),
-            },
-          ],
-        },
-      }
-      const created = {
-        id: 'reply-message-1',
-        content: '去罗丹美术馆，步行约十分钟。',
-        channelId,
-        authorId: buddyUserId,
-        threadId: null,
-        replyToId: ordinaryMessageId,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        isEdited: false,
-        isPinned: false,
-      }
-      const messageDao = createMockMessageDao({
-        findById: vi.fn(async (id: string) => (id === ordinaryMessageId ? ordinaryMessage : null)),
-        findByChannelId: vi.fn().mockResolvedValue({ messages: [taskMessage], hasMore: false }),
-        create: vi.fn().mockResolvedValue(created),
-      })
-      const service = new MessageService({
-        messageDao: messageDao as any,
-        userDao: createMockUserDao({
-          findById: vi.fn(async (userId: string) => ({
-            id: userId,
-            username: userId === buddyUserId ? 'travel-helper' : 'admin',
-            displayName: userId === buddyUserId ? '旅行小助手' : '陈诺',
-            avatarUrl: null,
-            status: 'online',
-            isBot: userId === buddyUserId,
-          })),
-        }) as any,
-        channelDao: {
-          updateLastMessageAt: vi.fn(),
-          findById: vi.fn().mockResolvedValue({
-            id: channelId,
-            topic: `shadow:buddy-inbox:${agentId}`,
-          }),
-        } as any,
-        agentDao: {
-          findByUserId: vi.fn().mockResolvedValue({ id: agentId, userId: buddyUserId }),
-        } as any,
-        agentDashboardDao: {
-          incrementMessageCount: vi.fn(),
-          incrementHourlyMessage: vi.fn(),
-          createEvent: vi.fn(),
-        } as any,
-      })
-
-      const result = await service.send(channelId, buddyUserId, {
-        content: created.content,
-        replyToId: ordinaryMessageId,
-      })
-
-      expect(messageDao.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          threadId: undefined,
-          replyToId: ordinaryMessageId,
-        }),
-      )
-      expect(messageDao.touchThread).not.toHaveBeenCalled()
-      expect(result.threadId).toBeNull()
-    })
-
-    it('records Buddy replies without completing the active task card', async () => {
-      const agentId = 'agent-1'
-      const buddyUserId = 'bot-user-1'
-      const channelId = 'inbox-channel-1'
-      const taskMessageId = 'task-message-1'
-      const replyMessage = {
-        id: 'reply-message-1',
-        content: 'I created the first research brief and will continue with the next step.',
-        channelId,
-        authorId: buddyUserId,
-        replyToId: taskMessageId,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        isEdited: false,
-        isPinned: false,
-      }
-      const taskMessage = {
-        id: taskMessageId,
-        content: 'Research this brand',
-        channelId,
-        authorId: 'human-user-1',
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        metadata: {
-          cards: [
-            {
-              id: 'task-card-1',
-              kind: 'task',
-              version: 1,
-              title: 'Brand research',
-              status: 'claimed',
-              assignee: { agentId, userId: buddyUserId, label: 'BrandScout' },
-              claim: {
-                id: 'claim-1',
-                actor: { kind: 'agent', agentId, userId: buddyUserId },
-                claimedAt: new Date().toISOString(),
-                expiresAt: new Date(Date.now() + 60_000).toISOString(),
-              },
-              capability: {
-                kind: 'task',
-                scope: ['workspace.write'],
-                issuedAt: new Date().toISOString(),
-                expiresAt: new Date(Date.now() + 60_000).toISOString(),
-              },
-              progress: [
-                {
-                  at: new Date().toISOString(),
-                  status: 'claimed',
-                  note: 'Claimed',
-                },
-              ],
-              createdAt: new Date().toISOString(),
-            },
-          ],
-        },
-      }
-      const messageDao = createMockMessageDao({
-        create: vi.fn().mockResolvedValue(replyMessage),
-        findById: vi.fn(async (id: string) => (id === taskMessageId ? taskMessage : null)),
-        updateMetadata: vi.fn(async (id: string, metadata: Record<string, unknown> | null) => ({
-          ...taskMessage,
-          id,
-          metadata,
-        })),
-      })
-      const userDao = createMockUserDao({
-        findById: vi.fn(async (userId: string) => ({
-          id: userId,
-          username: userId === buddyUserId ? 'brandscout' : 'admin',
-          displayName: userId === buddyUserId ? 'BrandScout' : 'Admin',
-          avatarUrl: null,
-          isBot: userId === buddyUserId,
-        })),
-      })
-      const emit = vi.fn()
-      const service = new MessageService({
-        messageDao: messageDao as any,
-        userDao: userDao as any,
-        channelDao: {
-          updateLastMessageAt: vi.fn(),
-          findById: vi.fn().mockResolvedValue({
-            id: channelId,
-            topic: `shadow:buddy-inbox:${agentId}`,
-          }),
-        } as any,
-        agentDao: {
-          findByUserId: vi.fn().mockResolvedValue(null),
-          findById: vi.fn().mockResolvedValue({ id: agentId, userId: buddyUserId }),
-        } as any,
-        agentDashboardDao: {
-          incrementMessageCount: vi.fn(),
-          incrementHourlyMessage: vi.fn(),
-          createEvent: vi.fn(),
-        } as any,
-        io: { to: vi.fn(() => ({ emit })) } as any,
-      })
-
-      await service.send(channelId, buddyUserId, {
-        content: replyMessage.content,
-        replyToId: taskMessageId,
-      })
-
-      expect(messageDao.updateMetadata).toHaveBeenCalledWith(
-        taskMessageId,
-        expect.objectContaining({
-          cards: [
-            expect.objectContaining({
-              id: 'task-card-1',
-              status: 'claimed',
-              claim: taskMessage.metadata.cards[0]?.claim,
-              capability: taskMessage.metadata.cards[0]?.capability,
-              progress: expect.arrayContaining([
-                expect.objectContaining({
-                  status: 'claimed',
-                  note: expect.stringContaining('Buddy replied:'),
-                }),
-              ]),
-            }),
-          ],
-        }),
-      )
-      expect(emit).toHaveBeenCalledWith(
-        'message:updated',
-        expect.objectContaining({
-          metadata: expect.objectContaining({
-            cards: [
-              expect.objectContaining({
-                status: 'claimed',
-                claim: taskMessage.metadata.cards[0]?.claim,
-              }),
-            ],
-          }),
-        }),
-      )
-      const updateCalls = messageDao.updateMetadata.mock.calls
-      const updatedMetadata = updateCalls[updateCalls.length - 1]?.[1] as {
-        cards?: Array<Record<string, unknown>>
-      }
-      expect(updatedMetadata.cards?.[0]).not.toHaveProperty('replies')
-    })
-
-    it('ignores reply_terminal output contracts on ordinary Buddy replies', async () => {
-      const agentId = 'agent-1'
-      const buddyUserId = 'bot-user-1'
-      const channelId = 'inbox-channel-1'
-      const taskMessageId = 'task-message-1'
-      const replyMessage = {
-        id: 'reply-message-1',
-        content: 'Installed successfully at ~/.agents/skills/grill-me.',
-        channelId,
-        authorId: buddyUserId,
-        replyToId: taskMessageId,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        isEdited: false,
-        isPinned: false,
-      }
-      const taskMessage = {
-        id: taskMessageId,
-        content: 'Install grill-me',
-        channelId,
-        authorId: 'human-user-1',
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        metadata: {
-          cards: [
-            {
-              id: 'task-card-1',
-              kind: 'task',
-              version: 1,
-              title: 'Install grill-me',
-              status: 'running',
-              assignee: { agentId, userId: buddyUserId, label: 'BrandScout' },
-              outputContract: {
-                completionPolicy: { mode: 'reply_terminal', status: 'completed' },
-              },
-              claim: {
-                id: 'claim-1',
-                actor: { kind: 'agent', agentId, userId: buddyUserId },
-                claimedAt: new Date().toISOString(),
-                expiresAt: new Date(Date.now() + 60_000).toISOString(),
-              },
-              capability: {
-                kind: 'task',
-                scope: ['workspace.write'],
-                issuedAt: new Date().toISOString(),
-                expiresAt: new Date(Date.now() + 60_000).toISOString(),
-              },
-              progress: [],
-              createdAt: new Date().toISOString(),
-            },
-          ],
-        },
-      }
-      const messageDao = createMockMessageDao({
-        create: vi.fn().mockResolvedValue(replyMessage),
-        findById: vi.fn(async (id: string) => (id === taskMessageId ? taskMessage : null)),
-        updateMetadata: vi.fn(async (id: string, metadata: Record<string, unknown> | null) => ({
-          ...taskMessage,
-          id,
-          metadata,
-        })),
-      })
-      const userDao = createMockUserDao({
-        findById: vi.fn(async (userId: string) => ({
-          id: userId,
-          username: userId === buddyUserId ? 'brandscout' : 'admin',
-          displayName: userId === buddyUserId ? 'BrandScout' : 'Admin',
-          avatarUrl: null,
-          isBot: userId === buddyUserId,
-        })),
-      })
-      const emit = vi.fn()
-      const service = new MessageService({
-        messageDao: messageDao as any,
-        userDao: userDao as any,
-        channelDao: {
-          updateLastMessageAt: vi.fn(),
-          findById: vi.fn().mockResolvedValue({
-            id: channelId,
-            topic: `shadow:buddy-inbox:${agentId}`,
-          }),
-        } as any,
-        agentDao: {
-          findByUserId: vi.fn().mockResolvedValue(null),
-          findById: vi.fn().mockResolvedValue({ id: agentId, userId: buddyUserId }),
-        } as any,
-        agentDashboardDao: {
-          incrementMessageCount: vi.fn(),
-          incrementHourlyMessage: vi.fn(),
-          createEvent: vi.fn(),
-        } as any,
-        io: { to: vi.fn(() => ({ emit })) } as any,
-      })
-
-      await service.send(channelId, buddyUserId, {
-        content: replyMessage.content,
-        replyToId: taskMessageId,
-      })
-
-      expect(messageDao.updateMetadata).toHaveBeenCalledWith(
-        taskMessageId,
-        expect.objectContaining({
-          cards: [
-            expect.objectContaining({
-              claim: taskMessage.metadata.cards[0]?.claim,
-              capability: taskMessage.metadata.cards[0]?.capability,
-            }),
-          ],
-        }),
-      )
-      expect(messageDao.updateMetadata).toHaveBeenCalledWith(
-        taskMessageId,
-        expect.objectContaining({
-          cards: [
-            expect.objectContaining({
-              id: 'task-card-1',
-              status: 'running',
-              progress: [
-                expect.objectContaining({
-                  status: 'running',
-                  note: expect.stringContaining('Buddy replied:'),
-                }),
-              ],
-            }),
-          ],
-        }),
-      )
-      const updateCalls = messageDao.updateMetadata.mock.calls
-      const updatedMetadata = updateCalls[updateCalls.length - 1]?.[1] as {
-        cards?: Array<Record<string, unknown>>
-      }
-      expect(updatedMetadata.cards?.[0]).not.toHaveProperty('replies')
-    })
-
-    it.each([
-      { taskStatus: 'running', sourceKind: 'space_app' },
-      { taskStatus: 'completed', sourceKind: 'space_app' },
-      { taskStatus: 'failed', sourceKind: 'space_app' },
-      { taskStatus: 'completed', sourceKind: 'agent' },
-    ] as const)('does not dispatch legacy Buddy Inbox reply notifications for a delegated $sourceKind task with $taskStatus status', async ({
-      taskStatus,
-      sourceKind,
-    }) => {
-      const assigneeAgentId = 'agent-worker'
-      const assigneeUserId = 'bot-worker'
-      const dispatcherAgentId = 'agent-coordinator'
-      const dispatcherUserId = 'bot-coordinator'
-      const workerInboxId = 'worker-inbox'
-      const dispatcherInboxId = 'coordinator-inbox'
-      const taskMessageId = 'delegated-task-message'
-      const taskResource = { kind: 'kanban.card', id: 'card-script', label: 'Write script' }
-      const taskSource =
-        sourceKind === 'space_app'
-          ? {
-              kind: 'space_app',
-              appKey: 'kanban',
-              command: 'cards.dispatch',
-              resource: taskResource,
-            }
-          : {
-              kind: 'agent',
-              agentId: dispatcherAgentId,
-              userId: dispatcherUserId,
-              label: 'Coordinator Buddy',
-            }
-      const replyMessage = {
-        id: 'worker-reply-message',
-        content: 'Script is complete and saved to workspace.',
-        channelId: workerInboxId,
-        authorId: assigneeUserId,
-        replyToId: taskMessageId,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        isEdited: false,
-        isPinned: false,
-      }
-      const taskMessage = {
-        id: taskMessageId,
-        content: 'Write the script',
-        channelId: workerInboxId,
-        authorId: dispatcherUserId,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        metadata: {
-          cards: [
-            {
-              id: 'task-card-worker',
-              kind: 'task',
-              version: 1,
-              title: 'Write script',
-              status: taskStatus,
-              assignee: { agentId: assigneeAgentId, userId: assigneeUserId, label: 'ScriptSmith' },
-              source: taskSource,
-              data: {
-                cardId: 'card-script',
-              },
-              progress: [],
-              createdAt: new Date().toISOString(),
-            },
-          ],
-        },
-      }
-      const createdMessages: any[] = []
-      const messageDao = createMockMessageDao({
-        create: vi.fn(async (data) => {
-          const created = {
-            id: data.channelId === dispatcherInboxId ? 'dispatcher-notification' : replyMessage.id,
-            ...data,
-            authorId: data.authorId,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            isEdited: false,
-            isPinned: false,
-          }
-          createdMessages.push(created)
-          return created
-        }),
-        findById: vi.fn(async (id: string) => (id === taskMessageId ? taskMessage : null)),
-        findByChannelId: vi.fn(async (channelId: string) => ({
-          messages: channelId === dispatcherInboxId ? [] : [taskMessage],
-          hasMore: false,
-        })),
-        updateMetadata: vi.fn(async (id: string, metadata: Record<string, unknown> | null) => ({
-          ...taskMessage,
-          id,
-          metadata,
-        })),
-      })
-      const userDao = createMockUserDao({
-        findById: vi.fn(async (userId: string) => ({
-          id: userId,
-          username: userId === assigneeUserId ? 'scriptsmith' : 'coordinator',
-          displayName: userId === assigneeUserId ? 'ScriptSmith' : 'Coordinator',
-          avatarUrl: null,
-          isBot: true,
-        })),
-      })
-      const emit = vi.fn()
-      const channelDao = {
-        updateLastMessageAt: vi.fn(),
-        findById: vi.fn(async (channelId: string) =>
-          channelId === workerInboxId
-            ? {
-                id: workerInboxId,
-                serverId: 'server-1',
-                topic: `shadow:buddy-inbox:${assigneeAgentId}`,
-              }
-            : {
-                id: dispatcherInboxId,
-                serverId: 'server-1',
-                topic: `shadow:buddy-inbox:${dispatcherAgentId}`,
-              },
-        ),
-        findByServerId: vi.fn().mockResolvedValue([
-          {
-            id: workerInboxId,
-            serverId: 'server-1',
-            topic: `shadow:buddy-inbox:${assigneeAgentId}`,
-          },
-          {
-            id: dispatcherInboxId,
-            serverId: 'server-1',
-            topic: `shadow:buddy-inbox:${dispatcherAgentId}`,
-          },
-        ]),
-      }
-      const service = new MessageService({
-        messageDao: messageDao as any,
-        userDao: userDao as any,
-        channelDao: channelDao as any,
-        agentDao: {
-          findById: vi.fn(async (agentId: string) =>
-            agentId === assigneeAgentId
-              ? { id: assigneeAgentId, userId: assigneeUserId }
-              : { id: dispatcherAgentId, userId: dispatcherUserId, name: 'Coordinator Buddy' },
-          ),
-          findByUserId: vi.fn(async (userId: string) =>
-            userId === dispatcherUserId
-              ? { id: dispatcherAgentId, userId: dispatcherUserId, name: 'Coordinator Buddy' }
-              : null,
-          ),
-        } as any,
-        agentDashboardDao: {
-          incrementMessageCount: vi.fn(),
-          incrementHourlyMessage: vi.fn(),
-          createEvent: vi.fn(),
-        } as any,
-        io: { to: vi.fn(() => ({ emit })) } as any,
-      })
-
-      await service.send(workerInboxId, assigneeUserId, {
-        content: replyMessage.content,
-        replyToId: taskMessageId,
-      })
-
-      expect(messageDao.updateMetadata).toHaveBeenCalledWith(
-        taskMessageId,
-        expect.objectContaining({
-          cards: [
-            expect.objectContaining({
-              id: 'task-card-worker',
-              status: taskStatus,
-              progress: [
-                expect.objectContaining({
-                  status: taskStatus,
-                  note: expect.stringContaining('Buddy replied:'),
-                }),
-              ],
-            }),
-          ],
-        }),
-      )
-      const updateCalls = messageDao.updateMetadata.mock.calls
-      const updatedMetadata = updateCalls[updateCalls.length - 1]?.[1] as {
-        cards?: Array<Record<string, unknown>>
-      }
-      expect(updatedMetadata.cards?.[0]).not.toHaveProperty('replies')
-      const notification = createdMessages.find(
-        (message) => message.channelId === dispatcherInboxId,
-      )
-      expect(notification).toBeUndefined()
-      expect(emit).toHaveBeenCalledWith(
-        'message:updated',
-        expect.objectContaining({ id: taskMessageId }),
-      )
-      expect(emit).not.toHaveBeenCalledWith(
-        'message:new',
-        expect.objectContaining({ id: 'dispatcher-notification' }),
-      )
     })
   })
 
@@ -1526,7 +734,9 @@ describe('MessageService', () => {
         }),
       })
       const mediaService = {
-        resolveAvatarUrl: vi.fn().mockReturnValue('/api/media/avatar/shadow/uploads/avatar.png'),
+        resolveAvatarUrl: vi
+          .fn()
+          .mockReturnValue('/api/avatars/01115712-6e39-4790-a2dc-6ca50e310465'),
       }
       const service = new MessageService({
         messageDao: messageDao as any,
@@ -1537,7 +747,7 @@ describe('MessageService', () => {
       const result = await service.getByChannelId('ch1')
 
       expect(result.messages[0]?.author?.avatarUrl).toBe(
-        '/api/media/avatar/shadow/uploads/avatar.png',
+        '/api/avatars/01115712-6e39-4790-a2dc-6ca50e310465',
       )
       expect(mediaService.resolveAvatarUrl).toHaveBeenCalledWith('/shadow/uploads/avatar.png')
     })
@@ -1565,7 +775,9 @@ describe('MessageService', () => {
         }),
       })
       const mediaService = {
-        resolveAvatarUrl: vi.fn().mockReturnValue('/api/media/avatar/shadow/uploads/avatar.png'),
+        resolveAvatarUrl: vi
+          .fn()
+          .mockReturnValue('/api/avatars/01115712-6e39-4790-a2dc-6ca50e310465'),
       }
       const service = new MessageService({
         messageDao: messageDao as any,
@@ -1578,7 +790,7 @@ describe('MessageService', () => {
       expect(messageDao.findWindowAroundMessage).toHaveBeenCalledWith('ch1', 'msg2', 50)
       expect(result?.hasMore).toBe(true)
       expect(result?.messages[0]?.author?.avatarUrl).toBe(
-        '/api/media/avatar/shadow/uploads/avatar.png',
+        '/api/avatars/01115712-6e39-4790-a2dc-6ca50e310465',
       )
     })
   })
@@ -1664,7 +876,7 @@ describe('MessageService', () => {
       const result = await service.send('ch1', 'u1', { content: longContent })
       expect(result.content).toBe(longContent)
       expect(result.content.length).toBe(16000)
-      expect(result.author?.avatarUrl).toBe('data:image/svg+xml,test-avatar')
+      expect(result.author?.avatarUrl).toBeNull()
       expect(result.author).not.toHaveProperty('avatarName')
     })
 
@@ -1907,120 +1119,17 @@ describe('MessageService', () => {
   })
 })
 
-describe('NotificationService', () => {
-  describe('getByUserId', () => {
-    it('should resolve sender avatar urls for notification lists', async () => {
-      const notificationDao = createMockNotificationDao({
-        findByUserId: vi.fn().mockResolvedValue([
-          {
-            id: 'n1',
-            userId: 'u1',
-            type: 'mention',
-            title: 'Mention',
-            referenceId: 'm1',
-            referenceType: 'message',
-            senderAvatarUrl: '/shadow/uploads/sender.png',
-            isRead: false,
-          },
-        ]),
-      })
-      const mediaService = {
-        resolveAvatarUrl: vi.fn().mockReturnValue('/api/media/avatar/shadow/uploads/sender.png'),
-      }
-      const service = new NotificationService({
-        notificationDao: notificationDao as any,
-        mediaService: mediaService as any,
-      })
-
-      const result = await service.getByUserId('u1')
-
-      expect(result[0]?.senderAvatarUrl).toBe('/api/media/avatar/shadow/uploads/sender.png')
-      expect(mediaService.resolveAvatarUrl).toHaveBeenCalledWith('/shadow/uploads/sender.png')
-    })
+describe('Bot admission to a Space', () => {
+  it('requires an explicit allowance for a private Bot and denies tenants even when allowed', () => {
+    const config = { botMode: 'private', allowedServerIds: ['s1'] }
+    expect(botAdmissionError(config, 's2', 'owner')).toMatch(/allowlisted/)
+    expect(botAdmissionError(config, 's1', 'owner')).toBeNull()
+    expect(botAdmissionError(config, 's1', 'tenant')).toMatch(/tenants/)
   })
-
-  describe('create', () => {
-    it('should create a reply notification', async () => {
-      const mockNotification = {
-        id: 'n1',
-        userId: 'u2',
-        type: 'reply',
-        title: 'Alice replied to your message',
-        body: 'Hello there!',
-      }
-      const notificationDao = createMockNotificationDao({
-        create: vi.fn().mockResolvedValue(mockNotification),
-      })
-      const service = new NotificationService({ notificationDao: notificationDao as any })
-
-      const result = await service.create({
-        userId: 'u2',
-        type: 'reply',
-        title: 'Alice replied to your message',
-        body: 'Hello there!',
-        referenceId: 'msg1',
-        referenceType: 'message',
-      })
-      expect(result.type).toBe('reply')
-      expect(result.userId).toBe('u2')
-    })
-  })
-
-  describe('getUnreadCount', () => {
-    it('should return the unread count', async () => {
-      const notificationDao = createMockNotificationDao({
-        findUnreadByUserId: vi.fn().mockResolvedValue([
-          {
-            id: 'n1',
-            userId: 'u1',
-            type: 'mention',
-            referenceId: 'm1',
-            referenceType: 'message',
-            isRead: false,
-          },
-          {
-            id: 'n2',
-            userId: 'u1',
-            type: 'reply',
-            referenceId: 'm2',
-            referenceType: 'message',
-            isRead: false,
-          },
-        ]),
-        findMessageScopesByMessageIds: vi.fn().mockResolvedValue([
-          { messageId: 'm1', channelId: 'c1', serverId: 's1' },
-          { messageId: 'm2', channelId: 'c1', serverId: 's1' },
-        ]),
-      })
-      const service = new NotificationService({ notificationDao: notificationDao as any })
-
-      const result = await service.getUnreadCount('u1')
-      expect(result).toBe(2)
-    })
-  })
-
-  describe('markAsRead', () => {
-    it('should mark notification as read', async () => {
-      const mockNotification = { id: 'n1', isRead: true }
-      const notificationDao = createMockNotificationDao({
-        markAsRead: vi.fn().mockResolvedValue(mockNotification),
-      })
-      const service = new NotificationService({ notificationDao: notificationDao as any })
-
-      const result = await service.markAsRead('n1')
-      expect(result.isRead).toBe(true)
-    })
-  })
-
-  describe('markAllAsRead', () => {
-    it('should mark all notifications as read for user', async () => {
-      const notificationDao = createMockNotificationDao({
-        markAllAsRead: vi.fn().mockResolvedValue(undefined),
-      })
-      const service = new NotificationService({ notificationDao: notificationDao as any })
-
-      await expect(service.markAllAsRead('u1')).resolves.toBeUndefined()
-      expect(notificationDao.markAllAsRead).toHaveBeenCalledWith('u1')
-    })
+  it('requires an owner or a current rental even for a shareable Bot', () => {
+    const config = { botMode: 'shareable' }
+    expect(botAdmissionError(config, 's1', null)).toMatch(/owner or active tenant/)
+    expect(botAdmissionError(config, 's1', 'tenant')).toBeNull()
+    expect(botAdmissionError(config, 's2', 'owner')).toBeNull()
   })
 })

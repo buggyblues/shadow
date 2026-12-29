@@ -25,7 +25,7 @@ function AppLayoutInner() {
   const { backgroundImage } = useUIStore()
   const { mobileServerSidebarOpen, closeMobileServerSidebar, openMobileServerSidebar } =
     useUIStore()
-  const isCloudRoute = /^\/app\/cloud(?:\/|$)/.test(pathname)
+  const isProjectRoute = /^\/(?:app\/)?computers(?:\/|$)/.test(pathname)
   const isServerHomeRoute = /^\/app\/servers\/[^/]+\/?$/u.test(pathname)
   const isSpaceAppsRoute = /(?:^|\/)servers\/[^/]+\/space-apps(?:\/|$)/u.test(pathname)
   const routeCopilotChannelId = getCopilotChannelIdFromSearch(
@@ -35,28 +35,23 @@ function AppLayoutInner() {
   const showAtmosphereOrbs = !backgroundImage
 
   return (
-    <div className="desktop-app-shell relative flex h-dvh w-screen gap-3 overflow-hidden bg-transparent p-3">
-      <div className="desktop-window-drag-strip" aria-hidden="true" />
-      {!isCloudRoute && (
-        <>
-          <DynamicBackground />
-          {/* ── Neon Frost atmosphere orbs ── */}
-          {showAtmosphereOrbs && (
-            <div className="fixed inset-0 overflow-hidden pointer-events-none -z-10">
-              <div
-                className="absolute top-[-180px] left-[8%] w-[520px] h-[520px] rounded-full blur-[130px] animate-float opacity-[0.13]"
-                style={{ background: 'radial-gradient(circle, #00F3FF 0%, transparent 70%)' }}
-              />
-              <div
-                className="absolute top-[25%] right-[-150px] w-[640px] h-[640px] rounded-full blur-[120px] animate-float opacity-16"
-                style={{
-                  background: 'radial-gradient(circle, #FF2A55 0%, transparent 70%)',
-                  animationDelay: '-7s',
-                }}
-              />
-            </div>
-          )}
-        </>
+    <div className="relative flex h-dvh w-screen gap-3 overflow-hidden bg-transparent p-3">
+      <DynamicBackground />
+      {/* ── Neon Frost atmosphere orbs ── */}
+      {showAtmosphereOrbs && (
+        <div className="fixed inset-0 overflow-hidden pointer-events-none -z-10">
+          <div
+            className="absolute top-[-180px] left-[8%] w-[520px] h-[520px] rounded-full blur-[130px] animate-float opacity-[0.13]"
+            style={{ background: 'radial-gradient(circle, #00F3FF 0%, transparent 70%)' }}
+          />
+          <div
+            className="absolute top-[25%] right-[-150px] w-[640px] h-[640px] rounded-full blur-[120px] animate-float opacity-16"
+            style={{
+              background: 'radial-gradient(circle, #FF2A55 0%, transparent 70%)',
+              animationDelay: '-7s',
+            }}
+          />
+        </div>
       )}
 
       {/* ── Server sidebar — always visible on md+, overlay on mobile ── */}
@@ -102,7 +97,7 @@ function AppLayoutInner() {
       </div>
 
       {/* ── Mobile FAB to open server sidebar ── */}
-      {!mobileServerSidebarOpen && !isCopilotMode && (
+      {!mobileServerSidebarOpen && !isCopilotMode && !isProjectRoute && (
         <Button
           size="icon"
           onClick={openMobileServerSidebar}

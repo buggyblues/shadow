@@ -1,5 +1,4 @@
 import {
-  type BuddyInboxTaskResultMetadata,
   getCommerceMessageCards,
   getOAuthLinkMessageCards,
   getPaidFileMessageCards,
@@ -34,8 +33,6 @@ import {
 } from './pure'
 import { SlashCommandActions } from './slash-command-actions'
 import { SpaceAppCardsView } from './space-app-card'
-import { isTaskCard, TaskCardsView } from './task-card'
-import { TaskResultCardView } from './task-result-card'
 import type {
   Attachment,
   Author,
@@ -73,7 +70,6 @@ interface MessageBubbleContentProps {
   sendingSlashCommand: string | null
   slashCommandActions: SlashCommandAction[]
   submittedInteractiveResponse?: InteractiveResponseMetadata | null
-  taskResult: BuddyInboxTaskResultMetadata | null
   thread?: ThreadPreview | null
   time: string
   walletRecharge: WalletRechargeMetadata | null
@@ -107,7 +103,6 @@ function MessageBubbleContentBase({
   sendingSlashCommand,
   slashCommandActions,
   submittedInteractiveResponse,
-  taskResult,
   thread,
   time,
   walletRecharge,
@@ -127,7 +122,6 @@ function MessageBubbleContentBase({
     filename?: string
     size?: number
   } | null>(null)
-  const hasTaskCards = (message.metadata?.cards ?? []).some((card) => isTaskCard(card))
   const hasPollCards = pollCards.length > 0
 
   const handleImageContextMenu = useCallback((event: MouseEvent, attachment: Attachment) => {
@@ -186,13 +180,6 @@ function MessageBubbleContentBase({
           onSave={onSaveEdit}
           t={t}
         />
-      ) : taskResult ? (
-        <TaskResultCardView
-          message={message}
-          onOpenThread={onOpenThread}
-          renderMentions={renderMentions}
-          result={taskResult}
-        />
       ) : hasPollCards ? null : (
         markdownNode
       )}
@@ -206,13 +193,6 @@ function MessageBubbleContentBase({
       {!isEditing && <HermesToolCallList toolCalls={hermesToolCalls} />}
 
       {walletRecharge && <WalletRechargeCard data={walletRecharge} />}
-
-      <TaskCardsView
-        cards={message.metadata?.cards}
-        messageId={message.id}
-        onOpenThread={onOpenThread}
-        thread={thread}
-      />
 
       <SpaceAppCardsView cards={message.metadata?.cards} />
 
@@ -302,7 +282,7 @@ function MessageBubbleContentBase({
         />
       )}
 
-      {thread && !message.threadId && onOpenThread && !hasTaskCards && (
+      {thread && !message.threadId && onOpenThread && (
         <ThreadPreviewButton messageId={message.id} onOpenThread={onOpenThread} thread={thread} />
       )}
 

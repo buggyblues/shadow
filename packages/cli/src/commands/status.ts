@@ -30,7 +30,6 @@ export function createStatusCommand(): Command {
 
         // Gather all status information
         const user = await client.getMe()
-        const unread = await client.getUnreadCount().catch(() => ({ count: 0 }))
 
         const statusInfo = {
           profile: {
@@ -42,9 +41,6 @@ export function createStatusCommand(): Command {
             username: user.username,
             displayName: user.displayName,
             avatarUrl: user.avatarUrl,
-          },
-          stats: {
-            unreadNotifications: unread.count,
           },
           connection: {
             status: 'connected',
@@ -67,9 +63,6 @@ export function createStatusCommand(): Command {
           if (user.displayName && user.displayName !== user.username) {
             console.log(`  Display Name: ${user.displayName}`)
           }
-          console.log('')
-          console.log('Stats:')
-          console.log(`  Unread Notifications: ${statusInfo.stats.unreadNotifications}`)
         }
         process.exit(0)
       } catch (error) {

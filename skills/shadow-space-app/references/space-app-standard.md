@@ -4,12 +4,12 @@ Use this reference to design or review a Space App. Keep domain-specific behavio
 
 ## Architecture Boundary
 
-- Shadow server is the control plane: installation, authorization, Buddy grants, command policy, approvals, audit, and gateway routing.
+- Shadow server is the control plane: installation, authorization, Bot grants, command policy, approvals, audit, and gateway routing.
 - The Space App backend is the data plane: business logic, Space App-owned API, Space App users, Space App sessions, command handlers, and Space App-owned state.
 - Space App UI calls only Space App-owned `/api/*`.
 - Shadow platform ingress in the Space App lives only under `/.shadow/*`.
-- Buddies and CLI operate Space Apps through `shadowob space-app discover`, `shadowob space-app skills`, and `shadowob space-app call`. Do not expose backend routes, Space App tokens, shared secrets, or container ports to Buddies.
-- Agents may develop and run Space Apps, but publishing, domain mounting, grants, and backups must go through the Shadow CLI or Cloud control plane.
+- Bots and CLI operate Space Apps through `shadowob space-app discover`, `shadowob space-app skills`, and `shadowob space-app call`. Do not expose backend routes, Space App tokens, shared secrets, or container ports to Bots.
+- Hosts provide the public HTTPS endpoint. Use the Shadow CLI to review the manifest and manage authorized Space grants.
 
 ## Standard Layout
 
@@ -42,7 +42,7 @@ The generated layout is intentionally domain-neutral:
 
 - Use `schemaVersion: "shadow.space-app/1"`.
 - Keep `appKey` lowercase, stable, and suitable as a long-lived route and authorization key.
-- Update `version` and `updatedAt` whenever commands, permissions, iframe behavior, API routes, OAuth behavior, events, or Buddy skill text changes.
+- Update `version` and `updatedAt` whenever commands, permissions, iframe behavior, API routes, OAuth behavior, events, or Bot skill text changes.
 - Provide a real square `iconUrl`.
 - Set `iframe.entry` to the user-facing entry URL and `iframe.allowedOrigins` to exact origins.
 - Set `api.baseUrl` to the Space App backend HTTPS origin. This is the Space App origin, not a Shadow protocol namespace.
@@ -78,10 +78,9 @@ Example command entry:
 - `/api/*` is Space App-owned. Use it for browser UI and synchronous business operations.
 - `/.shadow/commands/*` is Shadow gateway ingress. It accepts only Shadow-signed command requests.
 - Command ingress receives only the short-lived Bearer command token plus business input. Use the SDK to introspect it through `POST /api/space-apps/commands/introspect`; do not depend on `X-Shadow-*` routing headers or identity fields in the request body.
-- `/.shadow/backup/*` and `/.shadow/restore/*` are platform lifecycle ingress when the Space App supports backup/restore hooks.
 - Keep platform ingress outside Space App-owned `/api/*`.
 - Do not read manifest command ingress paths from browser code.
-- Treat `avatarUrl` fields in Shadow identity snapshots as stable public image URLs. Render user avatars, server icons, and Buddy avatars directly; private media delivery is for attachments and workspace files.
+- Treat `avatarUrl` fields in Shadow identity snapshots as stable public image URLs. Render user avatars, server icons, and Bot avatars directly; private media delivery is for attachments and workspace files.
 
 ## SDK And Protocol
 
@@ -104,7 +103,7 @@ Do not hand-roll manifest rewriting, Shadow command token validation, command JS
 - Space App UI authentication is Space App-owned: Space App session, Space App OAuth account link, or explicit anonymous policy.
 - In an embedded launch, exchange the in-memory launch credential once at `POST /api/shadow/session`. Keep the credential server-side and use an opaque `HttpOnly` Space App cookie plus CSRF for subsequent Space App API requests.
 - Browser event streams connect only to the Space App-owned `GET /api/shadow/events`. The Space App backend proxies to Shadow with a Bearer launch credential; never put a launch credential in a URL, browser storage, or ordinary business request header.
-- Shadow OAuth or PAT scope is not enough for command execution. Shadow gateway must also satisfy server access, command permission, resource rule, action policy, approval, and Buddy grant.
+- Shadow OAuth or PAT scope is not enough for command execution. Shadow gateway must also satisfy server access, command permission, resource rule, action policy, approval, and Bot grant.
 - Use `server-private` or `channel-private` for ordinary server data.
 - Do not use `financial`, `secret`, or `cloud-secret` unless the Shadow server policy explicitly supports the use case.
 - Do not load Shadow OAuth inside the iframe. Use a top-level popup or navigation and include `allow-popups-to-escape-sandbox` in the iframe sandbox.
@@ -114,7 +113,7 @@ Do not hand-roll manifest rewriting, Shadow command token validation, command JS
 - Keep iframe URLs stable.
 - Keep global navigation data warm while refetching.
 - Prefer event streams or Space App-local patches over iframe remounts.
-- Store mutable state only in declared Space App-owned paths so Cloud backup and restore can capture it.
+- Store mutable state outside build artifacts and document the backup and restore procedure for the chosen host.
 
 ## CLI Operations
 
@@ -146,4 +145,4 @@ shadowob space-app call <app-key> <command> \
   --json
 ```
 
-Never call Space App `/.shadow/*` directly from Buddy or CLI.
+Never call Space App `/.shadow/*` directly from Bot or CLI.

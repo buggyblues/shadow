@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { EntitlementAccessService } from '../src/services/entitlement-access.service'
+import { EntitlementAccessService } from '../src/modules/commerce/services/entitlement-access.service'
+
+vi.mock('../src/security/economy-account', () => ({ requireEconomyActivity: vi.fn() }))
 
 const userId = '11111111-1111-4111-8111-111111111111'
 const appId = '22222222-2222-4222-8222-222222222222'
@@ -58,6 +60,15 @@ const actor = {
 }
 
 describe('EntitlementAccessService OAuth commerce', () => {
+  it('requires a trusted issuer for every shop-local capability', async () => {
+    const { service, findResourceEntitlements } = createService()
+    for (const resourceType of ['template', 'plugin', 'service']) {
+      await expect(
+        service.checkResourceAccess({ userId, resourceId: 'shared', resourceType }),
+      ).rejects.toMatchObject({ code: 'ENTITLEMENT_SHOP_REQUIRED' })
+    }
+    expect(findResourceEntitlements).not.toHaveBeenCalled()
+  })
   it('checks access only inside the caller app namespace', async () => {
     const { service, findResourceEntitlements } = createService({
       entitlements: [

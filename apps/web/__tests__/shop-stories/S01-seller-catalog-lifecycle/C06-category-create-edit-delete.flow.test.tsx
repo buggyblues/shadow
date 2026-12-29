@@ -18,8 +18,11 @@ describe('S01/C06 category create edit delete flow', () => {
   })
   it('分类应支持创建、编辑、删除', async () => {
     fetchApiMock.mockImplementation((path: string, options?: RequestInit) => {
-      if (String(path).includes('/shop/products') && (!options?.method || options.method === 'GET'))
-        return Promise.resolve({ products: [], total: 0 })
+      if (
+        String(path).includes('/api/shops/s1/products') &&
+        (!options?.method || options.method === 'GET')
+      )
+        return Promise.resolve({ nextOffset: null, items: [], total: 0 })
       if (
         String(path).endsWith('/shop/categories') &&
         (!options?.method || options.method === 'GET')

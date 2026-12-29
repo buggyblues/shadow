@@ -1,5 +1,6 @@
 import {
   index,
+  uniqueIndex,
   integer,
   jsonb,
   pgEnum,
@@ -10,6 +11,7 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core'
 import { servers } from './servers'
+import { users } from './users'
 
 export const workspaceNodeKindEnum = pgEnum('workspace_node_kind', ['dir', 'file'])
 
@@ -27,6 +29,7 @@ export const workspaces = pgTable(
   },
   (t) => ({
     workspacesServerIdIdx: index('workspaces_server_id_idx').on(t.serverId),
+    byServer: uniqueIndex('workspaces_one_per_server').on(t.serverId),
   }),
 )
 
@@ -56,3 +59,23 @@ export const workspaceNodes = pgTable(
     workspaceNodesParentIdIdx: index('workspace_nodes_parent_id_idx').on(t.parentId),
   }),
 )
+
+export const mediaUploadOrigins = pgTable(
+  'media_upload_origins',
+  {
+    contentRef: text('content_ref').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => ({ byOwner: index('media_upload_origins_user').on(t.userId) }),
+)
+
+export const workspaceRecoveries = pgTable('workspace_recoveries', {
+  sourceId: uuid('source_id').primaryKey(),
+  workspaceId: uuid('workspace_id').notNull(),
+  folderId: uuid('folder_id').notNull(),
+  sourceRecord: jsonb('source_record').notNull(),
+  recoveredAt: timestamp('recovered_at', { withTimezone: true }).defaultNow().notNull(),
+})

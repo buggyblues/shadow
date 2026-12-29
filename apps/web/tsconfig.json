@@ -4,9 +4,7 @@
     "outDir": "./dist",
     "jsx": "react-jsx",
     "paths": {
-      "@/*": ["./src/*"],
-      "@shadowob/cloud-ui/components/*": ["../cloud/packages/ui/src/components/*"],
-      "@shadowob/cloud-ui/lib/*": ["../cloud/packages/ui/src/lib/*"]
+      "@/*": ["./src/*"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"],

@@ -1,9 +1,0 @@
-{
-  "appKey": "travel",
-  "name": "旅途",
-  "description": "和朋友一起整理行程、攻略、预算与旅行照片。",
-  "baseUrl": "http://localhost:4224",
-  "manifestUrl": "http://localhost:4224/.well-known/space-app.json",
-  "launchUrl": "http://localhost:4224/shadow/server",
-  "healthUrl": "http://localhost:4224/health"
-}

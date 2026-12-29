@@ -58,4 +58,4 @@ POST /api/channels/:id/messages
 ```
 
 Direct channel ids can be used anywhere a normal Shadow channel id is accepted, including
-OpenClaw targets such as `shadowob:channel:<channel-id>`.
+Sandbox targets such as `shadowob:channel:<channel-id>`.

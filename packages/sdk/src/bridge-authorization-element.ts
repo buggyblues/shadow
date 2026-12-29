@@ -28,8 +28,8 @@ const defaultScopeLabels: Record<string, string> = {
   'attachments:write': 'Upload and manage attachments',
   'workspaces:read': 'Read workspace files',
   'workspaces:write': 'Manage workspace files',
-  'buddies:create': 'Create Buddies',
-  'buddies:manage': 'Manage Buddies',
+  'bots:create': 'Create Bots',
+  'bots:manage': 'Manage Bots',
   'commerce:read': 'Read commerce data',
   'commerce:write': 'Manage commerce data',
 }

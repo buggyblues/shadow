@@ -1,0 +1,117 @@
+{
+  "ageBoundedRetries": true,
+  "duplicateKeysNoExtraRows": true,
+  "explicitRepair": true,
+  "hostCount": 1,
+  "noVolumeLeak": true,
+  "runtime": "runc",
+  "samples": [
+    {
+      "fault": 1,
+      "readyMs": 2430,
+      "series": 0,
+      "terminalMs": 2605,
+      "verifiedHttpMs": 2811
+    },
+    {
+      "fault": 2,
+      "readyMs": 2560,
+      "series": 0,
+      "terminalMs": 2818,
+      "verifiedHttpMs": 3044
+    },
+    {
+      "fault": 3,
+      "readyMs": 2413,
+      "series": 0,
+      "terminalMs": 2659,
+      "verifiedHttpMs": 2862
+    },
+    {
+      "fault": 1,
+      "readyMs": 2453,
+      "series": 1,
+      "terminalMs": 2619,
+      "verifiedHttpMs": 2841
+    },
+    {
+      "fault": 2,
+      "readyMs": 2407,
+      "series": 1,
+      "terminalMs": 2656,
+      "verifiedHttpMs": 2872
+    },
+    {
+      "fault": 3,
+      "readyMs": 2433,
+      "series": 1,
+      "terminalMs": 2682,
+      "verifiedHttpMs": 2900
+    },
+    {
+      "fault": 1,
+      "readyMs": 2434,
+      "series": 2,
+      "terminalMs": 2691,
+      "verifiedHttpMs": 2905
+    },
+    {
+      "fault": 2,
+      "readyMs": 2422,
+      "series": 2,
+      "terminalMs": 2588,
+      "verifiedHttpMs": 2779
+    },
+    {
+      "fault": 3,
+      "readyMs": 2420,
+      "series": 2,
+      "terminalMs": 2589,
+      "verifiedHttpMs": 2786
+    },
+    {
+      "fault": 1,
+      "readyMs": 2420,
+      "series": 3,
+      "terminalMs": 2585,
+      "verifiedHttpMs": 2803
+    },
+    {
+      "fault": 2,
+      "readyMs": 2428,
+      "series": 3,
+      "terminalMs": 2691,
+      "verifiedHttpMs": 2920
+    },
+    {
+      "fault": 3,
+      "readyMs": 2545,
+      "series": 3,
+      "terminalMs": 2790,
+      "verifiedHttpMs": 3001
+    },
+    {
+      "fault": 1,
+      "readyMs": 2425,
+      "series": 4,
+      "terminalMs": 2673,
+      "verifiedHttpMs": 2868
+    },
+    {
+      "fault": 2,
+      "readyMs": 2422,
+      "series": 4,
+      "terminalMs": 2592,
+      "verifiedHttpMs": 2799
+    },
+    {
+      "fault": 3,
+      "readyMs": 2544,
+      "series": 4,
+      "terminalMs": 2793,
+      "verifiedHttpMs": 3013
+    }
+  ],
+  "sqliteHttpVerified": true,
+  "test": "linux-recovery"
+}

@@ -13,7 +13,7 @@ POST /api/channels/:channelId/messages
 | `replyToId` | string | 否 | 被回复的消息 ID |
 | `attachments[]` | array | 否 | 预上传附件。语音附件使用 `kind`、`durationMs`、`waveformPeaks` 和可选转文字字段。 |
 | `metadata.interactive` | object | 否 | 客户端渲染的交互块（`form`、`buttons`、`select` 或 `approval`） |
-| `metadata.commerceCards` | array | 否 | 商品卡片。可信 Buddy 工具可以发送最小 Offer 引用，例如 `{ "kind": "offer", "offerId": "..." }`；服务端会在落库前重建商品、价格、店铺、交付承诺和权益快照。 |
+| `metadata.cards` | array | 否 | 最多三张商品卡片。每张传 `{ "kind": "offer", "offerId": "..." }` 与可选 `skuId`。服务端核对会话范围并生成快照。 |
 
 :::code-group
 
@@ -205,11 +205,11 @@ PUT /api/channels/:channelId/pins/:messageId
 :::code-group
 
 ```ts [TypeScript]
-await client.pinMessage('message-id')
+await client.pinMessage('channel-id','message-id')
 ```
 
 ```python [Python]
-client.pin_message("message-id")
+client.pin_message("channel-id", "message-id")
 ```
 
 :::
@@ -225,11 +225,11 @@ DELETE /api/channels/:channelId/pins/:messageId
 :::code-group
 
 ```ts [TypeScript]
-await client.unpinMessage('message-id')
+await client.unpinMessage('channel-id','message-id')
 ```
 
 ```python [Python]
-client.unpin_message("message-id")
+client.unpin_message("channel-id", "message-id")
 ```
 
 :::
@@ -326,7 +326,3 @@ reactions = client.get_reactions("message-id")
 ```
 
 :::
-
-## Cloud 部署暂停时的自动恢复
-
-当用户在频道或线程中 @提及 Buddy 时，如果该 Buddy 的 Cloud 部署处于暂停状态，平台将自动触发恢复，以便 Buddy 能够接收并响应消息。详见 [Cloud SaaS 部署运行时](./cloud-saas)。

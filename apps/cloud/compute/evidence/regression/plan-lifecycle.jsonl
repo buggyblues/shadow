@@ -1,0 +1,2 @@
+{"cancel":true,"credentialRotation":true,"deadline":true,"drain":true,"fileIsolation":true,"globalCap":true,"restore":true,"scenario":"lifecycle"}
+{"plan":"lifecycle","scenario":"complete"}

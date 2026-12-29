@@ -1,16 +1,9 @@
 import type {
-  ShadowBuddyInboxSummary,
-  ShadowInboxTaskInput,
   ShadowSpaceAppActorProfile,
   ShadowSpaceAppManifest,
   ShadowSpaceAppResourceContext,
   ShadowSpaceAppTokenIntrospection,
 } from './types'
-
-export {
-  BUDDY_INBOX_DELIVERY_PERMISSION,
-  type BuddyInboxPlatformPermission,
-} from '@shadowob/shared'
 
 export type ShadowSpaceAppFetch = typeof fetch
 
@@ -40,20 +33,12 @@ export interface ShadowSpaceAppCommandContext {
   actor: {
     kind: string
     userId: string | null
-    buddyAgentId?: string | null
+    botId?: string | null
     ownerId?: string | null
     profile?: ShadowSpaceAppActorProfile | null
   }
   channelId?: string | null
   resources?: ShadowSpaceAppResourceContext | null
-  task?: {
-    messageId: string
-    cardId: string
-    claimId?: string | null
-    channelId?: string | null
-    workspaceId?: string | null
-    scopes?: string[]
-  }
   permission: string
   action: string
   dataClass: string
@@ -133,15 +118,15 @@ export interface ShadowSpaceAppLaunchCreatePollResult {
   messageId: string
 }
 
-export interface ShadowSpaceAppLaunchEnsureBuddyTaskGrantInput {
-  buddyAgentId: string
-  permissions?: string[]
-  reason: string
+export interface ShadowSpaceAppLaunchEnsureBotGrantInput {
+  botId: string
+  permissions: string[]
+  reason?: string
 }
 
-export interface ShadowSpaceAppLaunchEnsureBuddyTaskGrantResult {
-  granted: boolean
-  skipped?: boolean
+export interface ShadowSpaceAppLaunchEnsureBotGrantResult {
+  granted: true
+  grant: Record<string, unknown>
 }
 
 export interface ShadowSpaceAppLaunchIntrospection {
@@ -176,69 +161,6 @@ export interface ShadowSpaceAppLaunchOutboxDeliveryOptions
   result: unknown
 }
 
-export interface ShadowSpaceAppNotificationPublishInput {
-  topicKey: string
-  recipientUserIds: string[]
-  title: string
-  body?: string | null
-  idempotencyKey: string
-  actionPath?: string | null
-  metadata?: Record<string, unknown>
-  expiresAt?: string | null
-}
-
-export interface ShadowSpaceAppNotificationPublishOptions extends ShadowSpaceAppLaunchFetchOptions {
-  notification: ShadowSpaceAppNotificationPublishInput
-}
-
-export type ShadowSpaceAppInboxTaskPriority = 'low' | 'normal' | 'medium' | 'high'
-
-export interface ShadowSpaceAppInboxTaskResource {
-  kind: string
-  id: string
-  label?: string
-  url?: string
-  [key: string]: unknown
-}
-
-export interface ShadowSpaceAppInboxTaskOutbox {
-  title: string
-  body?: string
-  priority?: ShadowSpaceAppInboxTaskPriority
-  tags?: ShadowInboxTaskInput['tags']
-  channelId?: string
-  agentId?: string
-  agentUserId?: string
-  assigneeLabel?: string
-  idempotencyKey?: string
-  resource?: ShadowSpaceAppInboxTaskResource
-  requirements?: ShadowInboxTaskInput['requirements']
-  outputContract?: ShadowInboxTaskInput['outputContract']
-  privacy?: ShadowInboxTaskInput['privacy']
-  data?: Record<string, unknown>
-  required?: boolean
-}
-
-export interface ShadowSpaceAppInboxDelivery {
-  agentId?: string
-  agentUserId?: string
-  channelId?: string
-  messageId?: string
-  cardId?: string | null
-  taskId?: string | null
-  pendingId?: string | null
-  idempotencyKey?: string
-  error?: string
-}
-
-export interface ShadowSpaceAppInboxDeliveryError {
-  agentId?: string
-  agentUserId?: string
-  assigneeLabel?: string
-  title?: string
-  error: string
-}
-
 export interface ShadowSpaceAppChannelMessageOutbox {
   content: string
   channelId?: string
@@ -260,21 +182,8 @@ export interface ShadowSpaceAppChannelMessageDeliveryError {
   error: string
 }
 
-export type ShadowSpaceAppInboxTarget =
-  | {
-      agentId: string
-      channelId?: string
-    }
-  | {
-      channelId: string
-      agentId?: string
-    }
-
 export interface ShadowSpaceAppOutboxPayload {
-  inboxTasks?: ShadowSpaceAppInboxTaskOutbox[]
   channelMessages?: ShadowSpaceAppChannelMessageOutbox[]
-  deliveries?: ShadowSpaceAppInboxDelivery[]
-  errors?: ShadowSpaceAppInboxDeliveryError[]
   channelMessageDeliveries?: ShadowSpaceAppChannelMessageDelivery[]
   channelMessageErrors?: ShadowSpaceAppChannelMessageDeliveryError[]
 }
@@ -316,11 +225,12 @@ export class ShadowSpaceAppHttpError extends Error {
   }
 }
 
-export interface ShadowSpaceAppBridgeOpenCopilotRequest {
-  type: 'shadow.space-app.copilot.open.request'
+export interface ShadowSpaceAppBridgeOpenChannelRequest {
+  type: 'shadow.space-app.channel.open.request'
   requestId: string
   appKey?: string
-  delivery: ShadowSpaceAppInboxDelivery
+  channelId: string
+  messageId?: string
 }
 
 export interface ShadowSpaceAppBridgeOpenWorkspaceResourceRequest {
@@ -376,7 +286,7 @@ export interface ShadowSpaceAppBridgeShareRequest {
 
 export type ShadowSpaceAppBridgeRequest =
   | ShadowSpaceAppBridgeCapabilitiesRequest
-  | ShadowSpaceAppBridgeOpenCopilotRequest
+  | ShadowSpaceAppBridgeOpenChannelRequest
   | ShadowSpaceAppBridgeOpenWorkspaceResourceRequest
   | ShadowSpaceAppBridgeAuthorizeOAuthRequest
   | ShadowSpaceAppBridgeShareRequest
@@ -391,30 +301,10 @@ export interface ShadowSpaceAppHostRef {
   iconUrl?: string | null
 }
 
-export interface ShadowSpaceAppHostInboxTaskRequestInput {
-  serverIdOrSlug: string
-  target: ShadowSpaceAppInboxTarget
-  task: ShadowSpaceAppInboxTaskOutbox
-  app: ShadowSpaceAppHostRef
-  commandName?: string
-}
-
-export interface ShadowSpaceAppResolvedInboxTaskRequest {
-  endpoint: string
-  body: ShadowInboxTaskInput
-}
-
-export interface ShadowSpaceAppInboxDeliveryFromMessageInput {
-  target: ShadowSpaceAppInboxTarget
-  message: unknown
-  idempotencyKey?: string
-}
-
 export type ShadowSpaceAppBridgeResponseType =
   | 'shadow.space-app.capabilities.response'
-  | 'shadow.space-app.copilot.open.response'
+  | 'shadow.space-app.channel.open.response'
   | 'shadow.space-app.workspace.open.response'
-  | 'shadow.space-app.buddy.create.response'
   | 'shadow.space-app.oauth.authorize.response'
   | 'shadow.space-app.share.response'
 
@@ -444,103 +334,6 @@ export type ShadowSpaceAppBridgeResponse<TResult = unknown> =
 
 function isProtocolRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
-}
-
-function optionalProtocolString(value: unknown) {
-  return typeof value === 'string' && value ? value : undefined
-}
-
-function protocolPathSegment(value: string) {
-  return encodeURIComponent(value)
-}
-
-export function shadowSpaceAppInboxTaskEndpoint(
-  serverIdOrSlug: string,
-  target: ShadowSpaceAppInboxTarget,
-) {
-  if ('channelId' in target && target.channelId) {
-    return `/api/channels/${protocolPathSegment(target.channelId)}/inbox/tasks`
-  }
-  if ('agentId' in target && target.agentId) {
-    return `/api/servers/${protocolPathSegment(serverIdOrSlug)}/inboxes/${protocolPathSegment(
-      target.agentId,
-    )}/tasks`
-  }
-  throw new Error('Missing Inbox task target')
-}
-
-export function buildShadowSpaceAppInboxTaskRequest(
-  input: ShadowSpaceAppHostInboxTaskRequestInput,
-): ShadowSpaceAppResolvedInboxTaskRequest {
-  const appId = input.app.id ?? input.app.appId ?? input.app.appKey
-  const spaceAppData = isProtocolRecord(input.task.data?.spaceApp) ? input.task.data.spaceApp : {}
-  return {
-    endpoint: shadowSpaceAppInboxTaskEndpoint(input.serverIdOrSlug, input.target),
-    body: {
-      title: input.task.title,
-      body: input.task.body,
-      priority: input.task.priority,
-      tags: input.task.tags,
-      idempotencyKey: input.task.idempotencyKey,
-      requirements: input.task.requirements,
-      outputContract: input.task.outputContract,
-      privacy: input.task.privacy,
-      app: {
-        id: appId,
-        appId,
-        appKey: input.app.appKey,
-        name: input.app.name ?? input.app.label ?? input.app.appKey,
-        label: input.app.label ?? input.app.name ?? input.app.appKey,
-        ...(input.app.iconUrl ? { iconUrl: input.app.iconUrl } : {}),
-      },
-      source: {
-        kind: 'space_app',
-        id: appId,
-        appId,
-        appKey: input.app.appKey,
-        ...(input.app.name ? { appName: input.app.name } : {}),
-        ...(input.app.iconUrl ? { iconUrl: input.app.iconUrl } : {}),
-        ...(input.app.serverId ? { serverId: input.app.serverId } : {}),
-        ...(input.commandName ? { command: input.commandName } : {}),
-        label: input.app.label ?? input.app.name ?? input.app.appKey,
-        ...(input.task.resource ? { resource: input.task.resource } : {}),
-      },
-      data: {
-        ...(input.task.data ?? {}),
-        spaceApp: {
-          ...spaceAppData,
-          appKey: input.app.appKey,
-          name: input.app.name ?? input.app.label ?? input.app.appKey,
-          label: input.app.label ?? input.app.name ?? input.app.appKey,
-          ...(input.app.iconUrl ? { iconUrl: input.app.iconUrl } : {}),
-          ...(input.commandName ? { command: input.commandName } : {}),
-        },
-      },
-    },
-  }
-}
-
-export function getShadowSpaceAppTaskCardId(message: unknown): string | null {
-  const metadata = isProtocolRecord(message) ? message.metadata : null
-  const cards = isProtocolRecord(metadata) && Array.isArray(metadata.cards) ? metadata.cards : []
-  for (const item of cards) {
-    if (!isProtocolRecord(item)) continue
-    if (item.kind === 'task' && typeof item.id === 'string' && item.id) return item.id
-  }
-  return null
-}
-
-export function buildShadowSpaceAppInboxDelivery(
-  input: ShadowSpaceAppInboxDeliveryFromMessageInput,
-): ShadowSpaceAppInboxDelivery {
-  const message = isProtocolRecord(input.message) ? input.message : {}
-  return {
-    ...('agentId' in input.target && input.target.agentId ? { agentId: input.target.agentId } : {}),
-    channelId: optionalProtocolString(message.channelId),
-    messageId: optionalProtocolString(message.id),
-    cardId: getShadowSpaceAppTaskCardId(message),
-    idempotencyKey: input.idempotencyKey,
-  }
 }
 
 function shadowFromPayload(payload: Record<string, unknown>): ShadowSpaceAppResultShadow | null {
@@ -573,30 +366,6 @@ function mergeShadowResult(
   }
 }
 
-export function getShadowSpaceAppInboxDeliveries(payload: unknown): ShadowSpaceAppInboxDelivery[] {
-  if (!isProtocolRecord(payload)) return []
-  const shadow = shadowFromPayload(payload)
-  return shadow?.outbox?.deliveries ?? []
-}
-
-export function getShadowSpaceAppInboxErrors(payload: unknown): ShadowSpaceAppInboxDeliveryError[] {
-  if (!isProtocolRecord(payload)) return []
-  const shadow = shadowFromPayload(payload)
-  return shadow?.outbox?.errors ?? []
-}
-
-export function getShadowSpaceAppPendingInboxTasks(
-  payload: unknown,
-  depth = 0,
-): ShadowSpaceAppInboxTaskOutbox[] {
-  if (!isProtocolRecord(payload) || depth > 4) return []
-  const shadow = shadowFromPayload(payload)
-  const tasks = shadow?.outbox?.inboxTasks ?? []
-  return 'result' in payload && payload.result !== undefined
-    ? [...tasks, ...getShadowSpaceAppPendingInboxTasks(payload.result, depth + 1)]
-    : tasks
-}
-
 export function getShadowSpaceAppChannelMessageDeliveries(
   payload: unknown,
 ): ShadowSpaceAppChannelMessageDelivery[] {
@@ -626,10 +395,7 @@ export function getShadowSpaceAppPendingChannelMessages(
 }
 
 export function hasShadowSpaceAppPendingOutbox(payload: unknown): boolean {
-  return (
-    getShadowSpaceAppPendingInboxTasks(payload).length > 0 ||
-    getShadowSpaceAppPendingChannelMessages(payload).length > 0
-  )
+  return getShadowSpaceAppPendingChannelMessages(payload).length > 0
 }
 
 function isDomainResultWithEvents(payload: Record<string, unknown>): boolean {
@@ -697,18 +463,7 @@ export async function readShadowSpaceAppCommandResponse<TResult = unknown>(
 }
 
 export class ShadowSpaceAppOutbox {
-  private readonly inboxTasks: ShadowSpaceAppInboxTaskOutbox[] = []
   private readonly channelMessages: ShadowSpaceAppChannelMessageOutbox[] = []
-
-  enqueueInboxTask(task: ShadowSpaceAppInboxTaskOutbox): this {
-    this.inboxTasks.push(task)
-    return this
-  }
-
-  enqueueInboxTasks(tasks: ShadowSpaceAppInboxTaskOutbox[]): this {
-    for (const task of tasks) this.enqueueInboxTask(task)
-    return this
-  }
 
   sendChannelMessage(message: ShadowSpaceAppChannelMessageOutbox): this {
     this.channelMessages.push(message)
@@ -724,7 +479,6 @@ export class ShadowSpaceAppOutbox {
     return {
       protocol: SHADOW_SPACE_APP_PROTOCOL,
       outbox: {
-        ...(this.inboxTasks.length > 0 ? { inboxTasks: [...this.inboxTasks] } : {}),
         ...(this.channelMessages.length > 0 ? { channelMessages: [...this.channelMessages] } : {}),
       },
     }
@@ -741,19 +495,13 @@ export interface ShadowSpaceAppActorRef {
   kind: string
   id: string
   userId: string | null
-  buddyAgentId: string | null
+  botId: string | null
   ownerId: string | null
   displayName: string
   avatarUrl: string | null
 }
 
-export type ShadowSpaceAppIdentitySubjectKind =
-  | 'user'
-  | 'buddy'
-  | 'agent'
-  | 'system'
-  | 'local'
-  | 'unknown'
+export type ShadowSpaceAppIdentitySubjectKind = 'user' | 'bot' | 'system' | 'local' | 'unknown'
 
 export interface ShadowSpaceAppIdentitySnapshot extends ShadowSpaceAppActorRef {
   subjectKind: ShadowSpaceAppIdentitySubjectKind
@@ -1125,26 +873,6 @@ function shadowLaunchIntrospectionExpiry(launchToken: string, now: number) {
   return Math.min(now + SHADOW_LAUNCH_INTROSPECTION_CACHE_TTL_MS, tokenExpiresAt)
 }
 
-export async function fetchShadowSpaceAppLaunchInboxes(
-  options: ShadowSpaceAppLaunchFetchOptions,
-): Promise<{ inboxes: ShadowBuddyInboxSummary[] }> {
-  const hint = decodeShadowSpaceAppLaunchTokenHint(options.launchToken)
-  if (!hint || !options.launchToken) return { inboxes: [] }
-  const fetchFn = options.fetch ?? fetch
-  const baseUrl = trimTrailingSlash(options.shadowApiBaseUrl ?? 'http://localhost:3002')
-  const response = await fetchFn(
-    `${baseUrl}/api/servers/${encodeURIComponent(hint.serverId)}/space-apps/${encodeURIComponent(
-      hint.appKey,
-    )}/launch/inboxes`,
-    { headers: { Authorization: `Bearer ${options.launchToken}` } },
-  )
-  if (!response.ok) {
-    const message = await response.text().catch(() => '')
-    throw new Error(`Shadow launch inbox lookup failed (${response.status}): ${message}`)
-  }
-  return (await response.json()) as { inboxes: ShadowBuddyInboxSummary[] }
-}
-
 export async function fetchShadowSpaceAppLaunchMembers(
   options: ShadowSpaceAppLaunchFetchOptions,
 ): Promise<{ members: ShadowSpaceAppLaunchMember[] }> {
@@ -1279,11 +1007,11 @@ export async function createShadowSpaceAppLaunchPoll(
   return (await response.json()) as ShadowSpaceAppLaunchCreatePollResult
 }
 
-export async function ensureShadowSpaceAppLaunchBuddyTaskGrant(
+export async function ensureShadowSpaceAppLaunchBotGrant(
   options: ShadowSpaceAppLaunchFetchOptions & {
-    input: ShadowSpaceAppLaunchEnsureBuddyTaskGrantInput
+    input: ShadowSpaceAppLaunchEnsureBotGrantInput
   },
-): Promise<ShadowSpaceAppLaunchEnsureBuddyTaskGrantResult> {
+): Promise<ShadowSpaceAppLaunchEnsureBotGrantResult> {
   const hint = decodeShadowSpaceAppLaunchTokenHint(options.launchToken)
   if (!hint || !options.launchToken) throw new Error('Shadow launch token is required')
   const fetchFn = options.fetch ?? fetch
@@ -1291,7 +1019,7 @@ export async function ensureShadowSpaceAppLaunchBuddyTaskGrant(
   const response = await fetchFn(
     `${baseUrl}/api/servers/${encodeURIComponent(hint.serverId)}/space-apps/${encodeURIComponent(
       hint.appKey,
-    )}/launch/buddy-grants/ensure`,
+    )}/launch/bot-grants/ensure`,
     {
       method: 'POST',
       headers: {
@@ -1304,9 +1032,9 @@ export async function ensureShadowSpaceAppLaunchBuddyTaskGrant(
   )
   if (!response.ok) {
     const message = await response.text().catch(() => '')
-    throw new Error(`Shadow launch Buddy grant failed (${response.status}): ${message}`)
+    throw new Error(`Shadow launch Bot grant failed (${response.status}): ${message}`)
   }
-  return (await response.json()) as ShadowSpaceAppLaunchEnsureBuddyTaskGrantResult
+  return (await response.json()) as ShadowSpaceAppLaunchEnsureBotGrantResult
 }
 
 export async function introspectShadowSpaceAppLaunchToken(
@@ -1388,7 +1116,6 @@ export function shadowSpaceAppLaunchCommandContextFromIntrospection(
     actor: shadow.actor,
     channelId: shadow.channelId ?? null,
     resources: shadow.resources ?? null,
-    task: shadow.task,
     permission: command?.permission ?? shadow.permission ?? 'space_app.runtime',
     action: command?.action ?? shadow.action ?? 'read',
     dataClass: command?.dataClass ?? shadow.dataClass ?? 'server-private',
@@ -1452,43 +1179,6 @@ export async function deliverShadowSpaceAppLaunchOutbox(
         response.status,
         payload,
         'Shadow launch outbox delivery failed',
-      ),
-      payload,
-    )
-  }
-  return readShadowSpaceAppResponsePayload(response)
-}
-
-export async function publishShadowSpaceAppNotification(
-  options: ShadowSpaceAppNotificationPublishOptions,
-): Promise<unknown> {
-  const hint = decodeShadowSpaceAppLaunchTokenHint(options.launchToken)
-  if (!hint || !options.launchToken) {
-    throw new Error('A Shadow launch token is required to publish a Space App notification')
-  }
-  const fetchFn = options.fetch ?? fetch
-  const baseUrl = trimTrailingSlash(options.shadowApiBaseUrl ?? 'http://localhost:3002')
-  const response = await fetchFn(
-    `${baseUrl}/api/servers/${encodeURIComponent(hint.serverId)}/space-apps/${encodeURIComponent(
-      hint.appKey,
-    )}/notifications`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${options.launchToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(options.notification),
-    },
-  )
-  if (!response.ok) {
-    const payload = await readShadowSpaceAppResponsePayload(response)
-    throw new ShadowSpaceAppHttpError(
-      response.status,
-      shadowSpaceAppResponseErrorMessage(
-        response.status,
-        payload,
-        'Space App notification publish failed',
       ),
       payload,
     )
@@ -1754,7 +1444,7 @@ export function shadowSpaceAppActorDisplayName(
   return (
     profile?.displayName?.trim() ||
     profile?.username?.trim() ||
-    (actor.buddyAgentId ? `Buddy ${actor.buddyAgentId.slice(0, 8)}` : null) ||
+    (actor.botId ? `Bot ${actor.botId.slice(0, 8)}` : null) ||
     (actor.userId ? `${actor.kind}:${actor.userId.slice(0, 8)}` : null) ||
     `${actor.kind}:unknown`
   )
@@ -1774,9 +1464,9 @@ export function shadowSpaceAppActorRef(
   const actor = context.actor
   return {
     kind: actor.kind,
-    id: actor.buddyAgentId ?? actor.userId ?? actor.ownerId ?? 'unknown',
+    id: actor.botId ?? actor.userId ?? actor.ownerId ?? 'unknown',
     userId: actor.userId ?? null,
-    buddyAgentId: actor.buddyAgentId ?? null,
+    botId: actor.botId ?? null,
     ownerId: actor.ownerId ?? null,
     displayName: shadowSpaceAppActorDisplayName(context),
     avatarUrl: shadowSpaceAppActorAvatarUrl(context),
@@ -1795,12 +1485,11 @@ function isShadowSpaceAppActorRef(value: unknown): value is ShadowSpaceAppActorR
 }
 
 function shadowSpaceAppIdentitySubjectKind(
-  actor: Pick<ShadowSpaceAppActorRef, 'kind' | 'userId' | 'buddyAgentId'>,
+  actor: Pick<ShadowSpaceAppActorRef, 'kind' | 'userId' | 'botId'>,
 ): ShadowSpaceAppIdentitySubjectKind {
   if (actor.kind === 'system') return 'system'
   if (actor.kind === 'local') return 'local'
-  if (actor.buddyAgentId) return 'buddy'
-  if (actor.kind === 'agent') return 'agent'
+  if (actor.kind === 'bot' || actor.botId) return 'bot'
   if (actor.userId) return 'user'
   return 'unknown'
 }
@@ -1816,7 +1505,7 @@ export function shadowSpaceAppIdentityKey(
     ? actorOrIdentity
     : shadowSpaceAppActorRef(actorOrIdentity)
   const subjectKind = shadowSpaceAppIdentitySubjectKind(actor)
-  if (subjectKind === 'buddy' && actor.buddyAgentId) return `buddy:${actor.buddyAgentId}`
+  if (subjectKind === 'bot' && actor.botId) return `bot:${actor.botId}`
   if (actor.userId) return `user:${actor.userId}`
   if (actor.ownerId) return `owner:${actor.ownerId}`
   return `${subjectKind}:${actor.id || 'unknown'}`

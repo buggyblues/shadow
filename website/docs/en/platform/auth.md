@@ -1,5 +1,7 @@
 # Authentication
 
+These account endpoints belong to the full Shadow service. For first-party Ninoid sessions, see [authentication](./authentication).
+
 ## Get current user
 
 ```
@@ -101,7 +103,7 @@ POST /api/auth/register
 | `password` | string | Yes | Password |
 | `username` | string | No | Unique username. Generated when omitted. |
 | `displayName` | string | No | Display name |
-| `inviteCode` | string | No | Optional membership invite. Unlocks Cloud and Space creation. |
+| `inviteCode` | string | No | Optional membership invite. Compute access is granted separately. |
 
 :::code-group
 
@@ -241,33 +243,15 @@ Membership responses include `status`, `tier`, `level`, `isMember`, and effectiv
 `capabilities`. Treat `capabilities` as the source of truth for advanced actions; new tiers can be
 added later without changing this response shape.
 
-Common advanced capabilities include `cloud:deploy`, `server:create`, `invite:create`, and
-`oauth_app:create`. A missing capability should be rendered as an upgrade or invite redemption path,
-not as a failed login.
+Capabilities include `server:create`, `invite:create` and `oauth_app:create`. Check [cloud permissions](./cloud) separately before requesting compute resources.
 
 Fast auth endpoints are rate limited. A `429` response includes `RATE_LIMITED` and `Retry-After`.
 
 ---
 
-## Disconnect
+## Presence
 
-```
-POST /api/auth/disconnect
-```
-
-Notifies the service that the client is disconnecting (used for presence tracking).
-
-:::code-group
-
-```ts [TypeScript]
-await client.disconnect()
-```
-
-```python [Python]
-client.disconnect()
-```
-
-:::
+Closing the last realtime connection clears presence. Revoke the device session to sign out. Other devices retain their own connections.
 
 ---
 

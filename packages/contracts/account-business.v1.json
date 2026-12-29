@@ -1,0 +1,4792 @@
+{
+  "version": 1,
+  "base": "/api/v1/business",
+  "schemas": {
+    "Action": {
+      "ok": "boolean"
+    },
+    "Person": {
+      "id": "id",
+      "username": "string",
+      "displayName": "string?",
+      "avatarUrl": "string?",
+      "isBot": "boolean?",
+      "status": "string?"
+    },
+    "Friend": {
+      "friendshipId": "string",
+      "source": "string",
+      "user": "Person",
+      "createdAt": "string?",
+      "botId": "id?",
+      "botStatus": "string?",
+      "rentalExpiresAt": "string?"
+    },
+    "Relationship": {
+      "id": "id",
+      "status": "string",
+      "requesterId": "id",
+      "addresseeId": "id",
+      "createdAt": "string?",
+      "updatedAt": "string?"
+    },
+    "Channel": {
+      "id": "id",
+      "name": "string",
+      "kind": "string",
+      "otherUser": "Person?",
+      "lastMessageAt": "string?",
+      "type": "string?",
+      "serverId": "id?",
+      "topic": "string?",
+      "position": "integer?",
+      "isMember": "boolean?",
+      "isPrivate": "boolean?",
+      "isArchived": "boolean?",
+      "archivedAt": "string?",
+      "createdAt": "string?",
+      "updatedAt": "string?",
+      "memberPreviews": "ChannelMemberPreview[]?",
+      "lastMessagePreview": "ChannelMessagePreview?"
+    },
+    "Message": {
+      "id": "id",
+      "authorId": "id",
+      "content": "string",
+      "createdAt": "string",
+      "channelId": "id?",
+      "author": "Person?",
+      "threadId": "id?",
+      "cursor": "string?",
+      "replyToId": "id?",
+      "isEdited": "boolean?",
+      "isPinned": "boolean?",
+      "updatedAt": "string?",
+      "metadata": "MessageMetadata?",
+      "attachments": "Attachment[]?",
+      "reactions": "ReactionGroup[]?"
+    },
+    "Messages": {
+      "messages": "Message[]",
+      "nextCursor": "string?",
+      "hasMore": "boolean?"
+    },
+    "Membership": {
+      "isMember": "boolean",
+      "status": "string",
+      "level": "integer",
+      "capabilities": "string[]",
+      "memberSince": "string?",
+      "source": "string?",
+      "expiresAt": "string?",
+      "subscriptionId": "id?",
+      "autoRenew": "boolean?",
+      "tier": "MembershipTier?"
+    },
+    "Wallet": {
+      "balance": "integer",
+      "frozenAmount": "integer",
+      "updatedAt": "string?",
+      "createdAt": "string?"
+    },
+    "Account": {
+      "userId": "id",
+      "operator": "boolean",
+      "membership": "Membership",
+      "wallet": "Wallet"
+    },
+    "Transaction": {
+      "id": "id",
+      "type": "string",
+      "amount": "integer",
+      "balanceAfter": "integer",
+      "note": "string?",
+      "createdAt": "string",
+      "currency": "string?",
+      "referenceId": "string?",
+      "referenceType": "string?",
+      "display": "TransactionDisplay?",
+      "counterparty": "TransactionParty?",
+      "order": "TransactionOrder?",
+      "walletId": "id?"
+    },
+    "Payment": {
+      "id": "id",
+      "status": "string",
+      "orderNo": "string",
+      "shrimpCoinAmount": "integer",
+      "usdAmount": "integer",
+      "localCurrency": "string?",
+      "userId": "id",
+      "localCurrencyAmount": "integer?",
+      "refundedAmount": "integer",
+      "chargebackAmount": "integer",
+      "reversedCoins": "integer",
+      "heldCoins": "integer",
+      "unrecoveredCoins": "integer",
+      "paidAt": "string?",
+      "createdAt": "string",
+      "updatedAt": "string",
+      "requiresAction": "boolean?",
+      "actionType": "string?",
+      "cancelledAt": "string?",
+      "failedAt": "string?"
+    },
+    "PaymentConfig": {
+      "available": "boolean",
+      "stripePublishableKey": "string",
+      "tiers": "RechargeTier[]",
+      "customAmountMin": "integer",
+      "customAmountMax": "integer",
+      "exchangeRate": "integer"
+    },
+    "PaymentHistory": {
+      "items": "Payment[]",
+      "nextOffset": "integer?",
+      "total": "integer",
+      "limit": "integer",
+      "offset": "integer"
+    },
+    "PaymentIntent": {
+      "clientSecret": "string",
+      "paymentIntentId": "string",
+      "orderNo": "string",
+      "amount": "PaymentQuote"
+    },
+    "Store": {
+      "id": "id",
+      "name": "string",
+      "description": "string?",
+      "ownerUserId": "id?",
+      "scopeKind": "string",
+      "serverId": "id?",
+      "visibility": "string",
+      "status": "string",
+      "bannerUrl": "string?",
+      "logoUrl": "string?",
+      "createdAt": "string?",
+      "updatedAt": "string?"
+    },
+    "Product": {
+      "id": "id",
+      "shopId": "id",
+      "name": "string",
+      "summary": "string?",
+      "basePrice": "integer",
+      "type": "string",
+      "billingMode": "string",
+      "entitlementConfig": "unknown?",
+      "slug": "string",
+      "status": "string",
+      "updatedAt": "string",
+      "globalPublic": "boolean?",
+      "defaultOfferId": "id?",
+      "description": "string?",
+      "tags": "string[]?",
+      "specNames": "string[]?",
+      "media": "ProductMedia[]?",
+      "skus": "Sku[]?",
+      "currency": "string?",
+      "createdAt": "string?",
+      "categoryId": "id?",
+      "avgRating": "integer?",
+      "salesCount": "integer?",
+      "ratingCount": "integer?"
+    },
+    "Catalog": {
+      "items": "Product[]",
+      "total": "integer",
+      "nextOffset": "integer?"
+    },
+    "PurchaseOrder": {
+      "id": "id",
+      "orderNo": "string",
+      "status": "string",
+      "totalAmount": "integer",
+      "shopId": "id?",
+      "createdAt": "string?",
+      "items": "OrderItem[]?",
+      "buyerId": "id?",
+      "trackingNo": "string?",
+      "shippingAddress": "ShippingAddress?",
+      "sellerNote": "string?",
+      "buyerNote": "string?",
+      "paidAt": "string?",
+      "shippedAt": "string?",
+      "completedAt": "string?",
+      "currency": "string?",
+      "cancelledAt": "string?",
+      "updatedAt": "string?",
+      "shop": "PurchasedShop?",
+      "product": "OrderProduct?"
+    },
+    "OrderItem": {
+      "productId": "id",
+      "productName": "string",
+      "price": "integer",
+      "quantity": "integer",
+      "skuId": "id?",
+      "specValues": "string[]?",
+      "id": "id?",
+      "orderId": "id?",
+      "imageUrl": "string?",
+      "createdAt": "string?"
+    },
+    "OrderList": {
+      "items": "PurchaseOrder[]",
+      "nextOffset": "integer?"
+    },
+    "Entitlement": {
+      "usable": "boolean?",
+      "shopId": "id?",
+      "startsAt": "string?",
+      "paidFile": "PurchasedFile?",
+      "id": "id",
+      "status": "string",
+      "isActive": "boolean",
+      "resourceType": "string",
+      "resourceId": "string",
+      "capability": "string",
+      "expiresAt": "string?",
+      "nextRenewalAt": "string?",
+      "product": "PurchasedProduct?",
+      "orderId": "id?",
+      "order": "PurchaseOrder?",
+      "offer": "PurchasedOffer?",
+      "userId": "id?",
+      "productId": "id?",
+      "offerId": "id?",
+      "renewalOrderId": "id?",
+      "scopeKind": "string?",
+      "serverId": "id?",
+      "cancelledAt": "string?",
+      "revokedAt": "string?",
+      "revocationReason": "string?",
+      "cancelReason": "string?",
+      "createdAt": "string?",
+      "updatedAt": "string?",
+      "fulfillmentJobs": "Fulfillment[]?",
+      "shop": "PurchasedShop?"
+    },
+    "PurchasedFile": {
+      "id": "id",
+      "name": "string"
+    },
+    "Purchase": {
+      "order": "PurchaseOrder",
+      "entitlement": "Entitlement",
+      "provisioning": "Provisioning?",
+      "fulfillmentJobs": "Fulfillment[]?",
+      "primaryAction": "string"
+    },
+    "Access": {
+      "allowed": "boolean"
+    },
+    "Cancellation": {
+      "refundAmount": "integer",
+      "renewalCancelled": "boolean?",
+      "entitlement": "Entitlement",
+      "alreadyCancelled": "boolean?"
+    },
+    "Stats": {
+      "totalUsers": "integer",
+      "onlineUsers": "integer",
+      "totalServers": "integer",
+      "totalMessages": "integer",
+      "totalChannels": "integer",
+      "totalInviteCodes": "integer?",
+      "usedInviteCodes": "integer?",
+      "trends": "StatsTrends?"
+    },
+    "PageQuery": {
+      "limit": "integer?",
+      "offset": "integer?"
+    },
+    "OrderQuery": {
+      "limit": "integer?",
+      "offset": "integer?",
+      "status": "string?"
+    },
+    "BuyerOrderQuery": {
+      "limit": "integer?",
+      "offset": "integer?",
+      "status": "string?",
+      "shopId": "id?"
+    },
+    "HistoryQuery": {
+      "limit": "integer?",
+      "cursor": "string?"
+    },
+    "CatalogQuery": {
+      "limit": "integer?",
+      "offset": "integer?",
+      "keyword": "string?",
+      "categoryId": "id?",
+      "status": "string?"
+    },
+    "TransactionQuery": {
+      "limit": "integer?",
+      "offset": "integer?",
+      "audience": "string?",
+      "direction": "string?"
+    },
+    "QueryAccess": {
+      "shopId": "id",
+      "resourceType": "string",
+      "resourceId": "string",
+      "serverId": "id?",
+      "capability": "string?"
+    },
+    "User": {
+      "userId": "id"
+    },
+    "SendMessage": {
+      "content": "string",
+      "replyToId": "id?",
+      "clientId": "id?",
+      "metadata": "OutgoingMetadata?"
+    },
+    "Voice": {
+      "clientId": "string?",
+      "muted": "boolean?",
+      "deafened": "boolean?"
+    },
+    "Redeem": {
+      "code": "string"
+    },
+    "Buy": {
+      "idempotencyKey": "key",
+      "skuId": "id?",
+      "autoRenew": "boolean?",
+      "expectedAmount": "integer",
+      "destinationKind": "string?",
+      "destinationId": "id?"
+    },
+    "Reason": {
+      "reason": "string?"
+    },
+    "Recharge": {
+      "tier": "string",
+      "customAmount": "integer?",
+      "currency": "string?",
+      "idempotencyKey": "key"
+    },
+    "Confirm": {
+      "paymentIntentId": "string"
+    },
+    "Reaction": {
+      "emoji": "string"
+    },
+    "ShopUpdate": {
+      "name": "string?",
+      "description": "string?",
+      "visibility": "string?"
+    },
+    "CartItem": {
+      "productId": "id",
+      "skuId": "id?",
+      "quantity": "integer?"
+    },
+    "Quantity": {
+      "quantity": "integer"
+    },
+    "ReviewRequest": {
+      "reason": "string",
+      "evidence": "object?"
+    },
+    "ReviewDecision": {
+      "approved": "boolean",
+      "refundAmount": "integer?",
+      "note": "string?"
+    },
+    "Review": {
+      "id": "id",
+      "entitlementId": "id",
+      "status": "string",
+      "refundAmount": "integer?",
+      "requesterId": "id?",
+      "reviewerId": "id?",
+      "reason": "string?",
+      "createdAt": "string?",
+      "decidedAt": "string?",
+      "updatedAt": "string?"
+    },
+    "Resource": {
+      "key": "string",
+      "kind": "string",
+      "source": "string",
+      "state": "string",
+      "name": "string?",
+      "computerKey": "string?",
+      "machineKey": "string?",
+      "workspaceKey": "string?",
+      "parentKey": "string?",
+      "projectId": "string?",
+      "generation": "integer?",
+      "revision": "integer?",
+      "expiresAt": "string?"
+    },
+    "ResourcePage": {
+      "items": "Resource[]",
+      "nextCursor": "string?",
+      "pairedAvailable": "boolean"
+    },
+    "ResourceQuery": {
+      "kind": "string?",
+      "cursor": "string?",
+      "limit": "integer?"
+    },
+    "MembershipPlan": {
+      "id": "id",
+      "code": "string",
+      "name": "string",
+      "periodDays": "integer",
+      "priceCoins": "integer",
+      "pricePoints": "integer?",
+      "rewardPoints": "integer",
+      "available": "boolean",
+      "createdAt": "string"
+    },
+    "MembershipPlans": {
+      "items": "MembershipPlan[]",
+      "nextOffset": "integer?"
+    },
+    "PublishPlan": {
+      "code": "string",
+      "name": "string",
+      "periodDays": "integer",
+      "priceCoins": "integer",
+      "pricePoints": "integer?",
+      "rewardPoints": "integer?",
+      "idempotencyKey": "key"
+    },
+    "RetirePlan": {
+      "reason": "string"
+    },
+    "Subscription": {
+      "id": "id",
+      "userId": "id",
+      "planId": "id",
+      "status": "string",
+      "method": "string",
+      "amount": "integer",
+      "autoRenew": "boolean",
+      "reason": "string?",
+      "startedAt": "string",
+      "expiresAt": "string",
+      "updatedAt": "string"
+    },
+    "Period": {
+      "id": "id",
+      "userId": "id",
+      "subscriptionId": "id",
+      "method": "string",
+      "amount": "integer",
+      "startsAt": "string",
+      "endsAt": "string",
+      "renewal": "boolean",
+      "autoRenewAuthorized": "boolean",
+      "rewardPoints": "integer",
+      "refundedAt": "string?",
+      "createdAt": "string"
+    },
+    "SubscriptionItem": {
+      "period": "Period",
+      "subscription": "Subscription",
+      "plan": "MembershipPlan"
+    },
+    "SubscriptionHistory": {
+      "items": "SubscriptionItem[]",
+      "nextOffset": "integer?"
+    },
+    "Subscribe": {
+      "planId": "id",
+      "expectedAmount": "integer",
+      "method": "string",
+      "autoRenew": "boolean?",
+      "idempotencyKey": "key"
+    },
+    "Consent": {
+      "autoRenew": "boolean",
+      "expectedAmount": "integer?",
+      "idempotencyKey": "key"
+    },
+    "RefundPeriod": {
+      "periodId": "id",
+      "reason": "string",
+      "idempotencyKey": "key"
+    },
+    "UserPageQuery": {
+      "userId": "id",
+      "limit": "integer?",
+      "offset": "integer?"
+    },
+    "PointEntry": {
+      "id": "id",
+      "userId": "id",
+      "kind": "string",
+      "delta": "integer",
+      "balanceAfter": "integer",
+      "referenceId": "id",
+      "createdAt": "string"
+    },
+    "PointLedger": {
+      "balance": "integer",
+      "items": "PointEntry[]",
+      "nextOffset": "integer?"
+    },
+    "AdjustPoints": {
+      "userId": "id",
+      "delta": "integer",
+      "reason": "string",
+      "idempotencyKey": "key"
+    },
+    "Mailbox": {
+      "email": "string",
+      "verified": "boolean",
+      "verifiedAt": "string?",
+      "receiptEmail": "boolean",
+      "deliveryAvailable": "boolean"
+    },
+    "RequestCode": {
+      "locale": "string?"
+    },
+    "CodeSent": {
+      "ok": "boolean",
+      "expiresIn": "integer",
+      "retryAfter": "integer"
+    },
+    "Verification": {
+      "code": "string"
+    },
+    "MailPreferences": {
+      "receiptEmail": "boolean"
+    },
+    "Receipt": {
+      "transactionId": "id",
+      "type": "string",
+      "amount": "integer",
+      "currency": "string",
+      "referenceId": "id?",
+      "referenceType": "string?",
+      "createdAt": "string",
+      "delivery": "string",
+      "sentAt": "string?"
+    },
+    "DeliveryGroup": {
+      "state": "string",
+      "count": "integer",
+      "oldest": "string"
+    },
+    "DeliverySummary": {
+      "items": "DeliveryGroup[]"
+    },
+    "PaymentReversal": {
+      "id": "id",
+      "kind": "string",
+      "state": "string",
+      "amount": "integer",
+      "currency": "string",
+      "estimated": "boolean",
+      "updatedAt": "string",
+      "awaitingProvider": "boolean"
+    },
+    "RecoveryEntry": {
+      "id": "id",
+      "paymentOrderId": "id",
+      "delta": "integer",
+      "createdAt": "string"
+    },
+    "PaymentDetail": {
+      "order": "Payment",
+      "reversals": "PaymentReversal[]",
+      "entries": "RecoveryEntry[]"
+    },
+    "PaymentQueue": {
+      "items": "Payment[]",
+      "nextOffset": "integer?"
+    },
+    "PaymentFilter": {
+      "userId": "id?",
+      "attentionOnly": "boolean?",
+      "limit": "integer?",
+      "offset": "integer?"
+    },
+    "ReviewPayment": {
+      "reason": "string",
+      "idempotencyKey": "key"
+    },
+    "WalletAudit": {
+      "userId": "id",
+      "balance": "integer",
+      "frozenAmount": "integer",
+      "available": "integer",
+      "ledgerBalance": "integer",
+      "entryCount": "integer",
+      "paymentHolds": "integer",
+      "unrecoveredCoins": "integer",
+      "balanceDifference": "integer",
+      "unattributedHolds": "integer",
+      "rentalHolds": "integer"
+    },
+    "WalletOwner": {
+      "userId": "id"
+    },
+    "WalletAdjustment": {
+      "userId": "id",
+      "delta": "integer",
+      "reason": "string",
+      "idempotencyKey": "key"
+    },
+    "RefundPayment": {
+      "amount": "integer",
+      "expectedRefundedAmount": "integer",
+      "reason": "string",
+      "idempotencyKey": "key"
+    },
+    "RechargeTier": {
+      "key": "string",
+      "shrimpCoins": "integer",
+      "usdCents": "integer",
+      "label": "string"
+    },
+    "PaymentQuote": {
+      "shrimpCoins": "integer",
+      "usdCents": "integer"
+    },
+    "ShippingAddress": {
+      "name": "string",
+      "phone": "string",
+      "address": "string",
+      "city": "string?",
+      "state": "string?",
+      "zip": "string?",
+      "country": "string?"
+    },
+    "ProductMedia": {
+      "type": "string?",
+      "url": "string",
+      "thumbnailUrl": "string?",
+      "position": "integer?"
+    },
+    "Sku": {
+      "id": "id",
+      "specValues": "string[]?",
+      "price": "integer",
+      "stock": "integer",
+      "isActive": "boolean",
+      "imageUrl": "string?",
+      "skuCode": "string?"
+    },
+    "SkuInput": {
+      "id": "id?",
+      "specValues": "string[]?",
+      "price": "integer",
+      "stock": "integer?",
+      "isActive": "boolean?",
+      "imageUrl": "string?",
+      "skuCode": "string?",
+      "expectedStock": "integer?"
+    },
+    "EditProduct": {
+      "idempotencyKey": "key",
+      "expectedUpdatedAt": "string?",
+      "name": "string?",
+      "slug": "string?",
+      "type": "string?",
+      "billingMode": "string?",
+      "status": "string?",
+      "summary": "string?",
+      "description": "string?",
+      "basePrice": "integer?",
+      "specNames": "string[]?",
+      "tags": "string[]?",
+      "globalPublic": "boolean?",
+      "categoryId": "id?",
+      "entitlementConfig": "unknown?",
+      "media": "ProductMedia[]?",
+      "skus": "SkuInput[]?"
+    },
+    "OrderStatus": {
+      "status": "string",
+      "trackingNo": "string?",
+      "sellerNote": "string?"
+    },
+    "SettlementSummary": {
+      "pendingBalance": "integer",
+      "availableBalance": "integer",
+      "heldBalance": "integer"
+    },
+    "Settlement": {
+      "id": "id",
+      "sellerUserId": "id?",
+      "shopId": "id?",
+      "sourceType": "string",
+      "sourceId": "string",
+      "grossAmount": "integer",
+      "platformFee": "integer",
+      "netAmount": "integer",
+      "refundAmount": "integer",
+      "heldAmount": "integer",
+      "status": "string",
+      "availableAt": "string?",
+      "settledAt": "string?",
+      "createdAt": "string",
+      "updatedAt": "string?",
+      "errorCode": "string?"
+    },
+    "Settlements": {
+      "settlements": "Settlement[]"
+    },
+    "ShopOrder": {
+      "idempotencyKey": "key",
+      "items": "CartItem[]",
+      "shippingAddress": "ShippingAddress?",
+      "buyerNote": "string?",
+      "expectedAmount": "integer"
+    },
+    "CreateProduct": {
+      "idempotencyKey": "key",
+      "name": "string",
+      "slug": "string",
+      "type": "string?",
+      "billingMode": "string?",
+      "status": "string?",
+      "summary": "string?",
+      "description": "string?",
+      "basePrice": "integer?",
+      "specNames": "string[]?",
+      "tags": "string[]?",
+      "globalPublic": "boolean?",
+      "categoryId": "id?",
+      "entitlementConfig": "unknown?",
+      "media": "ProductMedia[]?",
+      "skus": "SkuInput[]?"
+    },
+    "Fulfillment": {
+      "id": "id",
+      "orderId": "id?",
+      "entitlementId": "id?",
+      "deliverableId": "id?",
+      "status": "string",
+      "attempts": "integer",
+      "lastErrorCode": "string?",
+      "nextRunAt": "string?",
+      "createdAt": "string",
+      "updatedAt": "string",
+      "managed": "boolean?",
+      "kind": "string?",
+      "resultType": "string?",
+      "resultId": "string?",
+      "deliveredAt": "string?",
+      "resultMessageId": "id?",
+      "senderBotUserId": "id?",
+      "destinationKind": "string?",
+      "destinationId": "string?"
+    },
+    "FulfillmentPage": {
+      "items": "Fulfillment[]",
+      "nextOffset": "integer?"
+    },
+    "FulfillmentQuery": {
+      "limit": "integer?",
+      "offset": "integer?",
+      "orderId": "id?",
+      "status": "string?"
+    },
+    "DeliveryMetadata": {
+      "message": "string?",
+      "summary": "string?"
+    },
+    "AddDeliverable": {
+      "kind": "string",
+      "resourceType": "string",
+      "resourceId": "string",
+      "senderBotUserId": "id?",
+      "metadata": "DeliveryMetadata?",
+      "idempotencyKey": "key"
+    },
+    "Deliverable": {
+      "id": "id",
+      "offerId": "id",
+      "productId": "id",
+      "kind": "string",
+      "resourceType": "string",
+      "resourceId": "string",
+      "senderBotUserId": "id?",
+      "metadata": "object?",
+      "status": "string",
+      "createdAt": "string",
+      "updatedAt": "string",
+      "deliveryTiming": "string?"
+    },
+    "DeliverableList": {
+      "items": "Deliverable[]"
+    },
+    "AssetDefinition": {
+      "id": "id",
+      "shopId": "id?",
+      "assetType": "string",
+      "name": "string",
+      "issuerKind": "string",
+      "issuerId": "string?",
+      "description": "string?",
+      "imageUrl": "string?",
+      "giftable": "boolean?",
+      "transferable": "boolean?",
+      "consumable": "boolean?",
+      "revocable": "boolean?",
+      "expiresAfterDays": "integer?",
+      "metadata": "object?",
+      "status": "string",
+      "createdAt": "string",
+      "updatedAt": "string"
+    },
+    "AssetCatalog": {
+      "assets": "AssetDefinition[]",
+      "nextOffset": "integer?"
+    },
+    "NewAsset": {
+      "assetType": "string",
+      "name": "string",
+      "description": "string?",
+      "imageUrl": "string?",
+      "giftable": "boolean?",
+      "transferable": "boolean?",
+      "consumable": "boolean?",
+      "revocable": "boolean?",
+      "expiresAfterDays": "integer?",
+      "metadata": "object?",
+      "status": "string?",
+      "idempotencyKey": "key"
+    },
+    "EditAsset": {
+      "name": "string?",
+      "description": "string?",
+      "imageUrl": "string?",
+      "giftable": "boolean?",
+      "transferable": "boolean?",
+      "consumable": "boolean?",
+      "revocable": "boolean?",
+      "expiresAfterDays": "integer?",
+      "metadata": "object?",
+      "status": "string?",
+      "idempotencyKey": "key"
+    },
+    "AssetGrant": {
+      "id": "id",
+      "definitionId": "id",
+      "ownerUserId": "id",
+      "quantity": "integer",
+      "remainingQuantity": "integer",
+      "sourceKind": "string",
+      "sourceId": "string?",
+      "status": "string",
+      "expiresAt": "string?",
+      "createdAt": "string",
+      "updatedAt": "string",
+      "metadata": "object?"
+    },
+    "OwnedAsset": {
+      "grant": "AssetGrant",
+      "definition": "AssetDefinition"
+    },
+    "AssetInventory": {
+      "assets": "OwnedAsset[]",
+      "nextOffset": "integer?"
+    },
+    "UseAsset": {
+      "idempotencyKey": "key"
+    },
+    "ReleaseAsset": {
+      "idempotencyKey": "key",
+      "reason": "string?"
+    },
+    "AssetChange": {
+      "grant": "AssetGrant"
+    },
+    "TransferQuery": {
+      "limit": "integer?",
+      "offset": "integer?",
+      "direction": "string?"
+    },
+    "TipContext": {
+      "kind": "string",
+      "id": "string"
+    },
+    "SendTip": {
+      "recipientUserId": "id",
+      "amount": "integer",
+      "message": "string?",
+      "context": "TipContext?",
+      "idempotencyKey": "key"
+    },
+    "Tip": {
+      "id": "id",
+      "senderUserId": "id",
+      "recipientUserId": "id",
+      "message": "string?",
+      "status": "string",
+      "createdAt": "string",
+      "amount": "integer",
+      "currencyCode": "string",
+      "platformFee": "integer",
+      "sellerNet": "integer",
+      "contextKind": "string?",
+      "contextId": "string?"
+    },
+    "TipReceipt": {
+      "tip": "Tip"
+    },
+    "TipPage": {
+      "tips": "Tip[]",
+      "nextOffset": "integer?"
+    },
+    "GiftAsset": {
+      "assetGrantId": "id",
+      "quantity": "integer?"
+    },
+    "GiftCurrency": {
+      "currencyCode": "string",
+      "amount": "integer"
+    },
+    "SendGift": {
+      "recipientUserId": "id",
+      "message": "string?",
+      "assets": "GiftAsset[]?",
+      "currencies": "GiftCurrency[]?",
+      "idempotencyKey": "key"
+    },
+    "GiftItem": {
+      "id": "id",
+      "giftId": "id",
+      "itemKind": "string",
+      "assetGrantId": "id?",
+      "assetDefinitionId": "id?",
+      "quantity": "integer",
+      "currencyCode": "string?",
+      "amount": "integer?",
+      "status": "string"
+    },
+    "Gift": {
+      "id": "id",
+      "senderUserId": "id",
+      "recipientUserId": "id",
+      "message": "string?",
+      "status": "string",
+      "createdAt": "string",
+      "items": "GiftItem[]?",
+      "updatedAt": "string?"
+    },
+    "GiftReceipt": {
+      "gift": "Gift"
+    },
+    "GiftPage": {
+      "gifts": "Gift[]",
+      "nextOffset": "integer?"
+    },
+    "PurchasedProduct": {
+      "id": "id",
+      "shopId": "id",
+      "name": "string",
+      "summary": "string?",
+      "type": "string",
+      "basePrice": "integer",
+      "billingMode": "string",
+      "currency": "string",
+      "tags": "string[]?",
+      "entitlementConfig": "unknown?"
+    },
+    "PurchasedOffer": {
+      "id": "id",
+      "shopId": "id",
+      "productId": "id",
+      "priceOverride": "integer?",
+      "currency": "string",
+      "status": "string"
+    },
+    "VoiceParticipant": {
+      "id": "string",
+      "channelId": "id",
+      "userId": "id",
+      "uid": "integer",
+      "screenUid": "integer",
+      "username": "string",
+      "displayName": "string?",
+      "avatarUrl": "string?",
+      "isBot": "boolean",
+      "isMuted": "boolean",
+      "isDeafened": "boolean",
+      "isSpeaking": "boolean",
+      "isScreenSharing": "boolean",
+      "joinedAt": "string",
+      "updatedAt": "string",
+      "clientId": "string?"
+    },
+    "VoiceCredentials": {
+      "appId": "string",
+      "channelId": "id",
+      "agoraChannelName": "string",
+      "uid": "integer",
+      "screenUid": "integer",
+      "token": "string?",
+      "screenToken": "string?",
+      "expiresAt": "string?"
+    },
+    "VoiceState": {
+      "channelId": "id",
+      "agoraChannelName": "string",
+      "participants": "VoiceParticipant[]",
+      "participantCount": "integer",
+      "emptySince": "string?",
+      "graceEndsAt": "string?"
+    },
+    "VoiceJoin": {
+      "credentials": "VoiceCredentials",
+      "participant": "VoiceParticipant",
+      "state": "VoiceState",
+      "joined": "boolean"
+    },
+    "VoiceRenewal": {
+      "credentials": "VoiceCredentials",
+      "state": "VoiceState"
+    },
+    "VoiceLeave": {
+      "participant": "VoiceParticipant?",
+      "state": "VoiceState",
+      "left": "boolean"
+    },
+    "VoiceUpdate": {
+      "participant": "VoiceParticipant",
+      "state": "VoiceState"
+    },
+    "VoiceClient": {
+      "clientId": "string?"
+    },
+    "UpdateVoice": {
+      "clientId": "string?",
+      "muted": "boolean?",
+      "deafened": "boolean?",
+      "speaking": "boolean?",
+      "screenSharing": "boolean?"
+    },
+    "ReactionRecord": {
+      "id": "id",
+      "messageId": "id",
+      "userId": "id",
+      "emoji": "string",
+      "createdAt": "string"
+    },
+    "ReactionGroup": {
+      "emoji": "string",
+      "count": "integer",
+      "userIds": "id[]"
+    },
+    "Thread": {
+      "id": "id",
+      "name": "string",
+      "channelId": "id",
+      "parentMessageId": "id",
+      "creatorId": "id",
+      "isArchived": "boolean",
+      "createdAt": "string",
+      "updatedAt": "string",
+      "messageCount": "integer?"
+    },
+    "OpenThread": {
+      "name": "string",
+      "parentMessageId": "id"
+    },
+    "EditThread": {
+      "name": "string?",
+      "isArchived": "boolean?"
+    },
+    "Offer": {
+      "id": "id",
+      "shopId": "id",
+      "productId": "id",
+      "priceOverride": "integer?",
+      "currency": "string",
+      "status": "string",
+      "originKind": "string",
+      "originServerId": "id?",
+      "sellerUserId": "id?",
+      "sellerBotUserId": "id?",
+      "allowedSurfaces": "string[]?",
+      "visibility": "string",
+      "startsAt": "string?",
+      "expiresAt": "string?",
+      "createdAt": "string",
+      "updatedAt": "string"
+    },
+    "ActiveOffers": {
+      "offers": "Offer[]"
+    },
+    "FindOffers": {
+      "keyword": "string?",
+      "limit": "integer?"
+    },
+    "PreviewQuery": {
+      "skuId": "id?",
+      "viewerUserId": "id?"
+    },
+    "PreviewOffer": {
+      "id": "id",
+      "status": "string",
+      "available": "boolean",
+      "skuRequired": "boolean",
+      "allowedSurfaces": "string[]?",
+      "sellerBotUserId": "id?"
+    },
+    "PreviewShop": {
+      "id": "id",
+      "name": "string",
+      "scopeKind": "string",
+      "logoUrl": "string?"
+    },
+    "PreviewProduct": {
+      "id": "id",
+      "name": "string",
+      "summary": "string?",
+      "imageUrl": "string?",
+      "type": "string",
+      "billingMode": "string",
+      "price": "integer",
+      "currency": "string",
+      "durationSeconds": "integer?"
+    },
+    "PreviewAccess": {
+      "resourceType": "string",
+      "resourceId": "string",
+      "capability": "string",
+      "access": "Access?"
+    },
+    "PreviewDeliverable": {
+      "id": "id",
+      "kind": "string",
+      "resourceType": "string",
+      "resourceId": "string",
+      "status": "string"
+    },
+    "CheckoutBalance": {
+      "current": "integer",
+      "afterPurchase": "integer",
+      "shortfall": "integer"
+    },
+    "CheckoutPreview": {
+      "offer": "PreviewOffer",
+      "shop": "PreviewShop",
+      "product": "PreviewProduct",
+      "entitlement": "PreviewAccess?",
+      "paidFile": "PurchasedFile?",
+      "deliverables": "PreviewDeliverable[]",
+      "viewerState": "string",
+      "primaryAction": "string",
+      "balance": "CheckoutBalance?"
+    },
+    "Provisioning": {
+      "status": "string",
+      "code": "string",
+      "provisionedAt": "string?",
+      "checkedAt": "string?",
+      "resourceType": "string?",
+      "resourceId": "string?",
+      "capability": "string?"
+    },
+    "GrantVerification": {
+      "active": "boolean",
+      "entitlement": "Entitlement",
+      "provisioning": "Provisioning"
+    },
+    "CartProduct": {
+      "id": "id",
+      "name": "string",
+      "status": "string",
+      "basePrice": "integer",
+      "type": "string"
+    },
+    "CartSku": {
+      "id": "id",
+      "specValues": "string[]?",
+      "price": "integer",
+      "stock": "integer",
+      "imageUrl": "string?"
+    },
+    "CartLine": {
+      "id": "id",
+      "productId": "id",
+      "shopId": "id",
+      "userId": "id",
+      "skuId": "id?",
+      "quantity": "integer",
+      "createdAt": "string",
+      "updatedAt": "string"
+    },
+    "CartChange": {
+      "ok": "boolean?",
+      "id": "id?",
+      "quantity": "integer?",
+      "productId": "id?",
+      "skuId": "id?",
+      "shopId": "id?",
+      "createdAt": "string?",
+      "updatedAt": "string?"
+    },
+    "CartEntry": {
+      "id": "id",
+      "productId": "id",
+      "shopId": "id",
+      "userId": "id",
+      "skuId": "id?",
+      "quantity": "integer",
+      "createdAt": "string",
+      "updatedAt": "string",
+      "product": "CartProduct?",
+      "sku": "CartSku?",
+      "imageUrl": "string?",
+      "unitPrice": "integer"
+    },
+    "ConversationWatch": {
+      "channelId": "id",
+      "active": "boolean"
+    },
+    "ConversationSignal": {
+      "channelId": "id"
+    },
+    "WatchedProject": {
+      "projectId": "string",
+      "channelId": "string"
+    },
+    "ProjectTyping": {
+      "projectId": "string",
+      "channelId": "string",
+      "name": "string"
+    },
+    "SessionRevocation": {
+      "sessionId": "id",
+      "current": "boolean?"
+    },
+    "OperatorAccountsQuery": {
+      "limit": "integer?",
+      "offset": "integer?",
+      "q": "string?",
+      "accountType": "string?",
+      "economyStatus": "string?",
+      "accessStatus": "string?"
+    },
+    "OperatorAccount": {
+      "userId": "id",
+      "username": "string",
+      "displayName": "string?",
+      "isAdmin": "boolean",
+      "isBot": "boolean",
+      "economyStatus": "string",
+      "createdAt": "string",
+      "updatedAt": "string",
+      "suspendedAt": "string?"
+    },
+    "OperatorAccounts": {
+      "items": "OperatorAccount[]"
+    },
+    "EconomyChange": {
+      "id": "id",
+      "operatorId": "id",
+      "createdAt": "string",
+      "previous": "string",
+      "status": "string",
+      "reason": "string"
+    },
+    "EconomyHistory": {
+      "userId": "id",
+      "economyStatus": "string",
+      "version": "string",
+      "entries": "EconomyChange[]"
+    },
+    "ChangeEconomyStatus": {
+      "expectedStatus": "string",
+      "expectedVersion": "string",
+      "status": "string",
+      "reason": "string",
+      "idempotencyKey": "key"
+    },
+    "RefundQueueQuery": {
+      "limit": "integer?",
+      "offset": "integer?",
+      "status": "string?",
+      "shopId": "id?",
+      "userId": "id?"
+    },
+    "RefundCase": {
+      "id": "id",
+      "entitlementId": "id",
+      "status": "string",
+      "refundAmount": "integer?",
+      "requesterId": "id",
+      "reviewerId": "id?",
+      "reason": "string",
+      "createdAt": "string",
+      "decidedAt": "string?",
+      "shopId": "id?",
+      "buyerId": "id",
+      "resourceType": "string",
+      "resourceId": "string",
+      "capability": "string",
+      "orderId": "id?",
+      "orderStatus": "string?",
+      "amount": "integer?",
+      "sellerId": "id?"
+    },
+    "RefundQueue": {
+      "items": "RefundCase[]"
+    },
+    "RefundCaseDetail": {
+      "id": "id",
+      "entitlementId": "id",
+      "status": "string",
+      "refundAmount": "integer?",
+      "requesterId": "id",
+      "reviewerId": "id?",
+      "reason": "string",
+      "createdAt": "string",
+      "decidedAt": "string?",
+      "shopId": "id?",
+      "buyerId": "id",
+      "resourceType": "string",
+      "resourceId": "string",
+      "capability": "string",
+      "orderId": "id?",
+      "orderStatus": "string?",
+      "amount": "integer?",
+      "sellerId": "id?",
+      "evidence": "object?",
+      "note": "string?"
+    },
+    "ChannelMemberPreview": {
+      "id": "id",
+      "username": "string",
+      "displayName": "string?",
+      "avatarUrl": "string?",
+      "status": "string?",
+      "lastSpokeAt": "string?"
+    },
+    "AttachmentPreview": {
+      "id": "id",
+      "filename": "string",
+      "contentType": "string",
+      "kind": "string"
+    },
+    "ChannelMessagePreview": {
+      "id": "id",
+      "content": "string",
+      "createdAt": "string",
+      "attachmentCount": "integer",
+      "attachmentPreviews": "AttachmentPreview[]",
+      "author": "ChannelMemberPreview?"
+    },
+    "Attachment": {
+      "id": "id",
+      "messageId": "id?",
+      "filename": "string",
+      "contentType": "string",
+      "size": "integer",
+      "width": "integer?",
+      "height": "integer?",
+      "kind": "string?",
+      "durationMs": "integer?",
+      "audioCodec": "string?",
+      "audioContainer": "string?",
+      "createdAt": "string?"
+    },
+    "MentionRange": {
+      "start": "integer",
+      "end": "integer"
+    },
+    "Mention": {
+      "kind": "string",
+      "targetId": "string",
+      "token": "string",
+      "label": "string",
+      "range": "MentionRange?",
+      "serverId": "id?",
+      "serverSlug": "string?",
+      "serverName": "string?",
+      "channelId": "id?",
+      "channelName": "string?",
+      "appId": "id?",
+      "appKey": "string?",
+      "appName": "string?",
+      "iconUrl": "string?",
+      "userId": "id?",
+      "username": "string?",
+      "displayName": "string?",
+      "avatarUrl": "string?",
+      "isBot": "boolean?",
+      "isPrivate": "boolean?"
+    },
+    "CardScope": {
+      "kind": "string",
+      "id": "id"
+    },
+    "CardSnapshot": {
+      "name": "string?",
+      "summary": "string?",
+      "imageUrl": "string?",
+      "shopName": "string?",
+      "deliveryPromise": "string?",
+      "price": "integer?",
+      "currency": "string?",
+      "productType": "string?",
+      "billingMode": "string?",
+      "durationSeconds": "integer?",
+      "resourceType": "string?",
+      "resourceId": "string?",
+      "capability": "string?"
+    },
+    "CardPurchase": {
+      "mode": "string"
+    },
+    "MessageCard": {
+      "kind": "string",
+      "id": "string?",
+      "version": "integer?",
+      "title": "string?",
+      "data": "object?",
+      "offerId": "id?",
+      "shopId": "id?",
+      "shopScope": "CardScope?",
+      "productId": "id?",
+      "skuId": "id?",
+      "snapshot": "CardSnapshot?",
+      "purchase": "CardPurchase?"
+    },
+    "MessageMetadata": {
+      "mentions": "Mention[]?",
+      "cards": "MessageCard[]?"
+    },
+    "MembershipTier": {
+      "id": "string",
+      "label": "string",
+      "level": "integer",
+      "capabilities": "string[]"
+    },
+    "StatsPoint": {
+      "date": "string",
+      "newUsers": "integer",
+      "messages": "integer",
+      "activeUsers": "integer",
+      "usedInviteCodes": "integer"
+    },
+    "StatsTrends": {
+      "periodDays": "integer",
+      "points": "StatsPoint[]"
+    },
+    "PurchasedShop": {
+      "id": "id",
+      "name": "string",
+      "scopeKind": "string?",
+      "serverId": "id?",
+      "ownerUserId": "id?",
+      "logoUrl": "string?"
+    },
+    "OrderProduct": {
+      "id": "id?",
+      "name": "string?",
+      "type": "string?",
+      "shopId": "id?",
+      "summary": "string?",
+      "currency": "string?",
+      "basePrice": "integer?",
+      "billingMode": "string?"
+    },
+    "ReadScope": {
+      "threadId": "id?"
+    },
+    "MarkConversationRead": {
+      "messageId": "id",
+      "threadId": "id?"
+    },
+    "ConversationReadState": {
+      "channelId": "id",
+      "threadId": "id?",
+      "throughMessageId": "id?",
+      "readAt": "string?",
+      "latestMessageId": "id?",
+      "firstUnreadId": "id?",
+      "unreadCount": "integer",
+      "hasMoreUnread": "boolean"
+    },
+    "EditMessage": {
+      "content": "string"
+    },
+    "SendAttachment": {
+      "clientId": "id",
+      "content": "string?",
+      "replyToId": "id?",
+      "threadId": "id?"
+    },
+    "BlockedContact": {
+      "userId": "id",
+      "username": "string",
+      "displayName": "string?",
+      "blockedAt": "string"
+    },
+    "BlockedList": {
+      "items": "BlockedContact[]",
+      "nextOffset": "integer?"
+    },
+    "RentalClaimQuery": {
+      "limit": "integer?",
+      "offset": "integer?",
+      "view": "string?"
+    },
+    "ReviewRentalClaim": {
+      "idempotencyKey": "key",
+      "decision": "string",
+      "expectedAmount": "integer",
+      "reason": "string"
+    },
+    "RentalReview": {
+      "claimId": "id",
+      "reviewerId": "id",
+      "decision": "string",
+      "reason": "string",
+      "paidAmount": "integer",
+      "createdAt": "string"
+    },
+    "RentalClaim": {
+      "id": "id",
+      "contractId": "id",
+      "contractNo": "string",
+      "contractStatus": "string",
+      "ownerId": "id",
+      "tenantId": "id",
+      "reporterId": "id?",
+      "violatorId": "id",
+      "violationType": "string",
+      "description": "string?",
+      "penaltyAmount": "integer",
+      "createdAt": "string",
+      "isPenaltyPaid": "boolean",
+      "resolvedAt": "string?",
+      "review": "RentalReview?"
+    },
+    "RentalClaimList": {
+      "items": "RentalClaim[]",
+      "nextOffset": "integer?"
+    },
+    "RentalOffer": {
+      "id": "id",
+      "ownerId": "id",
+      "botId": "id?",
+      "title": "string",
+      "description": "string?",
+      "skills": "string[]",
+      "availableUntil": "string?",
+      "baseDailyRate": "integer",
+      "messageFee": "integer",
+      "depositAmount": "integer",
+      "tokenFeePassthrough": "boolean",
+      "availableFrom": "string?",
+      "tags": "string[]",
+      "deviceTier": "string",
+      "osType": "string",
+      "softwareTools": "string[]"
+    },
+    "RentalListings": {
+      "items": "RentalOffer[]",
+      "nextOffset": "integer?"
+    },
+    "RentalSearch": {
+      "limit": "integer?",
+      "offset": "integer?",
+      "keyword": "string?",
+      "tags": "string?",
+      "deviceTier": "string?",
+      "osType": "string?",
+      "sortBy": "string?",
+      "minPrice": "integer?",
+      "maxPrice": "integer?"
+    },
+    "RentalDuration": {
+      "durationHours": "integer"
+    },
+    "RentalQuote": {
+      "offer": "RentalOffer",
+      "durationHours": "integer",
+      "ownerTerms": "string",
+      "platformTerms": "string",
+      "platformFeeRate": "integer",
+      "tokenPricePerThousand": "integer",
+      "firstDayFee": "integer",
+      "dueNow": "integer",
+      "quoteId": "string"
+    },
+    "SignRental": {
+      "listingId": "id",
+      "durationHours": "integer",
+      "quoteId": "string",
+      "agreedToTerms": "boolean",
+      "idempotencyKey": "key"
+    },
+    "RentalContract": {
+      "id": "id",
+      "contractNo": "string",
+      "listingId": "id",
+      "ownerId": "id",
+      "tenantId": "id",
+      "title": "string?",
+      "botId": "id?",
+      "botUserId": "id?",
+      "status": "string",
+      "effective": "boolean",
+      "startsAt": "string",
+      "expiresAt": "string?",
+      "terminatedAt": "string?",
+      "terminationReason": "string?",
+      "tenantAgreedAt": "string?",
+      "platformFeeRate": "integer",
+      "tokenFeePassthrough": "boolean",
+      "baseDailyRate": "integer",
+      "messageFee": "integer",
+      "depositAmount": "integer",
+      "totalCost": "integer",
+      "messageCount": "integer",
+      "lastBilledMessageCount": "integer",
+      "ownerTerms": "string?",
+      "platformTerms": "string?"
+    },
+    "RentalContracts": {
+      "items": "RentalContract[]",
+      "nextOffset": "integer?"
+    },
+    "RentalContractQuery": {
+      "limit": "integer?",
+      "offset": "integer?",
+      "role": "string?",
+      "status": "string?"
+    },
+    "RentalReport": {
+      "id": "id",
+      "contractId": "id",
+      "reporterId": "id?",
+      "violatorId": "id",
+      "violationType": "string",
+      "description": "string?",
+      "penaltyAmount": "integer",
+      "isPenaltyPaid": "boolean",
+      "createdAt": "string",
+      "resolvedAt": "string?"
+    },
+    "RentalDetails": {
+      "contract": "RentalContract",
+      "reports": "RentalReport[]"
+    },
+    "RentalUsage": {
+      "id": "id",
+      "contractId": "id",
+      "billingStatus": "string",
+      "reviewedAt": "string?",
+      "startedAt": "string",
+      "endedAt": "string?",
+      "durationMinutes": "integer",
+      "tokensConsumed": "integer",
+      "tokenCost": "integer",
+      "platformFee": "integer",
+      "totalCost": "integer",
+      "baseRentalCost": "integer",
+      "messageCost": "integer",
+      "usageMessageCount": "integer",
+      "pendingTokenCost": "integer",
+      "pendingPlatformFee": "integer",
+      "pendingAmount": "integer"
+    },
+    "RentalUsagePage": {
+      "items": "RentalUsage[]",
+      "nextOffset": "integer?"
+    },
+    "ReviewRentalUsage": {
+      "idempotencyKey": "key",
+      "decision": "string",
+      "expectedAmount": "integer"
+    },
+    "FileRentalReport": {
+      "violationType": "string",
+      "description": "string?",
+      "idempotencyKey": "key"
+    },
+    "TerminateRental": {
+      "reason": "string?",
+      "idempotencyKey": "key"
+    },
+    "PasswordChange": {
+      "oldPassword": "string",
+      "newPassword": "string",
+      "confirmPassword": "string?"
+    },
+    "ExternalIdentity": {
+      "id": "id",
+      "provider": "string",
+      "providerEmail": "string?",
+      "createdAt": "string"
+    },
+    "Space": {
+      "id": "id",
+      "name": "string",
+      "slug": "string?",
+      "description": "string?",
+      "isPublic": "boolean",
+      "ownerId": "id",
+      "iconUrl": "string?",
+      "bannerUrl": "string?",
+      "memberCount": "integer?",
+      "channelCount": "integer?",
+      "createdAt": "string?",
+      "updatedAt": "string?"
+    },
+    "SpaceInput": {
+      "name": "string",
+      "slug": "string?",
+      "description": "string?",
+      "isPublic": "boolean?"
+    },
+    "SpaceInvite": {
+      "inviteCode": "string"
+    },
+    "SpacePreview": {
+      "id": "id",
+      "name": "string",
+      "iconUrl": "string?"
+    },
+    "SpaceGrant": {
+      "id": "id",
+      "userId": "id",
+      "serverId": "id",
+      "role": "string",
+      "nickname": "string?",
+      "joinedAt": "string"
+    },
+    "MySpace": {
+      "server": "Space",
+      "member": "SpaceGrant"
+    },
+    "SpaceMember": {
+      "id": "id",
+      "userId": "id",
+      "role": "string",
+      "nickname": "string?",
+      "joinedAt": "string",
+      "user": "Person?",
+      "isBot": "boolean?",
+      "membershipTier": "string?",
+      "bot": "SpaceBot?",
+      "creator": "SpaceBotCreator?"
+    },
+    "SpaceMemberUpdate": {
+      "role": "string?",
+      "nickname": "string?"
+    },
+    "SpaceAccess": {
+      "server": "Space",
+      "isMember": "boolean",
+      "canManage": "boolean",
+      "canAccess": "boolean",
+      "requiresApproval": "boolean",
+      "joinRequestStatus": "string?",
+      "joinRequestId": "id?"
+    },
+    "JoinAction": {
+      "ok": "boolean",
+      "status": "string",
+      "requestId": "id?"
+    },
+    "JoinDecision": {
+      "status": "string"
+    },
+    "JoinRecord": {
+      "id": "id",
+      "userId": "id",
+      "serverId": "id?",
+      "channelId": "id?",
+      "status": "string",
+      "requestedAt": "string",
+      "reviewedAt": "string?",
+      "reviewedBy": "id?"
+    },
+    "JoinResult": {
+      "ok": "boolean",
+      "request": "JoinRecord"
+    },
+    "SpaceChannelInput": {
+      "name": "string",
+      "type": "string?",
+      "topic": "string?",
+      "isPrivate": "boolean?"
+    },
+    "SpaceChannelOrder": {
+      "id": "id",
+      "position": "integer"
+    },
+    "SpaceChannelPositions": {
+      "positions": "SpaceChannelOrder[]"
+    },
+    "ChannelAccess": {
+      "channel": "Channel",
+      "isServerMember": "boolean",
+      "isChannelMember": "boolean",
+      "canManage": "boolean",
+      "canAccess": "boolean",
+      "requiresApproval": "boolean",
+      "joinRequestStatus": "string?",
+      "joinRequestId": "id?"
+    },
+    "ChannelResult": {
+      "ok": "boolean",
+      "channel": "Channel"
+    },
+    "ChannelMemberChange": {
+      "ok": "boolean",
+      "status": "string?",
+      "requestId": "id?"
+    },
+    "CreatedSpace": {
+      "id": "id",
+      "name": "string",
+      "slug": "string?",
+      "description": "string?",
+      "isPublic": "boolean",
+      "ownerId": "id",
+      "iconUrl": "string?",
+      "bannerUrl": "string?",
+      "memberCount": "integer?",
+      "channelCount": "integer?",
+      "createdAt": "string?",
+      "updatedAt": "string?",
+      "inviteCode": "string"
+    },
+    "SpaceInputUpdate": {
+      "name": "string?",
+      "slug": "string?",
+      "description": "string?",
+      "isPublic": "boolean?"
+    },
+    "SpaceChannelInputUpdate": {
+      "name": "string?",
+      "type": "string?",
+      "topic": "string?",
+      "isPrivate": "boolean?"
+    },
+    "SupportTicketInput": {
+      "message": "string",
+      "productId": "id?",
+      "images": "string[]?"
+    },
+    "SupportTicket": {
+      "ok": "boolean",
+      "channelId": "id",
+      "channelName": "string",
+      "ownerUserId": "id",
+      "botUserId": "id?",
+      "botStatus": "string?",
+      "botReady": "boolean"
+    },
+    "SupportSettings": {
+      "supportBotUserId": "id?"
+    },
+    "SupportAssignment": {
+      "id": "id",
+      "serverId": "id",
+      "settings": "SupportSettings"
+    },
+    "SupportBotInput": {
+      "botUserId": "id?"
+    },
+    "MembershipInvite": {
+      "id": "id",
+      "code": "string",
+      "createdBy": "id",
+      "usedBy": "id?",
+      "note": "string?",
+      "isActive": "boolean",
+      "usedAt": "string?",
+      "createdAt": "string",
+      "usedByUser": "Person?"
+    },
+    "IssueInvites": {
+      "count": "integer?",
+      "note": "string?"
+    },
+    "CampaignTask": {
+      "key": "string",
+      "title": "string",
+      "description": "string",
+      "reward": "integer",
+      "type": "string",
+      "completed": "boolean",
+      "claimable": "boolean",
+      "claimedCount": "integer",
+      "progress": "integer",
+      "target": "integer",
+      "cycleKey": "string"
+    },
+    "TaskSummary": {
+      "totalTasks": "integer",
+      "claimableTasks": "integer",
+      "completedTasks": "integer"
+    },
+    "TaskWallet": {
+      "id": "id",
+      "userId": "id",
+      "balance": "integer",
+      "frozenAmount": "integer",
+      "updatedAt": "string?",
+      "createdAt": "string?"
+    },
+    "TaskCenter": {
+      "wallet": "TaskWallet",
+      "summary": "TaskSummary",
+      "tasks": "CampaignTask[]"
+    },
+    "TaskClaimResult": {
+      "success": "boolean",
+      "taskKey": "string",
+      "reward": "integer"
+    },
+    "ReferralTotals": {
+      "rewardPerUser": "integer",
+      "rewardForInviter": "integer",
+      "rewardForInvitee": "integer",
+      "successfulInvites": "integer",
+      "totalInviteRewards": "integer",
+      "campaignText": "string"
+    },
+    "CampaignReward": {
+      "id": "id",
+      "userId": "id",
+      "rewardKey": "string",
+      "referenceId": "string?",
+      "referenceKey": "string",
+      "amount": "integer",
+      "note": "string?",
+      "metadata": "object?",
+      "isRepeatable": "boolean",
+      "createdAt": "string"
+    },
+    "AvatarUpload": {
+      "kind": "string?"
+    },
+    "Avatar": {
+      "avatarUrl": "string"
+    },
+    "OAuthAppInput": {
+      "name": "string",
+      "description": "string?",
+      "redirectUris": "string[]",
+      "homepageUrl": "string?",
+      "logoUrl": "string?",
+      "publicClient": "boolean?"
+    },
+    "OAuthUpdate": {
+      "name": "string?",
+      "description": "string?",
+      "redirectUris": "string[]?",
+      "homepageUrl": "string?",
+      "logoUrl": "string?",
+      "publicClient": "boolean?"
+    },
+    "OAuthApp": {
+      "id": "id",
+      "clientId": "string",
+      "name": "string",
+      "description": "string?",
+      "redirectUris": "string[]",
+      "homepageUrl": "string?",
+      "logoUrl": "string?",
+      "publicClient": "boolean",
+      "isActive": "boolean?",
+      "createdAt": "string"
+    },
+    "OAuthRegistration": {
+      "id": "id",
+      "clientId": "string",
+      "name": "string",
+      "description": "string?",
+      "redirectUris": "string[]",
+      "homepageUrl": "string?",
+      "logoUrl": "string?",
+      "publicClient": "boolean",
+      "isActive": "boolean?",
+      "createdAt": "string",
+      "clientSecret": "string?"
+    },
+    "OAuthNewSecret": {
+      "clientSecret": "string"
+    },
+    "OAuthAuthorizationQuery": {
+      "response_type": "string",
+      "client_id": "string",
+      "redirect_uri": "string",
+      "scope": "string?",
+      "state": "string?",
+      "code_challenge": "string?",
+      "code_challenge_method": "string?"
+    },
+    "OAuthApproval": {
+      "clientId": "string",
+      "redirectUri": "string",
+      "scope": "string",
+      "state": "string?",
+      "codeChallenge": "string?",
+      "codeChallengeMethod": "string?"
+    },
+    "OAuthConsent": {
+      "appId": "id",
+      "appName": "string",
+      "appLogoUrl": "string?",
+      "scope": "string",
+      "createdAt": "string"
+    },
+    "OAuthPrompt": {
+      "appId": "id",
+      "appName": "string",
+      "appLogoUrl": "string?",
+      "scope": "string",
+      "publicClient": "boolean",
+      "redirectUri": "string",
+      "homepageUrl": "string?",
+      "state": "string?"
+    },
+    "OAuthRedirect": {
+      "redirectUrl": "string"
+    },
+    "OAuthRevocation": {
+      "appId": "id"
+    },
+    "BotProfile": {
+      "id": "id",
+      "username": "string",
+      "displayName": "string?",
+      "status": "string",
+      "isBot": "boolean",
+      "avatarUrl": "string?"
+    },
+    "BotAccess": {
+      "botMode": "string",
+      "allowedServerIds": "id[]",
+      "description": "string?",
+      "botTag": "string?"
+    },
+    "OwnedBot": {
+      "id": "id",
+      "userId": "id",
+      "ownerId": "id",
+      "name": "string?",
+      "kernelType": "string",
+      "status": "string",
+      "lastHeartbeat": "string?",
+      "totalOnlineSeconds": "integer",
+      "createdAt": "string",
+      "updatedAt": "string",
+      "botUser": "BotProfile?",
+      "config": "BotAccess",
+      "enabled": "boolean"
+    },
+    "BotUpdate": {
+      "name": "string?",
+      "description": "string?",
+      "botMode": "botMode?",
+      "allowedServerIds": "id[]?",
+      "enabled": "boolean?",
+      "avatarUrl": "nullableString?"
+    },
+    "BotCreate": {
+      "name": "string",
+      "description": "string?",
+      "botMode": "botMode?",
+      "allowedServerIds": "id[]?",
+      "username": "string",
+      "kernelType": "string?",
+      "avatarUrl": "nullableString?",
+      "config": "object?"
+    },
+    "InstallBots": {
+      "botIds": "id[]"
+    },
+    "InstallFailure": {
+      "botId": "id",
+      "error": "string"
+    },
+    "BotInstallation": {
+      "added": "id[]",
+      "failed": "InstallFailure[]"
+    },
+    "EntitlementPeriod": {
+      "orderId": "id",
+      "entitlementId": "id",
+      "kind": "string",
+      "orderNo": "string",
+      "status": "string",
+      "paidAt": "string",
+      "paidAmount": "integer",
+      "startsAt": "string?",
+      "expiresAt": "string?",
+      "refundedAmount": "integer"
+    },
+    "ChangeAccountAccess": {
+      "expectedStatus": "string",
+      "expectedVersion": "string",
+      "status": "string",
+      "reason": "string",
+      "idempotencyKey": "key"
+    },
+    "AccountAccessEvent": {
+      "id": "id",
+      "operatorId": "id",
+      "createdAt": "string",
+      "previous": "string",
+      "status": "string",
+      "reason": "string"
+    },
+    "AccountAccessHistory": {
+      "userId": "id",
+      "status": "string",
+      "suspendedAt": "string?",
+      "version": "string",
+      "entries": "AccountAccessEvent[]"
+    },
+    "FeedPreferencesUpdate": {
+      "includeKinds": "string[]?",
+      "pushEnabled": "boolean?",
+      "digestMode": "string?"
+    },
+    "FeedPreferences": {
+      "id": "string",
+      "userId": "id",
+      "isDefault": "boolean",
+      "createdAt": "string",
+      "updatedAt": "string",
+      "includeKinds": "string[]",
+      "pushEnabled": "boolean",
+      "digestMode": "string"
+    },
+    "FeedSubscriptionUpdate": {
+      "includeKinds": "string[]?",
+      "pushEnabled": "boolean?",
+      "digestMode": "string?",
+      "status": "string?",
+      "excludeMimeTypes": "string[]?",
+      "minAttachmentSize": "integer?",
+      "maxAttachmentSize": "integer?",
+      "lastReadAt": "string?",
+      "resetRules": "boolean?"
+    },
+    "FeedChannel": {
+      "id": "id",
+      "serverId": "id",
+      "name": "string",
+      "type": "string",
+      "isPrivate": "boolean?",
+      "lastMessageAt": "string?"
+    },
+    "FeedSpace": {
+      "id": "id",
+      "name": "string",
+      "slug": "string?",
+      "iconUrl": "string?"
+    },
+    "FeedSubscription": {
+      "id": "string",
+      "userId": "id",
+      "isDefault": "boolean",
+      "createdAt": "string",
+      "updatedAt": "string",
+      "includeKinds": "string[]",
+      "pushEnabled": "boolean",
+      "digestMode": "string",
+      "channelId": "id",
+      "serverId": "id",
+      "status": "string",
+      "excludeMimeTypes": "string[]",
+      "minAttachmentSize": "integer?",
+      "maxAttachmentSize": "integer?",
+      "lastReadAt": "string?",
+      "isCustomRule": "boolean",
+      "channel": "FeedChannel?",
+      "server": "FeedSpace?"
+    },
+    "FeedSubscriptionQuery": {
+      "serverId": "id?"
+    },
+    "FeedSubscriptionPaused": {
+      "ok": "boolean"
+    },
+    "FeedState": {
+      "state": "string",
+      "lastPosition": "object?",
+      "updatedAt": "string"
+    },
+    "FeedEvent": {
+      "id": "id",
+      "feedItemId": "id",
+      "state": "string",
+      "lastPosition": "object?",
+      "updatedAt": "string"
+    },
+    "FeedEventInput": {
+      "state": "string",
+      "lastPosition": "object?"
+    },
+    "FeedReadScope": {
+      "feedItemId": "id?",
+      "channelId": "id?",
+      "serverId": "id?",
+      "all": "boolean?"
+    },
+    "FeedReadCount": {
+      "updated": "integer"
+    },
+    "FeedQuery": {
+      "channelId": "id?",
+      "serverId": "id?",
+      "sort": "string?",
+      "limit": "integer?",
+      "cursor": "string?",
+      "kinds": "string?",
+      "unreadOnly": "boolean?"
+    },
+    "FeedCounters": {
+      "likeCount": "integer",
+      "viewerLiked": "boolean",
+      "commentCount": "integer",
+      "viewerSaved": "boolean"
+    },
+    "FeedCardAction": {
+      "mode": "string",
+      "path": "string?"
+    },
+    "FeedCard": {
+      "id": "string?",
+      "kind": "string",
+      "appKey": "string?",
+      "title": "string?",
+      "description": "string?",
+      "label": "string?",
+      "action": "FeedCardAction?"
+    },
+    "FeedItem": {
+      "id": "id",
+      "messageId": "id",
+      "channelId": "id",
+      "serverId": "id",
+      "authorId": "id",
+      "title": "string",
+      "summary": "string?",
+      "contentKinds": "string[]",
+      "primaryAttachmentId": "id?",
+      "primaryAttachmentContentType": "string?",
+      "primaryAttachmentSize": "integer?",
+      "primaryAttachmentDurationMs": "integer?",
+      "attachmentIds": "id[]",
+      "cardRefs": "FeedCard[]",
+      "score": "integer",
+      "publishedAt": "string",
+      "createdAt": "string",
+      "updatedAt": "string",
+      "readState": "string",
+      "event": "FeedState?",
+      "channel": "FeedChannel",
+      "server": "FeedSpace",
+      "author": "Person",
+      "interactions": "FeedCounters"
+    },
+    "FeedPage": {
+      "items": "FeedItem[]",
+      "hasMore": "boolean",
+      "nextCursor": "string?"
+    },
+    "ProjectInvitation": {
+      "id": "id",
+      "projectId": "string",
+      "projectName": "string?",
+      "ownerId": "id",
+      "userId": "id",
+      "role": "string",
+      "status": "string",
+      "createdAt": "string",
+      "expiresAt": "string",
+      "respondedAt": "string?",
+      "revokedAt": "string?"
+    },
+    "ProjectInvitationPage": {
+      "available": "boolean",
+      "items": "ProjectInvitation[]",
+      "nextOffset": "integer?"
+    },
+    "ProjectInvitationQuery": {
+      "limit": "integer?",
+      "offset": "integer?",
+      "direction": "string?",
+      "projectId": "string?"
+    },
+    "InviteToProject": {
+      "projectId": "string",
+      "userId": "id",
+      "clientId": "id"
+    },
+    "ProjectInvitationDecision": {
+      "action": "string"
+    },
+    "DiscoveryQuery": {
+      "q": "string?",
+      "type": "string?",
+      "limit": "integer?",
+      "offset": "integer?"
+    },
+    "DiscoverySpace": {
+      "id": "id",
+      "name": "string",
+      "slug": "string?",
+      "iconUrl": "string?"
+    },
+    "DiscoveryListing": {
+      "id": "id",
+      "title": "string",
+      "description": "string?",
+      "deviceTier": "string",
+      "osType": "string",
+      "baseDailyRate": "integer",
+      "messageFee": "integer",
+      "depositAmount": "integer",
+      "tags": "string[]"
+    },
+    "DiscoveryMetadata": {
+      "id": "id?",
+      "name": "string?",
+      "slug": "string?",
+      "iconUrl": "string?",
+      "bannerUrl": "string?",
+      "description": "string?",
+      "memberCount": "integer?",
+      "isPublic": "boolean?",
+      "createdAt": "string?",
+      "type": "string?",
+      "topic": "string?",
+      "server": "DiscoverySpace?",
+      "lastMessage": "object?",
+      "listing": "DiscoveryListing?",
+      "heatScore": "integer?"
+    },
+    "DiscoveryItem": {
+      "id": "id",
+      "type": "string",
+      "heatScore": "integer",
+      "data": "DiscoveryMetadata"
+    },
+    "DirectoryPage": {
+      "items": "DiscoveryItem[]",
+      "total": "integer",
+      "hasMore": "boolean"
+    },
+    "MarketSearch": {
+      "q": "string?",
+      "limit": "integer?"
+    },
+    "MarketFilter": {
+      "q": "string?",
+      "limit": "integer?",
+      "scope": "string?",
+      "tag": "string?",
+      "offset": "integer?"
+    },
+    "MarketShop": {
+      "id": "id",
+      "name": "string",
+      "description": "string?",
+      "scopeKind": "string",
+      "logoUrl": "string?",
+      "bannerUrl": "string?",
+      "server": "DiscoverySpace?",
+      "owner": "Person?",
+      "productCount": "integer?"
+    },
+    "MarketImage": {
+      "id": "id",
+      "productId": "id",
+      "type": "string",
+      "url": "string?",
+      "thumbnailUrl": "string?",
+      "position": "integer",
+      "createdAt": "string"
+    },
+    "MarketLinks": {
+      "product": "string",
+      "shop": "string?",
+      "server": "string?",
+      "providerProfile": "string?"
+    },
+    "MarketProduct": {
+      "id": "id",
+      "name": "string",
+      "summary": "string?",
+      "description": "string?",
+      "type": "string",
+      "billingMode": "string",
+      "price": "integer",
+      "basePrice": "integer",
+      "defaultOfferId": "id",
+      "currency": "string",
+      "tags": "string[]",
+      "entitlementConfig": "unknown?",
+      "globalPublic": "boolean",
+      "salesCount": "integer",
+      "ratingCount": "integer",
+      "avgRating": "integer",
+      "imageUrl": "string?",
+      "media": "MarketImage[]",
+      "shop": "MarketShop",
+      "links": "MarketLinks"
+    },
+    "MarketCategory": {
+      "tag": "string",
+      "title": "string",
+      "productCount": "integer",
+      "salesCount": "integer",
+      "ratingCount": "integer",
+      "avgRating": "integer",
+      "score": "integer",
+      "href": "string"
+    },
+    "MarketCriteria": {
+      "q": "string?",
+      "tags": "string[]?",
+      "scope": "string?"
+    },
+    "MarketProducts": {
+      "products": "MarketProduct[]",
+      "total": "integer",
+      "hasMore": "boolean",
+      "filters": "MarketCriteria"
+    },
+    "MarketCategories": {
+      "categories": "MarketCategory[]",
+      "total": "integer",
+      "filters": "MarketCriteria"
+    },
+    "MarketBot": {
+      "id": "id",
+      "title": "string",
+      "description": "string?",
+      "skills": "string[]?",
+      "tags": "string[]?",
+      "deviceTier": "string",
+      "osType": "string",
+      "baseDailyRate": "integer",
+      "messageFee": "integer",
+      "depositAmount": "integer",
+      "rentalCount": "integer",
+      "viewCount": "integer",
+      "totalOnlineSeconds": "integer",
+      "bot": "Person",
+      "owner": "Person"
+    },
+    "MarketTotals": {
+      "bots": "integer",
+      "products": "integer",
+      "shops": "integer",
+      "communities": "integer"
+    },
+    "Marketplace": {
+      "bots": "MarketBot[]",
+      "products": "MarketProduct[]",
+      "shops": "MarketShop[]",
+      "communities": "DiscoveryMetadata[]",
+      "totals": "MarketTotals"
+    },
+    "OrderReviewQuery": {
+      "limit": "integer?",
+      "offset": "integer?",
+      "orderId": "id?"
+    },
+    "OrderReviewRow": {
+      "orderId": "id",
+      "shopId": "id",
+      "buyerId": "id",
+      "status": "string",
+      "totalAmount": "integer",
+      "paidAt": "string?",
+      "issue": "string"
+    },
+    "OrderReviewPage": {
+      "items": "OrderReviewRow[]",
+      "nextOffset": "integer?"
+    },
+    "SpaceBotCreator": {
+      "uid": "id",
+      "nickname": "string",
+      "username": "string",
+      "avatarUrl": "string?"
+    },
+    "SpaceBot": {
+      "id": "id",
+      "ownerId": "id"
+    },
+    "BotCredentialStatus": {
+      "active": "boolean",
+      "issuedAt": "string?",
+      "expiresAt": "string?"
+    },
+    "BotCredential": {
+      "token": "string",
+      "expiresAt": "string"
+    },
+    "MessageSearchQuery": {
+      "q": "string",
+      "serverId": "id?",
+      "channelId": "id?",
+      "authorId": "id?",
+      "hasAttachment": "boolean?",
+      "limit": "integer?",
+      "offset": "integer?"
+    },
+    "MessagePage": {
+      "messages": "Message[]",
+      "nextOffset": "integer?"
+    },
+    "RentalHardware": {
+      "model": "string?",
+      "cpu": "string?",
+      "ram": "string?",
+      "storage": "string?",
+      "gpu": "string?"
+    },
+    "CreateRentalListing": {
+      "botId": "id?",
+      "title": "string",
+      "description": "string?",
+      "skills": "string[]?",
+      "guidelines": "string?",
+      "deviceTier": "string?",
+      "osType": "string?",
+      "deviceInfo": "RentalHardware?",
+      "softwareTools": "string[]?",
+      "tokenFeePassthrough": "boolean?",
+      "depositAmount": "integer?",
+      "baseDailyRate": "integer",
+      "messageFee": "integer",
+      "listingStatus": "string?",
+      "availableFrom": "string?",
+      "availableUntil": "nullableString?",
+      "tags": "string[]?"
+    },
+    "UpdateRentalListing": {
+      "botId": "nullableString?",
+      "title": "string?",
+      "description": "string?",
+      "skills": "string[]?",
+      "guidelines": "string?",
+      "deviceTier": "string?",
+      "osType": "string?",
+      "deviceInfo": "RentalHardware?",
+      "softwareTools": "string[]?",
+      "tokenFeePassthrough": "boolean?",
+      "depositAmount": "integer?",
+      "baseDailyRate": "integer?",
+      "messageFee": "integer?",
+      "listingStatus": "string?",
+      "availableFrom": "nullableString?",
+      "availableUntil": "nullableString?",
+      "tags": "string[]?"
+    },
+    "OwnedRentalListing": {
+      "id": "id",
+      "botId": "id?",
+      "title": "string",
+      "description": "string?",
+      "skills": "string[]",
+      "guidelines": "string?",
+      "deviceTier": "string",
+      "osType": "string",
+      "deviceInfo": "RentalHardware",
+      "softwareTools": "string[]",
+      "tokenFeePassthrough": "boolean",
+      "depositAmount": "integer",
+      "baseDailyRate": "integer",
+      "messageFee": "integer",
+      "listingStatus": "string",
+      "availableFrom": "string?",
+      "availableUntil": "string?",
+      "tags": "string[]",
+      "isRented": "boolean"
+    },
+    "OwnedRentalListings": {
+      "items": "OwnedRentalListing[]",
+      "nextOffset": "integer?"
+    },
+    "OutgoingMetadata": {
+      "cards": "OfferCardInput[]"
+    },
+    "OfferCardInput": {
+      "kind": "string",
+      "offerId": "id",
+      "skuId": "id?"
+    },
+    "BuyMessageCard": {
+      "idempotencyKey": "key",
+      "skuId": "id?",
+      "autoRenew": "boolean?",
+      "expectedAmount": "integer"
+    },
+    "RefundProgress": {
+      "id": "id",
+      "entitlementId": "id",
+      "status": "string",
+      "refundAmount": "integer?",
+      "createdAt": "string?",
+      "decidedAt": "string?"
+    },
+    "RefundProgressPage": {
+      "items": "RefundProgress[]",
+      "nextOffset": "integer?"
+    },
+    "CardChoice": {
+      "kind": "string",
+      "offerId": "id",
+      "productId": "id",
+      "shopId": "id",
+      "shopScope": "CardScope",
+      "skuId": "id?",
+      "snapshot": "CardSnapshot",
+      "purchase": "CardPurchase"
+    },
+    "CardChoices": {
+      "items": "CardChoice[]",
+      "nextOffset": "integer?"
+    },
+    "CardQuery": {
+      "channelId": "id",
+      "keyword": "string?",
+      "limit": "integer?",
+      "offset": "integer?"
+    },
+    "BotPolicyConfig": {
+      "replyToUsers": "id[]?",
+      "keywords": "string[]?",
+      "replyToBots": "boolean?",
+      "botWhitelist": "id[]?",
+      "botBlacklist": "id[]?",
+      "smartReply": "boolean?"
+    },
+    "BotVoicePolicy": {
+      "listen": "boolean?",
+      "autoJoin": "boolean?",
+      "consumeAudio": "boolean?",
+      "consumeScreenShare": "boolean?",
+      "screenshotIntervalSeconds": "integer?"
+    },
+    "BotPolicyPatch": {
+      "serverId": "id",
+      "channelId": "id?",
+      "listen": "boolean?",
+      "reply": "boolean?",
+      "mentionOnly": "boolean?",
+      "config": "BotPolicyConfig?",
+      "voice": "BotVoicePolicy?"
+    },
+    "BotPolicy": {
+      "id": "id?",
+      "serverId": "id",
+      "channelId": "id?",
+      "listen": "boolean?",
+      "reply": "boolean?",
+      "mentionOnly": "boolean?",
+      "config": "BotPolicyConfig?",
+      "voice": "BotVoicePolicy?"
+    },
+    "BotPolicyChanges": {
+      "policies": "BotPolicyPatch[]"
+    },
+    "BotPolicyQuery": {
+      "serverId": "id?"
+    },
+    "BotChatRental": {
+      "contractId": "id",
+      "baseDailyRate": "integer",
+      "messageFee": "integer",
+      "totalCost": "integer",
+      "messageCount": "integer"
+    },
+    "BotChatAccess": {
+      "canChat": "boolean",
+      "reason": "string?",
+      "role": "string?",
+      "rental": "BotChatRental?"
+    },
+    "TransactionPage": {
+      "items": "Transaction[]",
+      "total": "integer",
+      "nextOffset": "integer?"
+    },
+    "CreateReview": {
+      "productId": "id",
+      "rating": "integer",
+      "content": "string?",
+      "images": "string[]?",
+      "isAnonymous": "boolean?"
+    },
+    "ReviewReply": {
+      "reply": "string"
+    },
+    "ProductReview": {
+      "id": "id",
+      "productId": "id",
+      "rating": "integer",
+      "content": "string?",
+      "images": "string[]?",
+      "isAnonymous": "boolean",
+      "authorName": "string?",
+      "reply": "string?",
+      "repliedAt": "string?",
+      "createdAt": "string",
+      "updatedAt": "string"
+    },
+    "ProductReviewPage": {
+      "items": "ProductReview[]",
+      "nextOffset": "integer?"
+    },
+    "TransactionDisplay": {
+      "title": "string",
+      "subtitle": "string?"
+    },
+    "TransactionParty": {
+      "userId": "id",
+      "username": "string?",
+      "displayName": "string?",
+      "avatarUrl": "string?"
+    },
+    "TransactionOrder": {
+      "id": "id",
+      "entitlementId": "id?",
+      "orderNo": "string",
+      "status": "string",
+      "totalAmount": "integer",
+      "currency": "string",
+      "productName": "string?",
+      "shop": "TransactionShop?"
+    },
+    "TransactionShop": {
+      "id": "id",
+      "name": "string?",
+      "scopeKind": "string?",
+      "ownerUserId": "id?",
+      "serverId": "id?",
+      "serverSlug": "string?"
+    }
+  },
+  "operations": [
+    {
+      "name": "account",
+      "source": "account",
+      "method": "GET",
+      "path": "/account",
+      "response": "Account"
+    },
+    {
+      "name": "listOrders",
+      "source": "shop",
+      "method": "GET",
+      "path": "/orders",
+      "response": "OrderList",
+      "query": "BuyerOrderQuery"
+    },
+    {
+      "name": "checkAccess",
+      "source": "account",
+      "method": "GET",
+      "path": "/access",
+      "response": "Access",
+      "query": "QueryAccess"
+    },
+    {
+      "name": "friends",
+      "source": "friends",
+      "method": "GET",
+      "path": "/friends",
+      "response": "Friend[]"
+    },
+    {
+      "name": "pending",
+      "source": "friends",
+      "method": "GET",
+      "path": "/friends/pending",
+      "response": "Friend[]"
+    },
+    {
+      "name": "sent",
+      "source": "friends",
+      "method": "GET",
+      "path": "/friends/sent",
+      "response": "Friend[]"
+    },
+    {
+      "name": "requestFriend",
+      "source": "friends",
+      "method": "POST",
+      "path": "/friends/request",
+      "response": "Relationship",
+      "body": "User",
+      "status": 201
+    },
+    {
+      "name": "acceptFriend",
+      "source": "friends",
+      "method": "POST",
+      "path": "/friends/:id/accept",
+      "response": "Relationship"
+    },
+    {
+      "name": "rejectFriend",
+      "source": "friends",
+      "method": "POST",
+      "path": "/friends/:id/reject",
+      "response": "Action"
+    },
+    {
+      "name": "removeFriend",
+      "source": "friends",
+      "method": "DELETE",
+      "path": "/friends/:id",
+      "response": "Action"
+    },
+    {
+      "name": "conversations",
+      "source": "channels",
+      "method": "GET",
+      "path": "/channels/dm",
+      "response": "Channel[]"
+    },
+    {
+      "name": "openDirect",
+      "source": "channels",
+      "method": "POST",
+      "path": "/channels/dm",
+      "response": "Channel",
+      "body": "User",
+      "status": 201
+    },
+    {
+      "name": "channels",
+      "source": "channels",
+      "method": "GET",
+      "path": "/servers/:serverId/channels",
+      "response": "Channel[]"
+    },
+    {
+      "name": "voiceState",
+      "source": "channels",
+      "method": "GET",
+      "path": "/channels/:id/voice/state",
+      "response": "VoiceState"
+    },
+    {
+      "name": "joinVoice",
+      "source": "channels",
+      "method": "POST",
+      "path": "/channels/:id/voice/join",
+      "response": "VoiceJoin",
+      "body": "Voice"
+    },
+    {
+      "name": "renewVoice",
+      "source": "channels",
+      "method": "POST",
+      "path": "/channels/:id/voice/renew",
+      "response": "VoiceRenewal",
+      "body": "VoiceClient"
+    },
+    {
+      "name": "leaveVoice",
+      "source": "channels",
+      "method": "POST",
+      "path": "/channels/:id/voice/leave",
+      "response": "VoiceLeave",
+      "body": "VoiceClient"
+    },
+    {
+      "name": "messages",
+      "source": "messages",
+      "method": "GET",
+      "path": "/channels/:channelId/messages",
+      "response": "Messages",
+      "query": "HistoryQuery"
+    },
+    {
+      "name": "around",
+      "source": "messages",
+      "method": "GET",
+      "path": "/channels/:channelId/messages/around/:messageId",
+      "response": "Messages"
+    },
+    {
+      "name": "send",
+      "source": "messages",
+      "method": "POST",
+      "path": "/channels/:channelId/messages",
+      "response": "Message",
+      "body": "SendMessage",
+      "status": 201
+    },
+    {
+      "name": "message",
+      "source": "messages",
+      "method": "GET",
+      "path": "/messages/:id",
+      "response": "Message"
+    },
+    {
+      "name": "react",
+      "source": "messages",
+      "method": "POST",
+      "path": "/messages/:id/reactions",
+      "response": "ReactionRecord",
+      "body": "Reaction",
+      "status": 201
+    },
+    {
+      "name": "reactions",
+      "source": "messages",
+      "method": "GET",
+      "path": "/messages/:id/reactions",
+      "response": "ReactionGroup[]"
+    },
+    {
+      "name": "threadMessages",
+      "source": "messages",
+      "method": "GET",
+      "path": "/threads/:id/messages",
+      "response": "Message[]",
+      "query": "HistoryQuery"
+    },
+    {
+      "name": "reply",
+      "source": "messages",
+      "method": "POST",
+      "path": "/threads/:id/messages",
+      "response": "Message",
+      "body": "SendMessage",
+      "status": 201
+    },
+    {
+      "name": "membership",
+      "source": "membership",
+      "method": "GET",
+      "path": "/membership/me",
+      "response": "Membership"
+    },
+    {
+      "name": "redeemInvite",
+      "source": "membership",
+      "method": "POST",
+      "path": "/membership/redeem-invite",
+      "response": "Membership",
+      "body": "Redeem"
+    },
+    {
+      "name": "getWallet",
+      "source": "shop",
+      "method": "GET",
+      "path": "/wallet",
+      "response": "Wallet"
+    },
+    {
+      "name": "getWalletTransactions",
+      "source": "shop",
+      "method": "GET",
+      "path": "/wallet/transactions",
+      "response": "TransactionPage",
+      "query": "TransactionQuery"
+    },
+    {
+      "name": "myShop",
+      "source": "shop",
+      "method": "GET",
+      "path": "/me/shop",
+      "response": "Store"
+    },
+    {
+      "name": "updateShop",
+      "source": "shop",
+      "method": "POST",
+      "path": "/me/shop",
+      "response": "Store",
+      "body": "ShopUpdate"
+    },
+    {
+      "name": "creatorShop",
+      "source": "shop",
+      "method": "GET",
+      "path": "/users/:userId/shop",
+      "response": "Store"
+    },
+    {
+      "name": "shop",
+      "source": "shop",
+      "method": "GET",
+      "path": "/shops/:shopId",
+      "response": "Store"
+    },
+    {
+      "name": "listProducts",
+      "source": "shop",
+      "method": "GET",
+      "path": "/shops/:shopId/products",
+      "response": "Catalog",
+      "query": "CatalogQuery"
+    },
+    {
+      "name": "getProduct",
+      "source": "shop",
+      "method": "GET",
+      "path": "/products/:productId",
+      "response": "Product"
+    },
+    {
+      "name": "managedOffers",
+      "source": "shop",
+      "method": "GET",
+      "path": "/shops/:shopId/offers",
+      "response": "ActiveOffers",
+      "query": "FindOffers"
+    },
+    {
+      "name": "preview",
+      "source": "shop",
+      "method": "GET",
+      "path": "/commerce/offers/:offerId/checkout-preview",
+      "response": "CheckoutPreview",
+      "query": "PreviewQuery"
+    },
+    {
+      "name": "buyOffer",
+      "source": "shop",
+      "method": "POST",
+      "path": "/commerce/offers/:offerId/purchase",
+      "response": "Purchase",
+      "body": "Buy",
+      "status": 201
+    },
+    {
+      "name": "buyProduct",
+      "source": "shop",
+      "method": "POST",
+      "path": "/shops/:shopId/products/:productId/purchase",
+      "response": "Purchase",
+      "body": "Buy",
+      "status": 201
+    },
+    {
+      "name": "getOrder",
+      "source": "shop",
+      "method": "GET",
+      "path": "/orders/:orderId",
+      "response": "PurchaseOrder"
+    },
+    {
+      "name": "downloadPurchase",
+      "source": "account",
+      "method": "GET",
+      "path": "/entitlements/:entitlementId/download",
+      "response": "binary"
+    },
+    {
+      "name": "entitlements",
+      "source": "shop",
+      "method": "GET",
+      "path": "/entitlements",
+      "response": "Entitlement[]"
+    },
+    {
+      "name": "entitlement",
+      "source": "shop",
+      "method": "GET",
+      "path": "/entitlements/:entitlementId",
+      "response": "Entitlement"
+    },
+    {
+      "name": "verify",
+      "source": "shop",
+      "method": "GET",
+      "path": "/entitlements/:entitlementId/verify",
+      "response": "GrantVerification"
+    },
+    {
+      "name": "stopRenewal",
+      "source": "shop",
+      "method": "POST",
+      "path": "/entitlements/:entitlementId/cancel-renewal",
+      "response": "Cancellation",
+      "body": "Reason"
+    },
+    {
+      "name": "cancel",
+      "source": "shop",
+      "method": "POST",
+      "path": "/entitlements/:entitlementId/cancel",
+      "response": "Cancellation",
+      "body": "Reason"
+    },
+    {
+      "name": "communityShop",
+      "source": "shop",
+      "method": "GET",
+      "path": "/servers/:serverId/shop",
+      "response": "Store"
+    },
+    {
+      "name": "cart",
+      "source": "shop",
+      "method": "GET",
+      "path": "/servers/:serverId/shop/cart",
+      "response": "CartEntry[]"
+    },
+    {
+      "name": "addCartItem",
+      "source": "shop",
+      "method": "POST",
+      "path": "/servers/:serverId/shop/cart",
+      "response": "CartLine",
+      "body": "CartItem",
+      "status": 201
+    },
+    {
+      "name": "updateCartItem",
+      "source": "shop",
+      "method": "PUT",
+      "path": "/servers/:serverId/shop/cart/:itemId",
+      "response": "CartChange",
+      "body": "Quantity"
+    },
+    {
+      "name": "deleteCartItem",
+      "source": "shop",
+      "method": "DELETE",
+      "path": "/servers/:serverId/shop/cart/:itemId",
+      "response": "Action"
+    },
+    {
+      "name": "rechargeConfig",
+      "source": "recharge",
+      "method": "GET",
+      "path": "/recharge/config",
+      "response": "PaymentConfig"
+    },
+    {
+      "name": "rechargeHistory",
+      "source": "recharge",
+      "method": "GET",
+      "path": "/recharge/history",
+      "response": "PaymentHistory",
+      "query": "PageQuery"
+    },
+    {
+      "name": "createPayment",
+      "source": "recharge",
+      "method": "POST",
+      "path": "/recharge/create-intent",
+      "response": "PaymentIntent",
+      "body": "Recharge",
+      "status": 201
+    },
+    {
+      "name": "confirmPayment",
+      "source": "recharge",
+      "method": "POST",
+      "path": "/recharge/confirm",
+      "response": "Payment",
+      "body": "Confirm"
+    },
+    {
+      "name": "statistics",
+      "source": "admin",
+      "method": "GET",
+      "path": "/admin/stats",
+      "response": "Stats"
+    },
+    {
+      "name": "requestRefundReview",
+      "source": "shop",
+      "method": "POST",
+      "path": "/entitlements/:entitlementId/refund-requests",
+      "response": "Review",
+      "status": 201,
+      "body": "ReviewRequest"
+    },
+    {
+      "name": "decideRefund",
+      "source": "shop",
+      "method": "POST",
+      "path": "/entitlement-review/:requestId/decision",
+      "response": "Review",
+      "body": "ReviewDecision"
+    },
+    {
+      "name": "completeOrder",
+      "source": "shop",
+      "method": "POST",
+      "path": "/orders/:orderId/complete",
+      "response": "PurchaseOrder"
+    },
+    {
+      "name": "resources",
+      "source": "inventory",
+      "method": "GET",
+      "path": "/resources",
+      "response": "ResourcePage",
+      "query": "ResourceQuery"
+    },
+    {
+      "name": "membershipPlans",
+      "source": "membership",
+      "method": "GET",
+      "path": "/membership/plans",
+      "response": "MembershipPlans",
+      "query": "PageQuery"
+    },
+    {
+      "name": "subscriptions",
+      "source": "membership",
+      "method": "GET",
+      "path": "/membership/subscriptions",
+      "response": "SubscriptionHistory",
+      "query": "PageQuery"
+    },
+    {
+      "name": "subscribe",
+      "source": "membership",
+      "method": "POST",
+      "path": "/membership/subscriptions",
+      "response": "Subscription",
+      "body": "Subscribe",
+      "status": 201
+    },
+    {
+      "name": "setRenewal",
+      "source": "membership",
+      "method": "PUT",
+      "path": "/membership/subscriptions/:subscriptionId/renewal",
+      "response": "Subscription",
+      "body": "Consent"
+    },
+    {
+      "name": "allMembershipPlans",
+      "source": "admin",
+      "method": "GET",
+      "path": "/admin/membership/plans",
+      "response": "MembershipPlans",
+      "query": "PageQuery"
+    },
+    {
+      "name": "publishPlan",
+      "source": "admin",
+      "method": "POST",
+      "path": "/admin/membership/plans",
+      "response": "MembershipPlan",
+      "body": "PublishPlan",
+      "status": 201
+    },
+    {
+      "name": "retirePlan",
+      "source": "admin",
+      "method": "POST",
+      "path": "/admin/membership/plans/:planId/retire",
+      "response": "MembershipPlan",
+      "body": "RetirePlan"
+    },
+    {
+      "name": "userSubscriptions",
+      "source": "admin",
+      "method": "GET",
+      "path": "/admin/membership/subscriptions",
+      "response": "SubscriptionHistory",
+      "query": "UserPageQuery"
+    },
+    {
+      "name": "refundSubscription",
+      "source": "admin",
+      "method": "POST",
+      "path": "/admin/membership/subscriptions/:subscriptionId/refund",
+      "response": "Subscription",
+      "body": "RefundPeriod"
+    },
+    {
+      "name": "points",
+      "source": "rewards",
+      "method": "GET",
+      "path": "/rewards/points",
+      "response": "PointLedger",
+      "query": "PageQuery"
+    },
+    {
+      "name": "userPoints",
+      "source": "admin",
+      "method": "GET",
+      "path": "/admin/points",
+      "response": "PointLedger",
+      "query": "UserPageQuery"
+    },
+    {
+      "name": "adjustPoints",
+      "source": "admin",
+      "method": "POST",
+      "path": "/admin/points/adjustments",
+      "response": "PointEntry",
+      "body": "AdjustPoints",
+      "status": 201
+    },
+    {
+      "name": "mailbox",
+      "source": "mailbox",
+      "method": "GET",
+      "path": "/mailbox",
+      "response": "Mailbox"
+    },
+    {
+      "name": "requestEmailVerification",
+      "source": "mailbox",
+      "method": "POST",
+      "path": "/mailbox/verification",
+      "response": "CodeSent",
+      "body": "RequestCode",
+      "status": 202
+    },
+    {
+      "name": "verifyEmail",
+      "source": "mailbox",
+      "method": "POST",
+      "path": "/mailbox/verify",
+      "response": "Mailbox",
+      "body": "Verification"
+    },
+    {
+      "name": "setMailPreferences",
+      "source": "mailbox",
+      "method": "PUT",
+      "path": "/mailbox/preferences",
+      "response": "Mailbox",
+      "body": "MailPreferences"
+    },
+    {
+      "name": "transactionReceipt",
+      "source": "receipts",
+      "method": "GET",
+      "path": "/wallet/receipts/:transactionId",
+      "response": "Receipt"
+    },
+    {
+      "name": "retryReceipt",
+      "source": "receipts",
+      "method": "POST",
+      "path": "/wallet/receipts/:transactionId/retry",
+      "response": "Receipt",
+      "status": 202
+    },
+    {
+      "name": "receiptQueue",
+      "source": "admin",
+      "method": "GET",
+      "path": "/admin/wallet/receipts",
+      "response": "DeliverySummary"
+    },
+    {
+      "name": "rechargeDetail",
+      "source": "recharge",
+      "method": "GET",
+      "path": "/recharge/orders/:orderId",
+      "response": "PaymentDetail"
+    },
+    {
+      "name": "paymentQueue",
+      "source": "admin",
+      "method": "GET",
+      "path": "/admin/recharge/orders",
+      "response": "PaymentQueue",
+      "query": "PaymentFilter"
+    },
+    {
+      "name": "paymentReview",
+      "source": "admin",
+      "method": "GET",
+      "path": "/admin/recharge/orders/:orderId",
+      "response": "PaymentDetail"
+    },
+    {
+      "name": "reconcilePayment",
+      "source": "admin",
+      "method": "POST",
+      "path": "/admin/recharge/orders/:orderId/reconcile",
+      "response": "PaymentDetail",
+      "body": "ReviewPayment"
+    },
+    {
+      "name": "walletAudit",
+      "source": "admin",
+      "method": "GET",
+      "path": "/admin/wallet/audit",
+      "response": "WalletAudit",
+      "query": "WalletOwner"
+    },
+    {
+      "name": "adjustWallet",
+      "source": "admin",
+      "method": "POST",
+      "path": "/admin/wallet/adjustments",
+      "response": "Transaction",
+      "body": "WalletAdjustment",
+      "status": 201
+    },
+    {
+      "name": "refundPayment",
+      "source": "admin",
+      "method": "POST",
+      "path": "/admin/recharge/orders/:orderId/refund",
+      "response": "PaymentDetail",
+      "body": "RefundPayment"
+    },
+    {
+      "name": "createProduct",
+      "source": "shop",
+      "method": "POST",
+      "path": "/shops/:shopId/products",
+      "response": "Product",
+      "body": "CreateProduct",
+      "status": 201
+    },
+    {
+      "name": "updateProduct",
+      "source": "shop",
+      "method": "PUT",
+      "path": "/shops/:shopId/products/:productId",
+      "response": "Product",
+      "body": "EditProduct"
+    },
+    {
+      "name": "archiveProduct",
+      "source": "shop",
+      "method": "DELETE",
+      "path": "/shops/:shopId/products/:productId",
+      "response": "Action"
+    },
+    {
+      "name": "listShopOrders",
+      "source": "shop",
+      "method": "GET",
+      "path": "/shops/:shopId/orders",
+      "response": "OrderList",
+      "query": "OrderQuery"
+    },
+    {
+      "name": "placeOrder",
+      "source": "shop",
+      "method": "POST",
+      "path": "/shops/:shopId/orders",
+      "response": "PurchaseOrder",
+      "body": "ShopOrder",
+      "status": 201
+    },
+    {
+      "name": "updateOrderStatus",
+      "source": "shop",
+      "method": "PUT",
+      "path": "/shops/:shopId/orders/:orderId/status",
+      "response": "PurchaseOrder",
+      "body": "OrderStatus"
+    },
+    {
+      "name": "cancelOrder",
+      "source": "shop",
+      "method": "POST",
+      "path": "/orders/:orderId/cancel",
+      "response": "PurchaseOrder"
+    },
+    {
+      "name": "settlements",
+      "source": "economy",
+      "method": "GET",
+      "path": "/economy/settlements",
+      "response": "Settlements",
+      "query": "PageQuery"
+    },
+    {
+      "name": "settlementSummary",
+      "source": "economy",
+      "method": "GET",
+      "path": "/economy/settlements/summary",
+      "response": "SettlementSummary"
+    },
+    {
+      "name": "settle",
+      "source": "economy",
+      "method": "POST",
+      "path": "/economy/settlements/settle",
+      "response": "Settlements"
+    },
+    {
+      "name": "deliverables",
+      "source": "shop",
+      "method": "GET",
+      "path": "/shops/:shopId/offers/:offerId/deliverables",
+      "response": "DeliverableList"
+    },
+    {
+      "name": "addDeliverable",
+      "source": "shop",
+      "method": "POST",
+      "path": "/shops/:shopId/offers/:offerId/deliverables",
+      "response": "Deliverable",
+      "body": "AddDeliverable",
+      "status": 201
+    },
+    {
+      "name": "archiveDeliverable",
+      "source": "shop",
+      "method": "DELETE",
+      "path": "/shops/:shopId/offers/:offerId/deliverables/:deliverableId",
+      "response": "Deliverable"
+    },
+    {
+      "name": "orderDeliveries",
+      "source": "shop",
+      "method": "GET",
+      "path": "/orders/:orderId/deliveries",
+      "response": "FulfillmentPage",
+      "query": "PageQuery"
+    },
+    {
+      "name": "deliveryQueue",
+      "source": "admin",
+      "method": "GET",
+      "path": "/admin/commerce/deliveries",
+      "response": "FulfillmentPage",
+      "query": "FulfillmentQuery"
+    },
+    {
+      "name": "retryDelivery",
+      "source": "admin",
+      "method": "POST",
+      "path": "/admin/commerce/deliveries/:jobId/retry",
+      "response": "Fulfillment",
+      "body": "ReviewPayment"
+    },
+    {
+      "name": "assetCatalog",
+      "source": "shop",
+      "method": "GET",
+      "path": "/shops/:shopId/assets",
+      "response": "AssetCatalog",
+      "query": "PageQuery"
+    },
+    {
+      "name": "createAsset",
+      "source": "shop",
+      "method": "POST",
+      "path": "/shops/:shopId/assets",
+      "response": "AssetDefinition",
+      "body": "NewAsset",
+      "status": 201
+    },
+    {
+      "name": "editAsset",
+      "source": "shop",
+      "method": "PATCH",
+      "path": "/shops/:shopId/assets/:assetDefinitionId",
+      "response": "AssetDefinition",
+      "body": "EditAsset"
+    },
+    {
+      "name": "inventory",
+      "source": "economy",
+      "method": "GET",
+      "path": "/economy/assets",
+      "response": "AssetInventory",
+      "query": "PageQuery"
+    },
+    {
+      "name": "ownedAsset",
+      "source": "economy",
+      "method": "GET",
+      "path": "/economy/assets/:grantId",
+      "response": "OwnedAsset"
+    },
+    {
+      "name": "consumeAsset",
+      "source": "economy",
+      "method": "POST",
+      "path": "/economy/assets/:grantId/consume",
+      "response": "AssetChange",
+      "body": "UseAsset"
+    },
+    {
+      "name": "lockAsset",
+      "source": "economy",
+      "method": "POST",
+      "path": "/economy/assets/:grantId/lock",
+      "response": "AssetChange",
+      "body": "UseAsset"
+    },
+    {
+      "name": "unlockAsset",
+      "source": "economy",
+      "method": "POST",
+      "path": "/economy/assets/:grantId/unlock",
+      "response": "AssetChange",
+      "body": "UseAsset"
+    },
+    {
+      "name": "revokeAsset",
+      "source": "economy",
+      "method": "POST",
+      "path": "/economy/assets/:grantId/revoke",
+      "response": "AssetChange",
+      "body": "ReleaseAsset"
+    },
+    {
+      "name": "tips",
+      "source": "economy",
+      "method": "GET",
+      "path": "/economy/tips",
+      "response": "TipPage",
+      "query": "TransferQuery"
+    },
+    {
+      "name": "sendTip",
+      "source": "economy",
+      "method": "POST",
+      "path": "/economy/tips",
+      "response": "TipReceipt",
+      "body": "SendTip",
+      "status": 201
+    },
+    {
+      "name": "gifts",
+      "source": "economy",
+      "method": "GET",
+      "path": "/economy/gifts",
+      "response": "GiftPage",
+      "query": "TransferQuery"
+    },
+    {
+      "name": "sendGift",
+      "source": "economy",
+      "method": "POST",
+      "path": "/economy/gifts",
+      "response": "GiftReceipt",
+      "body": "SendGift",
+      "status": 201
+    },
+    {
+      "name": "updateVoice",
+      "source": "channels",
+      "method": "PATCH",
+      "path": "/channels/:id/voice/state",
+      "response": "VoiceUpdate",
+      "body": "UpdateVoice"
+    },
+    {
+      "name": "openThread",
+      "source": "messages",
+      "method": "POST",
+      "path": "/channels/:channelId/threads",
+      "response": "Thread",
+      "body": "OpenThread",
+      "status": 201
+    },
+    {
+      "name": "threads",
+      "source": "messages",
+      "method": "GET",
+      "path": "/channels/:channelId/threads",
+      "response": "Thread[]"
+    },
+    {
+      "name": "thread",
+      "source": "messages",
+      "method": "GET",
+      "path": "/threads/:id",
+      "response": "Thread"
+    },
+    {
+      "name": "updateThread",
+      "source": "messages",
+      "method": "PATCH",
+      "path": "/threads/:id",
+      "response": "Thread",
+      "body": "EditThread"
+    },
+    {
+      "name": "removeReaction",
+      "source": "messages",
+      "method": "DELETE",
+      "path": "/messages/:id/reactions/:emoji",
+      "response": "Action"
+    },
+    {
+      "name": "operatorAccounts",
+      "source": "admin",
+      "method": "GET",
+      "path": "/admin/accounts",
+      "response": "OperatorAccounts",
+      "query": "OperatorAccountsQuery"
+    },
+    {
+      "name": "economyHistory",
+      "source": "admin",
+      "method": "GET",
+      "path": "/admin/accounts/:userId/economy",
+      "response": "EconomyHistory",
+      "query": "PageQuery"
+    },
+    {
+      "name": "changeEconomyStatus",
+      "source": "admin",
+      "method": "POST",
+      "path": "/admin/accounts/:userId/economy",
+      "response": "EconomyHistory",
+      "body": "ChangeEconomyStatus"
+    },
+    {
+      "name": "refundQueue",
+      "source": "admin",
+      "method": "GET",
+      "path": "/admin/commerce/reviews",
+      "response": "RefundQueue",
+      "query": "RefundQueueQuery"
+    },
+    {
+      "name": "refundCase",
+      "source": "admin",
+      "method": "GET",
+      "path": "/admin/commerce/reviews/:requestId",
+      "response": "RefundCaseDetail"
+    },
+    {
+      "name": "conversationReadState",
+      "source": "conversation",
+      "method": "GET",
+      "path": "/channels/:channelId/read-state",
+      "response": "ConversationReadState",
+      "query": "ReadScope"
+    },
+    {
+      "name": "markConversationRead",
+      "source": "conversation",
+      "method": "POST",
+      "path": "/channels/:channelId/read",
+      "response": "ConversationReadState",
+      "body": "MarkConversationRead"
+    },
+    {
+      "name": "editMessage",
+      "source": "messages",
+      "method": "PATCH",
+      "path": "/messages/:id",
+      "response": "Message",
+      "body": "EditMessage"
+    },
+    {
+      "name": "deleteMessage",
+      "source": "messages",
+      "method": "DELETE",
+      "path": "/messages/:id",
+      "response": "Action"
+    },
+    {
+      "name": "sendAttachment",
+      "source": "conversation",
+      "method": "POST",
+      "path": "/channels/:channelId/messages/attachments",
+      "response": "Message",
+      "body": "SendAttachment",
+      "status": 201,
+      "multipart": true
+    },
+    {
+      "name": "downloadAttachment",
+      "source": "conversation",
+      "method": "GET",
+      "path": "/channels/:channelId/messages/:messageId/attachments/:attachmentId",
+      "response": "binary"
+    },
+    {
+      "name": "blockedContacts",
+      "source": "contacts",
+      "method": "GET",
+      "path": "/friends/blocked",
+      "response": "BlockedList",
+      "query": "PageQuery"
+    },
+    {
+      "name": "blockContact",
+      "source": "contacts",
+      "method": "PUT",
+      "path": "/friends/blocked/:userId",
+      "response": "Action"
+    },
+    {
+      "name": "unblockContact",
+      "source": "contacts",
+      "method": "DELETE",
+      "path": "/friends/blocked/:userId",
+      "response": "Action"
+    },
+    {
+      "name": "cancelFriendRequest",
+      "source": "contacts",
+      "method": "DELETE",
+      "path": "/friends/sent/:id",
+      "response": "Action"
+    },
+    {
+      "name": "rentalClaims",
+      "source": "admin",
+      "method": "GET",
+      "path": "/admin/rentals/claims",
+      "response": "RentalClaimList",
+      "query": "RentalClaimQuery"
+    },
+    {
+      "name": "reviewRentalClaim",
+      "source": "admin",
+      "method": "POST",
+      "path": "/admin/rentals/claims/:claimId/review",
+      "response": "RentalReview",
+      "body": "ReviewRentalClaim"
+    },
+    {
+      "name": "rentalListings",
+      "source": "rentals",
+      "method": "GET",
+      "path": "/rentals/listings",
+      "response": "RentalListings",
+      "query": "RentalSearch"
+    },
+    {
+      "name": "rentalQuote",
+      "source": "rentals",
+      "method": "GET",
+      "path": "/rentals/listings/:listingId/quote",
+      "response": "RentalQuote",
+      "query": "RentalDuration"
+    },
+    {
+      "name": "signRental",
+      "source": "rentals",
+      "method": "POST",
+      "path": "/rentals/contracts",
+      "response": "RentalContract",
+      "body": "SignRental",
+      "status": 201
+    },
+    {
+      "name": "rentalContracts",
+      "source": "rentals",
+      "method": "GET",
+      "path": "/rentals/contracts",
+      "response": "RentalContracts",
+      "query": "RentalContractQuery"
+    },
+    {
+      "name": "rentalContract",
+      "source": "rentals",
+      "method": "GET",
+      "path": "/rentals/contracts/:contractId",
+      "response": "RentalDetails"
+    },
+    {
+      "name": "rentalUsage",
+      "source": "rentals",
+      "method": "GET",
+      "path": "/rentals/contracts/:contractId/usage",
+      "response": "RentalUsagePage",
+      "query": "PageQuery"
+    },
+    {
+      "name": "reviewRentalUsage",
+      "source": "rentals",
+      "method": "POST",
+      "path": "/rentals/contracts/:contractId/usage/:usageId/review",
+      "response": "RentalUsage",
+      "body": "ReviewRentalUsage"
+    },
+    {
+      "name": "reportRental",
+      "source": "rentals",
+      "method": "POST",
+      "path": "/rentals/contracts/:contractId/report",
+      "response": "RentalReport",
+      "body": "FileRentalReport",
+      "status": 201
+    },
+    {
+      "name": "terminateRental",
+      "source": "rentals",
+      "method": "POST",
+      "path": "/rentals/contracts/:contractId/terminate",
+      "response": "RentalContract",
+      "body": "TerminateRental"
+    },
+    {
+      "name": "changePassword",
+      "source": "auth",
+      "method": "PUT",
+      "path": "/account/password",
+      "response": "Action",
+      "body": "PasswordChange"
+    },
+    {
+      "name": "linkedIdentities",
+      "source": "auth",
+      "method": "GET",
+      "path": "/account/oauth/accounts",
+      "response": "ExternalIdentity[]"
+    },
+    {
+      "name": "unlinkIdentity",
+      "source": "auth",
+      "method": "DELETE",
+      "path": "/account/oauth/accounts/:accountId",
+      "response": "Action"
+    },
+    {
+      "name": "mySpaces",
+      "source": "spaces",
+      "method": "GET",
+      "path": "/servers",
+      "response": "MySpace[]"
+    },
+    {
+      "name": "createSpace",
+      "source": "spaces",
+      "method": "POST",
+      "path": "/servers",
+      "response": "CreatedSpace",
+      "body": "SpaceInput",
+      "status": 201
+    },
+    {
+      "name": "discoverSpaces",
+      "source": "spaces",
+      "method": "GET",
+      "path": "/servers/discover",
+      "response": "Space[]",
+      "query": "PageQuery"
+    },
+    {
+      "name": "spaceInvite",
+      "source": "spaces",
+      "method": "GET",
+      "path": "/servers/invite/:code",
+      "response": "SpacePreview"
+    },
+    {
+      "name": "spaceAccess",
+      "source": "spaces",
+      "method": "GET",
+      "path": "/servers/:id/access",
+      "response": "SpaceAccess"
+    },
+    {
+      "name": "space",
+      "source": "spaces",
+      "method": "GET",
+      "path": "/servers/:id",
+      "response": "Space"
+    },
+    {
+      "name": "updateSpace",
+      "source": "spaces",
+      "method": "PATCH",
+      "path": "/servers/:id",
+      "response": "Space",
+      "body": "SpaceInputUpdate"
+    },
+    {
+      "name": "deleteSpace",
+      "source": "spaces",
+      "method": "DELETE",
+      "path": "/servers/:id",
+      "response": "Action"
+    },
+    {
+      "name": "joinSpace",
+      "source": "spaces",
+      "method": "POST",
+      "path": "/servers/:id/join",
+      "response": "Space",
+      "body": "SpaceInvite"
+    },
+    {
+      "name": "requestSpaceAccess",
+      "source": "spaces",
+      "method": "POST",
+      "path": "/servers/:id/join-requests",
+      "response": "JoinAction"
+    },
+    {
+      "name": "reviewSpaceAccess",
+      "source": "spaces",
+      "method": "PATCH",
+      "path": "/servers/join-requests/:requestId",
+      "response": "JoinResult",
+      "body": "JoinDecision"
+    },
+    {
+      "name": "leaveSpace",
+      "source": "spaces",
+      "method": "POST",
+      "path": "/servers/:id/leave",
+      "response": "Action"
+    },
+    {
+      "name": "spaceMembers",
+      "source": "spaces",
+      "method": "GET",
+      "path": "/servers/:id/members",
+      "response": "SpaceMember[]"
+    },
+    {
+      "name": "updateSpaceMember",
+      "source": "spaces",
+      "method": "PATCH",
+      "path": "/servers/:id/members/:userId",
+      "response": "SpaceGrant",
+      "body": "SpaceMemberUpdate"
+    },
+    {
+      "name": "removeSpaceMember",
+      "source": "spaces",
+      "method": "DELETE",
+      "path": "/servers/:id/members/:userId",
+      "response": "Action"
+    },
+    {
+      "name": "rotateSpaceInvite",
+      "source": "spaces",
+      "method": "POST",
+      "path": "/servers/:id/invite/regenerate",
+      "response": "SpaceInvite"
+    },
+    {
+      "name": "createChannel",
+      "source": "channels",
+      "method": "POST",
+      "path": "/servers/:serverId/channels",
+      "response": "Channel",
+      "body": "SpaceChannelInput",
+      "status": 201
+    },
+    {
+      "name": "reorderChannels",
+      "source": "channels",
+      "method": "PATCH",
+      "path": "/servers/:serverId/channels/positions",
+      "response": "Channel[]",
+      "body": "SpaceChannelPositions"
+    },
+    {
+      "name": "archivedChannels",
+      "source": "channels",
+      "method": "GET",
+      "path": "/servers/:serverId/channels/archived",
+      "response": "Channel[]"
+    },
+    {
+      "name": "channel",
+      "source": "channels",
+      "method": "GET",
+      "path": "/channels/:id",
+      "response": "Channel"
+    },
+    {
+      "name": "channelAccess",
+      "source": "channels",
+      "method": "GET",
+      "path": "/channels/:id/access",
+      "response": "ChannelAccess"
+    },
+    {
+      "name": "updateChannel",
+      "source": "channels",
+      "method": "PATCH",
+      "path": "/channels/:id",
+      "response": "Channel",
+      "body": "SpaceChannelInputUpdate"
+    },
+    {
+      "name": "deleteChannel",
+      "source": "channels",
+      "method": "DELETE",
+      "path": "/channels/:id",
+      "response": "Action"
+    },
+    {
+      "name": "requestChannelAccess",
+      "source": "channels",
+      "method": "POST",
+      "path": "/channels/:id/join-requests",
+      "response": "JoinAction"
+    },
+    {
+      "name": "reviewChannelAccess",
+      "source": "channels",
+      "method": "PATCH",
+      "path": "/channel-join-requests/:requestId",
+      "response": "JoinResult",
+      "body": "JoinDecision"
+    },
+    {
+      "name": "channelMembers",
+      "source": "channels",
+      "method": "GET",
+      "path": "/channels/:id/members",
+      "response": "SpaceMember[]"
+    },
+    {
+      "name": "addChannelMember",
+      "source": "channels",
+      "method": "POST",
+      "path": "/channels/:id/members",
+      "response": "ChannelMemberChange",
+      "body": "User"
+    },
+    {
+      "name": "removeChannelMember",
+      "source": "channels",
+      "method": "DELETE",
+      "path": "/channels/:id/members/:userId",
+      "response": "Action"
+    },
+    {
+      "name": "archiveChannel",
+      "source": "channels",
+      "method": "POST",
+      "path": "/channels/:id/archive",
+      "response": "ChannelResult"
+    },
+    {
+      "name": "unarchiveChannel",
+      "source": "channels",
+      "method": "POST",
+      "path": "/channels/:id/unarchive",
+      "response": "ChannelResult"
+    },
+    {
+      "name": "openSupportTicket",
+      "source": "shop",
+      "method": "POST",
+      "path": "/servers/:serverId/shop/support",
+      "response": "SupportTicket",
+      "body": "SupportTicketInput",
+      "status": 201
+    },
+    {
+      "name": "setSupportBot",
+      "source": "shop",
+      "method": "PUT",
+      "path": "/servers/:serverId/shop/support/bot",
+      "response": "SupportAssignment",
+      "body": "SupportBotInput"
+    },
+    {
+      "name": "membershipInvites",
+      "source": "invitations",
+      "method": "GET",
+      "path": "/invite-codes",
+      "response": "MembershipInvite[]",
+      "query": "PageQuery"
+    },
+    {
+      "name": "issueMembershipInvites",
+      "source": "invitations",
+      "method": "POST",
+      "path": "/invite-codes",
+      "response": "MembershipInvite[]",
+      "body": "IssueInvites",
+      "status": 201
+    },
+    {
+      "name": "deactivateMembershipInvite",
+      "source": "invitations",
+      "method": "PATCH",
+      "path": "/invite-codes/:id/deactivate",
+      "response": "MembershipInvite"
+    },
+    {
+      "name": "deleteMembershipInvite",
+      "source": "invitations",
+      "method": "DELETE",
+      "path": "/invite-codes/:id",
+      "response": "Action"
+    },
+    {
+      "name": "taskCenter",
+      "source": "tasks",
+      "method": "GET",
+      "path": "/tasks",
+      "response": "TaskCenter"
+    },
+    {
+      "name": "claimTask",
+      "source": "tasks",
+      "method": "POST",
+      "path": "/tasks/:taskKey/claim",
+      "response": "TaskClaimResult"
+    },
+    {
+      "name": "referralSummary",
+      "source": "tasks",
+      "method": "GET",
+      "path": "/tasks/referral-summary",
+      "response": "ReferralTotals"
+    },
+    {
+      "name": "campaignRewards",
+      "source": "tasks",
+      "method": "GET",
+      "path": "/tasks/rewards",
+      "response": "CampaignReward[]",
+      "query": "PageQuery"
+    },
+    {
+      "name": "uploadAvatar",
+      "source": "avatars",
+      "method": "POST",
+      "path": "/account/avatar",
+      "response": "Avatar",
+      "body": "AvatarUpload",
+      "status": 201,
+      "multipart": true
+    },
+    {
+      "name": "oauthApps",
+      "source": "oauth",
+      "method": "GET",
+      "path": "/oauth/apps",
+      "response": "OAuthApp[]"
+    },
+    {
+      "name": "createOauthApp",
+      "source": "oauth",
+      "method": "POST",
+      "path": "/oauth/apps",
+      "response": "OAuthRegistration",
+      "body": "OAuthAppInput",
+      "status": 201
+    },
+    {
+      "name": "updateOauthApp",
+      "source": "oauth",
+      "method": "PATCH",
+      "path": "/oauth/apps/:appId",
+      "response": "OAuthApp",
+      "body": "OAuthUpdate"
+    },
+    {
+      "name": "resetOauthSecret",
+      "source": "oauth",
+      "method": "POST",
+      "path": "/oauth/apps/:appId/reset-secret",
+      "response": "OAuthNewSecret"
+    },
+    {
+      "name": "deleteOauthApp",
+      "source": "oauth",
+      "method": "DELETE",
+      "path": "/oauth/apps/:appId",
+      "response": "Action"
+    },
+    {
+      "name": "oauthPrompt",
+      "source": "oauth",
+      "method": "GET",
+      "path": "/oauth/authorize",
+      "response": "OAuthPrompt",
+      "query": "OAuthAuthorizationQuery"
+    },
+    {
+      "name": "approveOauth",
+      "source": "oauth",
+      "method": "POST",
+      "path": "/oauth/authorize",
+      "response": "OAuthRedirect",
+      "body": "OAuthApproval"
+    },
+    {
+      "name": "reuseOauthConsent",
+      "source": "oauth",
+      "method": "POST",
+      "path": "/oauth/authorize/silent",
+      "response": "OAuthRedirect",
+      "body": "OAuthApproval"
+    },
+    {
+      "name": "oauthConsents",
+      "source": "oauth",
+      "method": "GET",
+      "path": "/oauth/consents",
+      "response": "OAuthConsent[]"
+    },
+    {
+      "name": "revokeOauthConsent",
+      "source": "oauth",
+      "method": "POST",
+      "path": "/oauth/revoke",
+      "response": "Action",
+      "body": "OAuthRevocation"
+    },
+    {
+      "name": "listBots",
+      "source": "bots",
+      "method": "GET",
+      "path": "/bots",
+      "response": "OwnedBot[]"
+    },
+    {
+      "name": "createBot",
+      "source": "bots",
+      "method": "POST",
+      "path": "/bots",
+      "response": "OwnedBot",
+      "body": "BotCreate",
+      "status": 201
+    },
+    {
+      "name": "getBot",
+      "source": "bots",
+      "method": "GET",
+      "path": "/bots/:id",
+      "response": "OwnedBot"
+    },
+    {
+      "name": "updateBot",
+      "source": "bots",
+      "method": "PATCH",
+      "path": "/bots/:id",
+      "response": "OwnedBot",
+      "body": "BotUpdate"
+    },
+    {
+      "name": "deleteBot",
+      "source": "bots",
+      "method": "DELETE",
+      "path": "/bots/:id",
+      "response": "Action"
+    },
+    {
+      "name": "addSpaceBots",
+      "source": "spaces",
+      "method": "POST",
+      "path": "/servers/:id/bots",
+      "response": "BotInstallation",
+      "body": "InstallBots"
+    },
+    {
+      "name": "entitlementByOrder",
+      "source": "shop",
+      "method": "GET",
+      "path": "/entitlements/by-order/:orderId",
+      "response": "Entitlement"
+    },
+    {
+      "name": "entitlementPeriods",
+      "source": "shop",
+      "method": "GET",
+      "path": "/entitlements/:entitlementId/periods",
+      "response": "EntitlementPeriod[]",
+      "query": "PageQuery"
+    },
+    {
+      "name": "accountAccessHistory",
+      "source": "admin",
+      "method": "GET",
+      "path": "/admin/accounts/:userId/access",
+      "response": "AccountAccessHistory",
+      "query": "PageQuery"
+    },
+    {
+      "name": "changeAccountAccess",
+      "source": "admin",
+      "method": "POST",
+      "path": "/admin/accounts/:userId/access",
+      "response": "AccountAccessHistory",
+      "body": "ChangeAccountAccess"
+    },
+    {
+      "name": "contentSubscriptions",
+      "source": "feed",
+      "method": "GET",
+      "path": "/content-subscriptions",
+      "response": "FeedSubscription[]",
+      "query": "FeedSubscriptionQuery"
+    },
+    {
+      "name": "feedPreferences",
+      "source": "feed",
+      "method": "GET",
+      "path": "/content-subscriptions/defaults",
+      "response": "FeedPreferences"
+    },
+    {
+      "name": "updateFeedPreferences",
+      "source": "feed",
+      "method": "PATCH",
+      "path": "/content-subscriptions/defaults",
+      "response": "FeedPreferences",
+      "body": "FeedPreferencesUpdate"
+    },
+    {
+      "name": "channelSubscription",
+      "source": "feed",
+      "method": "GET",
+      "path": "/channels/:channelId/content-subscription",
+      "response": "FeedSubscription"
+    },
+    {
+      "name": "subscribeChannel",
+      "source": "feed",
+      "method": "POST",
+      "path": "/channels/:channelId/content-subscription",
+      "response": "FeedSubscription",
+      "status": 201
+    },
+    {
+      "name": "updateContentSubscription",
+      "source": "feed",
+      "method": "PATCH",
+      "path": "/content-subscriptions/:contentSubscriptionId",
+      "response": "FeedSubscription",
+      "body": "FeedSubscriptionUpdate"
+    },
+    {
+      "name": "pauseContentSubscription",
+      "source": "feed",
+      "method": "DELETE",
+      "path": "/content-subscriptions/:contentSubscriptionId",
+      "response": "FeedSubscriptionPaused"
+    },
+    {
+      "name": "contentFeed",
+      "source": "feed",
+      "method": "GET",
+      "path": "/content-feed",
+      "response": "FeedPage",
+      "query": "FeedQuery"
+    },
+    {
+      "name": "recordContentEvent",
+      "source": "feed",
+      "method": "POST",
+      "path": "/content-feed/:feedItemId/events",
+      "response": "FeedEvent",
+      "body": "FeedEventInput"
+    },
+    {
+      "name": "markContentRead",
+      "source": "feed",
+      "method": "POST",
+      "path": "/content-feed/read-scope",
+      "response": "FeedReadCount",
+      "body": "FeedReadScope"
+    },
+    {
+      "name": "projectInvitations",
+      "source": "projectInvitations",
+      "method": "GET",
+      "path": "/project-invitations",
+      "response": "ProjectInvitationPage",
+      "query": "ProjectInvitationQuery"
+    },
+    {
+      "name": "inviteToProject",
+      "source": "projectInvitations",
+      "method": "POST",
+      "path": "/project-invitations",
+      "response": "ProjectInvitation",
+      "body": "InviteToProject",
+      "status": 201
+    },
+    {
+      "name": "decideProjectInvitation",
+      "source": "projectInvitations",
+      "method": "POST",
+      "path": "/project-invitations/:id/decision",
+      "response": "ProjectInvitation",
+      "body": "ProjectInvitationDecision"
+    },
+    {
+      "name": "discoveryFeed",
+      "source": "discovery",
+      "method": "GET",
+      "path": "/discover/feed",
+      "response": "DirectoryPage",
+      "query": "DiscoveryQuery"
+    },
+    {
+      "name": "searchDirectory",
+      "source": "discovery",
+      "method": "GET",
+      "path": "/discover/search",
+      "response": "DirectoryPage",
+      "query": "DiscoveryQuery"
+    },
+    {
+      "name": "marketplace",
+      "source": "discovery",
+      "method": "GET",
+      "path": "/discover/business",
+      "response": "Marketplace",
+      "query": "MarketSearch"
+    },
+    {
+      "name": "marketplaceProducts",
+      "source": "discovery",
+      "method": "GET",
+      "path": "/discover/marketplace/products",
+      "response": "MarketProducts",
+      "query": "MarketFilter"
+    },
+    {
+      "name": "marketplaceCategories",
+      "source": "discovery",
+      "method": "GET",
+      "path": "/discover/marketplace/categories",
+      "response": "MarketCategories",
+      "query": "MarketSearch"
+    },
+    {
+      "name": "reviewUnsettledOrders",
+      "source": "admin",
+      "method": "GET",
+      "path": "/admin/commerce/orders/review",
+      "response": "OrderReviewPage",
+      "query": "OrderReviewQuery"
+    },
+    {
+      "name": "getBotCredentialStatus",
+      "source": "bots",
+      "method": "GET",
+      "path": "/bots/:id/token",
+      "response": "BotCredentialStatus"
+    },
+    {
+      "name": "rotateBotCredential",
+      "source": "bots",
+      "method": "POST",
+      "path": "/bots/:id/token",
+      "response": "BotCredential"
+    },
+    {
+      "name": "revokeBotCredential",
+      "source": "bots",
+      "method": "DELETE",
+      "path": "/bots/:id/token",
+      "response": "Action"
+    },
+    {
+      "name": "searchMessages",
+      "source": "messageSearch",
+      "method": "GET",
+      "path": "/search/messages",
+      "response": "MessagePage",
+      "query": "MessageSearchQuery"
+    },
+    {
+      "name": "pinMessage",
+      "source": "messages",
+      "method": "PUT",
+      "path": "/channels/:channelId/pins/:messageId",
+      "response": "Message"
+    },
+    {
+      "name": "unpinMessage",
+      "source": "messages",
+      "method": "DELETE",
+      "path": "/channels/:channelId/pins/:messageId",
+      "response": "Message"
+    },
+    {
+      "name": "pinnedMessages",
+      "source": "messages",
+      "method": "GET",
+      "path": "/channels/:channelId/pins",
+      "response": "MessagePage",
+      "query": "PageQuery"
+    },
+    {
+      "name": "rentalListing",
+      "source": "rentals",
+      "method": "GET",
+      "path": "/rentals/listings/:listingId",
+      "response": "RentalOffer"
+    },
+    {
+      "name": "myRentalListings",
+      "source": "rentals",
+      "method": "GET",
+      "path": "/rentals/my-listings",
+      "response": "OwnedRentalListings",
+      "query": "PageQuery"
+    },
+    {
+      "name": "createRentalListing",
+      "source": "rentals",
+      "method": "POST",
+      "path": "/rentals/listings",
+      "response": "OwnedRentalListing",
+      "body": "CreateRentalListing",
+      "status": 201
+    },
+    {
+      "name": "updateRentalListing",
+      "source": "rentals",
+      "method": "PUT",
+      "path": "/rentals/listings/:listingId",
+      "response": "OwnedRentalListing",
+      "body": "UpdateRentalListing"
+    },
+    {
+      "name": "deleteRentalListing",
+      "source": "rentals",
+      "method": "DELETE",
+      "path": "/rentals/listings/:listingId",
+      "response": "Action"
+    },
+    {
+      "name": "buyMessageCard",
+      "source": "shop",
+      "method": "POST",
+      "path": "/messages/:messageId/commerce-cards/:cardId/purchase",
+      "response": "Purchase",
+      "body": "BuyMessageCard",
+      "status": 201
+    },
+    {
+      "name": "refundRequests",
+      "source": "shop",
+      "method": "GET",
+      "path": "/entitlements/:entitlementId/refund-requests",
+      "response": "RefundProgressPage",
+      "query": "PageQuery"
+    },
+    {
+      "name": "commerceCards",
+      "source": "shop",
+      "method": "GET",
+      "path": "/commerce/product-picker",
+      "response": "CardChoices",
+      "query": "CardQuery"
+    },
+    {
+      "name": "listBotPolicies",
+      "source": "bots",
+      "method": "GET",
+      "path": "/bots/:id/policies",
+      "response": "BotPolicy[]",
+      "query": "BotPolicyQuery"
+    },
+    {
+      "name": "getEffectiveBotPolicy",
+      "source": "bots",
+      "method": "GET",
+      "path": "/bots/:id/policies/effective/:channelId",
+      "response": "BotPolicy"
+    },
+    {
+      "name": "updateBotPolicies",
+      "source": "bots",
+      "method": "PATCH",
+      "path": "/bots/:id/policies",
+      "response": "BotPolicy[]",
+      "body": "BotPolicyChanges"
+    },
+    {
+      "name": "deleteBotPolicy",
+      "source": "bots",
+      "method": "DELETE",
+      "path": "/bots/:id/policies/:policyId",
+      "response": "Action"
+    },
+    {
+      "name": "getBotChatAccess",
+      "source": "bots",
+      "method": "GET",
+      "path": "/bots/:id/chat-access",
+      "response": "BotChatAccess"
+    },
+    {
+      "name": "listProductReviews",
+      "source": "shop",
+      "method": "GET",
+      "path": "/products/:productId/reviews",
+      "response": "ProductReviewPage",
+      "query": "PageQuery"
+    },
+    {
+      "name": "listOrderReviews",
+      "source": "shop",
+      "method": "GET",
+      "path": "/orders/:orderId/reviews",
+      "response": "ProductReview[]"
+    },
+    {
+      "name": "createReview",
+      "source": "shop",
+      "method": "POST",
+      "path": "/orders/:orderId/reviews",
+      "response": "ProductReview",
+      "body": "CreateReview",
+      "status": 201
+    },
+    {
+      "name": "replyToReview",
+      "source": "shop",
+      "method": "PUT",
+      "path": "/shops/:shopId/reviews/:reviewId/reply",
+      "response": "ProductReview",
+      "body": "ReviewReply"
+    }
+  ],
+  "events": {
+    "watchConversation": {
+      "name": "conversation:watch",
+      "input": "ConversationWatch",
+      "ack": "Action"
+    },
+    "conversationChanged": {
+      "name": "conversation:changed",
+      "output": "ConversationSignal"
+    },
+    "notificationChanged": {
+      "name": "notification:changed",
+      "output": "empty"
+    },
+    "projectChanged": {
+      "name": "project:changed",
+      "output": "empty"
+    },
+    "turnChanged": {
+      "name": "turn:changed",
+      "output": "empty"
+    },
+    "projectWatch": {
+      "name": "project:watch",
+      "input": "WatchedProject?"
+    },
+    "projectTyping": {
+      "name": "project:typing",
+      "input": "WatchedProject",
+      "output": "ProjectTyping"
+    },
+    "sessionRevoked": {
+      "name": "auth:session-revoked",
+      "output": "SessionRevocation"
+    }
+  }
+}

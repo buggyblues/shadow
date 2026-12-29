@@ -11,29 +11,32 @@ describe('S06/C01 order list status tabs request', () => {
 
   it('切换状态标签应附带 status 查询参数', async () => {
     fetchApiMock.mockImplementation((path: string) => {
-      if (String(path).includes('/shop/orders')) {
-        return Promise.resolve([
-          {
-            id: 'o1',
-            orderNo: 'NO1000',
-            shopId: 's1',
-            buyerId: 'u1',
-            status: 'pending',
-            totalAmount: 10,
-            currency: 'CNY',
-            createdAt: '2026-01-01T00:00:00.000Z',
-            items: [
-              {
-                id: 'i1',
-                productId: 'p1',
-                productName: '商品A',
-                specValues: [],
-                price: 10,
-                quantity: 1,
-              },
-            ],
-          },
-        ])
+      if (String(path).includes('/api/orders?shopId=s1')) {
+        return Promise.resolve({
+          items: [
+            {
+              id: 'o1',
+              orderNo: 'NO1000',
+              shopId: 's1',
+              buyerId: 'u1',
+              status: 'pending',
+              totalAmount: 10,
+              currency: 'CNY',
+              createdAt: '2026-01-01T00:00:00.000Z',
+              items: [
+                {
+                  id: 'i1',
+                  productId: 'p1',
+                  productName: '商品A',
+                  specValues: [],
+                  price: 10,
+                  quantity: 1,
+                },
+              ],
+            },
+          ],
+          nextOffset: null,
+        })
       }
       return Promise.resolve({})
     })
@@ -44,7 +47,7 @@ describe('S06/C01 order list status tabs request', () => {
 
     await waitFor(() => {
       const hasStatusReq = fetchApiMock.mock.calls.some((c) =>
-        String(c[0]).includes('/shop/orders?status=pending'),
+        String(c[0]).includes('/api/orders?shopId=s1&status=pending'),
       )
       expect(hasStatusReq).toBe(true)
     })

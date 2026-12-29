@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context, Next } from 'hono'
-import { getRedisClient } from '../lib/redis'
+import { getRedisClient } from '../infrastructure/redis'
 
 type RateLimitBucket = {
   count: number
@@ -17,6 +17,16 @@ type RateLimitOptions = {
 }
 
 const fallbackBuckets = new Map<string, RateLimitBucket>()
+let nextCleanup = 0
+// Set the TTL in the same command. A process stopping between INCR and EXPIRE
+// used to leave a permanent lockout. Repair unbounded legacy counters too.
+const incrementWindow = `local count=redis.call('INCR',KEYS[1])
+local ttl=redis.call('PTTL',KEYS[1])
+if ttl<0 then
+  ttl=tonumber(ARGV[1])
+  redis.call('PEXPIRE',KEYS[1],ttl)
+end
+return {count,ttl}`
 let cachedDisableRateLimits: boolean | null = null
 let disableRateLimitsReadPromise: Promise<boolean> | null = null
 
@@ -86,6 +96,10 @@ function getClientIp(c: Context) {
 
 function fallbackIncrement(key: string, windowMs: number) {
   const now = Date.now()
+  if (now >= nextCleanup) {
+    for (const [id, value] of fallbackBuckets) if (value.resetAt <= now) fallbackBuckets.delete(id)
+    nextCleanup = now + 60000
+  }
   const bucket = fallbackBuckets.get(key)
   if (!bucket || bucket.resetAt <= now) {
     const next = { count: 1, resetAt: now + windowMs }
@@ -100,15 +114,13 @@ async function incrementRateLimit(key: string, windowMs: number) {
   if (process.env.REDIS_URL) {
     const redis = await getRedisClient()
     if (redis) {
-      const count = await redis.incr(key)
-      if (count === 1) {
-        await redis.expire(key, Math.ceil(windowMs / 1000))
-      }
-      const ttl = await redis.ttl(key)
-      return {
-        count,
-        resetAt: Date.now() + Math.max(ttl, 1) * 1000,
-      }
+      const result = await redis.eval(incrementWindow, {
+        keys: [key],
+        arguments: [String(windowMs)],
+      })
+      if (!Array.isArray(result) || typeof result[0] !== 'number' || typeof result[1] !== 'number')
+        throw Error('Invalid rate limit state')
+      return { count: result[0], resetAt: Date.now() + result[1] }
     }
   }
 
@@ -124,7 +136,11 @@ export function createRateLimitMiddleware(options: RateLimitOptions) {
 
     const identity = options.keyGenerator?.(c) ?? getClientIp(c)
     const key = `rate:${options.namespace}:${identity}`
-    const bucket = await incrementRateLimit(key, options.windowMs)
+    const bucket = await incrementRateLimit(key, options.windowMs).catch(() => null)
+    if (!bucket) {
+      c.header('Retry-After', '3')
+      return c.json({ ok: false, code: 'RATE_LIMIT_UNAVAILABLE' }, 503)
+    }
     const retryAfterSeconds = Math.max(1, Math.ceil((bucket.resetAt - Date.now()) / 1000))
 
     c.header('X-RateLimit-Limit', String(options.limit))

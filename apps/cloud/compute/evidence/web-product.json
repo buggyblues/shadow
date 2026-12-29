@@ -1,0 +1,1 @@
+{"appRollback": true, "bothReadyMs": 747, "failedUpdateKeepsTraffic": true, "memoryAfterReplace": true, "noComputerRequired": true, "oneCommit": true, "principalIsolation": true, "realHttpAcrossReleases": true, "runtime": "runc", "sameKeyWriters": 8, "scopedLogs": true, "sessionIsolation": true, "stoppedRejectsNewMessages": true, "test": "hosting", "versions": 4}

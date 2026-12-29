@@ -1,0 +1,38 @@
+#!/bin/sh
+# A minimized window no longer has a visible surface. Use WM_STATE to distinguish
+# it from hidden GTK utility windows and activate it instead of launching a copy.
+set -eu
+if [ -n "${NINOID_DOCK_NOFILE:-}" ]; then
+    ulimit -Sn "$NINOID_DOCK_NOFILE"
+    unset NINOID_DOCK_NOFILE
+fi
+folder=/work
+if [ "${NINOID_DRIVE:-}" = 1 ]; then folder=/projects; fi
+case "$1" in
+    apps)
+        class=Xfce4-appfinder
+        export XDG_CONFIG_DIRS=/opt/desktop XDG_MENU_PREFIX=xfce-
+        set -- xfce4-appfinder --disable-server ;;
+    folder)
+        # Nautilus resolves the URI so a trash window is never mistaken for /work.
+        exec nautilus "$folder" ;;
+    trash) exec nautilus trash:/// ;;
+    term)
+        class=Xfce4-terminal
+        set -- xfce4-terminal --disable-server --title='Ninoid · 终端' \
+            --dynamic-title-mode=none --geometry=76x17+72+176 \
+            --working-directory="$folder" --execute /bin/bash --rcfile /opt/desktop/terminal.bash ;;
+    edit)
+        class=Mousepad
+        set -- mousepad ;;
+    browser)
+        class=Chromium
+        set -- /usr/local/bin/browser ;;
+    *) exit 1 ;;
+esac
+for id in $(xdotool search --class "^$class$" 2>/dev/null); do
+    if xprop -id "$id" WM_STATE 2>/dev/null | grep -q 'WM_STATE(WM_STATE)'; then
+        xdotool windowactivate "$id" && exit 0
+    fi
+done
+exec "$@"

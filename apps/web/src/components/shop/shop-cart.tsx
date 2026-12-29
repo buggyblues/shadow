@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { changeQuantity, checkoutCart } from '../../lib/shop-api'
 import { fetchApi } from '../../lib/api'
 import {
   type CommerceDeliveryEntitlement,
@@ -23,10 +24,6 @@ import {
 } from '../../lib/commerce-delivery'
 import { showToast } from '../../lib/toast'
 import { PriceDisplay } from './ui/currency'
-
-function createIdempotencyKey(prefix: string) {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`
-}
 
 interface CartItem {
   id: string
@@ -61,9 +58,6 @@ export function ShopCart({ serverId, onCheckout }: ShopCartProps) {
     queryFn: () => fetchApi<CartItem[]>(`/api/servers/${serverId}/shop/cart`),
   })
 
-  // Ensure default full selection if cart is first loaded and no changes made yet
-  // We'll leave it as user-driven for now
-
   const removeItem = useMutation({
     mutationFn: (itemId: string) =>
       fetchApi(`/api/servers/${serverId}/shop/cart/${itemId}`, { method: 'DELETE' }),
@@ -79,21 +73,14 @@ export function ShopCart({ serverId, onCheckout }: ShopCartProps) {
   })
 
   const updateQty = useMutation({
-    mutationFn: (data: { productId: string; skuId?: string; quantity: number }) =>
-      fetchApi(`/api/servers/${serverId}/shop/cart`, {
-        method: 'POST',
-        body: JSON.stringify(data),
-      }),
+    mutationFn: ({ itemId, quantity }: { itemId: string; quantity: number }) =>
+      changeQuantity(serverId, itemId, quantity),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['shop-cart', serverId] }),
     onError: (err: Error) => showToast(err.message || t('shop.updateQuantityFailed'), 'error'),
   })
 
   const placeOrder = useMutation({
-    mutationFn: (items: Array<{ productId: string; skuId?: string; quantity: number }>) =>
-      fetchApi<CommercePurchaseOrder>(`/api/servers/${serverId}/shop/orders`, {
-        method: 'POST',
-        body: JSON.stringify({ items, idempotencyKey: createIdempotencyKey('shop-order') }),
-      }),
+    mutationFn: checkoutCart,
     onSuccess: async (data) => {
       queryClient.invalidateQueries({ queryKey: ['shop-cart', serverId] })
       queryClient.invalidateQueries({ queryKey: ['shop-orders', serverId] })
@@ -148,12 +135,7 @@ export function ShopCart({ serverId, onCheckout }: ShopCartProps) {
 
   const handleCheckout = () => {
     if (selectedItems.length === 0) return
-    const items = selectedItems.map((item) => ({
-      productId: item.productId,
-      ...(item.skuId ? { skuId: item.skuId } : {}),
-      quantity: item.quantity,
-    }))
-    placeOrder.mutate(items)
+    placeOrder.mutate(selectedItems)
   }
 
   if (checkoutResult) {
@@ -320,8 +302,7 @@ export function ShopCart({ serverId, onCheckout }: ShopCartProps) {
                         type="button"
                         onClick={() =>
                           updateQty.mutate({
-                            productId: item.productId,
-                            skuId: item.skuId ?? undefined,
+                            itemId: item.id,
                             quantity: Math.max(1, item.quantity - 1),
                           })
                         }
@@ -336,8 +317,7 @@ export function ShopCart({ serverId, onCheckout }: ShopCartProps) {
                         type="button"
                         onClick={() =>
                           updateQty.mutate({
-                            productId: item.productId,
-                            skuId: item.skuId ?? undefined,
+                            itemId: item.id,
                             quantity: Math.min(99, item.quantity + 1),
                           })
                         }

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { AuthUseCase } from '../src/usecases/auth.usecase'
+import { BotService } from '../src/modules/agents/services/bot.service'
+import { AuthUseCase } from '../src/modules/identity/usecases/auth.usecase'
 
-vi.mock('../src/lib/redis', () => ({
+vi.mock('../src/infrastructure/redis', () => ({
   getRedisClient: vi.fn().mockResolvedValue(null),
   presenceKeys: {
     onlineSockets: (userId: string) => `presence:${userId}`,
@@ -38,8 +39,8 @@ function createUseCase() {
       'bot-private',
       {
         id: 'bot-private',
-        username: 'private-buddy',
-        displayName: 'Private Buddy',
+        username: 'private-bot',
+        displayName: 'Private Bot',
         avatarUrl: null,
         isBot: true,
         status: 'offline',
@@ -50,8 +51,8 @@ function createUseCase() {
       'bot-shareable',
       {
         id: 'bot-shareable',
-        username: 'shareable-buddy',
-        displayName: 'Shareable Buddy',
+        username: 'shareable-bot',
+        displayName: 'Shareable Bot',
         avatarUrl: null,
         isBot: true,
         status: 'offline',
@@ -66,7 +67,7 @@ function createUseCase() {
       ownerId: 'owner-1',
       status: 'running',
       totalOnlineSeconds: 10,
-      config: { buddyMode: 'private', description: 'private' },
+      config: { botMode: 'private', description: 'private' },
     },
     {
       id: 'agent-shareable',
@@ -74,23 +75,23 @@ function createUseCase() {
       ownerId: 'owner-1',
       status: 'running',
       totalOnlineSeconds: 20,
-      config: { buddyMode: 'shareable', description: 'shareable' },
+      config: { botMode: 'shareable', description: 'shareable' },
     },
   ]
 
+  const userDao = {
+    findById: vi.fn(async (id: string) => users.get(id) ?? null),
+    contactProfiles: vi.fn(async (ids: string[]) => [...new Set(ids)].map((id) => users.get(id))),
+  }
+  const agentDao = {
+    findByUserId: vi.fn(async (id: string) => agents.find((agent) => agent.userId === id) ?? null),
+    findByOwnerId: vi.fn(async (id: string) => agents.filter((agent) => agent.ownerId === id)),
+  }
   const useCase = new AuthUseCase({
     accessService: {},
-    userDao: {
-      findById: vi.fn(async (id: string) => users.get(id) ?? null),
-    },
-    agentDao: {
-      findByUserId: vi.fn(
-        async (userId: string) => agents.find((agent) => agent.userId === userId) ?? null,
-      ),
-      findByOwnerId: vi.fn(async (ownerId: string) =>
-        agents.filter((agent) => agent.ownerId === ownerId),
-      ),
-    },
+    userDao,
+    agentDao,
+    botService: new BotService({ agentDao, userDao } as never),
     serverDao: {},
     mediaService: {
       resolveAvatarUrl: (value: string | null) => value,
@@ -100,11 +101,11 @@ function createUseCase() {
     taskCenterService: {},
   } as never)
 
-  return { useCase }
+  return { useCase, userDao }
 }
 
-describe('AuthUseCase public profile Buddy privacy', () => {
-  it('does not expose a private Buddy profile to non-owners', async () => {
+describe('AuthUseCase public profile Bot privacy', () => {
+  it('does not expose a private Bot profile to non-owners', async () => {
     const { useCase } = createUseCase()
 
     const profile = await useCase.getUserPublicProfile(
@@ -115,7 +116,7 @@ describe('AuthUseCase public profile Buddy privacy', () => {
     expect(profile).toBeNull()
   })
 
-  it('filters private Buddies from another user public profile', async () => {
+  it('filters private Bots from another user public profile', async () => {
     const { useCase } = createUseCase()
 
     const profile = await useCase.getUserPublicProfile(
@@ -123,18 +124,20 @@ describe('AuthUseCase public profile Buddy privacy', () => {
       'owner-1',
     )
 
-    expect(profile?.ownedAgents.map((agent) => agent.userId)).toEqual(['bot-shareable'])
+    expect(profile?.ownedBots.map((agent) => agent.userId)).toEqual(['bot-shareable'])
   })
 
-  it('keeps private Buddies visible to the owner', async () => {
-    const { useCase } = createUseCase()
+  it('keeps private Bots visible to the owner', async () => {
+    const { useCase, userDao } = createUseCase()
 
     const profile = await useCase.getUserPublicProfile(
       { kind: 'user', userId: 'owner-1', authMethod: 'jwt', scopes: [] },
       'owner-1',
     )
 
-    expect(profile?.ownedAgents.map((agent) => agent.userId).sort()).toEqual([
+    expect(userDao.contactProfiles).toHaveBeenCalledOnce()
+    expect(userDao.findById).toHaveBeenCalledOnce()
+    expect(profile?.ownedBots.map((agent) => agent.userId).sort()).toEqual([
       'bot-private',
       'bot-shareable',
     ])

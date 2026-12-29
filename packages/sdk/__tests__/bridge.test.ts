@@ -131,6 +131,9 @@ describe('ShadowBridge', () => {
     await expect(request).resolves.toEqual({
       capabilities: ['channel.open', 'workspace.open', 'oauth.authorize', 'route.navigate'],
     })
+    expect(ShadowBridge.openChannelRequestType).toBe('shadow.space-app.channel.open.request')
+    expect(bridge).not.toHaveProperty('openBotCreator')
+    expect(bridge).not.toHaveProperty('openCopilot')
     expect(ShadowBridge).not.toHaveProperty('ensureChannelRequestType')
     expect(ShadowBridge).not.toHaveProperty('createPollRequestType')
   })
@@ -175,6 +178,43 @@ describe('ShadowBridge', () => {
     expect(new Headers(fetchMock.mock.calls[1]?.[1]?.headers).get('x-shadow-space-app-csrf')).toBe(
       'csrf-token',
     )
+  })
+
+  it('requests Bot permissions through the app session with CSRF protection', async () => {
+    const fixture = createBridgeWindow()
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ ok: true, csrfToken: 'csrf-token' }))
+      .mockResolvedValueOnce(Response.json({ granted: true }))
+    const client = createShadowSpaceAppClient({
+      appKey: 'travel',
+      fetch: fetchMock,
+      windowRef: fixture.win,
+    })
+    const grant = client.ensureBotGrant({
+      botId: 'agent-1',
+      permissions: ['travel.trips:read'],
+    })
+    const refresh = fixture.posted.find(
+      (entry) => entry.message.type === ShadowBridge.refreshLaunchRequestType,
+    )?.message
+    fixture.respond({
+      type: ShadowBridge.refreshLaunchResponseType,
+      requestId: refresh?.requestId,
+      ok: true,
+      result: { launchToken: launchToken('team', 'travel'), expiresIn: 600 },
+    })
+    await expect(grant).resolves.toEqual({ granted: true })
+    const [url, request] = fetchMock.mock.calls[1] ?? []
+    expect(url).toBe('/api/shadow/bot-grants/ensure')
+    expect(request?.method).toBe('POST')
+    expect(JSON.parse(String(request?.body))).toEqual({
+      botId: 'agent-1',
+      permissions: ['travel.trips:read'],
+    })
+    const headers = new Headers(request?.headers)
+    expect(headers.get('x-shadow-space-app-csrf')).toBe('csrf-token')
+    expect(headers.has('authorization')).toBe(false)
   })
 
   it('rejects a refreshed launch token for another app', async () => {

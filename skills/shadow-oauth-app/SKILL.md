@@ -13,7 +13,7 @@ Use this skill when integrating a third-party app with Shadow OAuth or preparing
 
 - Use Authorization Code flow only. Keep `client_secret` server-side.
 - Register exact redirect URIs and card origins in the Shadow OAuth App before testing.
-- Request the narrowest scopes needed: start with `user:read`, then add `servers:read`, `channels:read`, `messages:*`, `workspaces:*`, or `buddies:*` as needed.
+- Request the narrowest scopes needed: start with `user:read`, then add `servers:read`, `channels:read`, `messages:*`, `workspaces:*`, or `bots:*` as needed.
 - For commerce integrations, add `commerce:read` only when checking a user's purchased app
   entitlement and `commerce:write` only when redeeming or consuming one.
 - Treat iframe card access as app-scoped. The card page should not receive a full Shadow user token.

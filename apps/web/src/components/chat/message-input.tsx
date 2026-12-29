@@ -1,17 +1,15 @@
+import type { ShadowChannelSlashCommand as SlashCommand } from '@shadowob/sdk'
 import type {
-  BuddyInboxViewMode,
   CommerceProductCard,
   MentionSuggestion,
   MentionSuggestionTrigger,
   MessageMention,
-  TaskMessageCardTag,
 } from '@shadowob/shared'
 import { assignMentionRanges, canonicalMentionToken } from '@shadowob/shared'
 import {
   Button,
   cn,
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -31,17 +29,12 @@ import {
   ArrowUp,
   AtSign,
   BarChart3,
-  Check,
-  ChevronDown,
   Command as CommandIcon,
   FileText,
-  Flag,
   FolderOpen,
   Hash,
   Image as ImageIcon,
-  ListTodo,
   Loader2,
-  type LucideIcon,
   MessageSquare,
   Mic,
   Plus,
@@ -50,7 +43,6 @@ import {
   ShoppingBag,
   Smile,
   Sparkles,
-  Tag,
   X,
 } from 'lucide-react'
 import {
@@ -89,9 +81,6 @@ interface MessageInputProps {
   messageMetadata?: Record<string, unknown>
   externalFiles?: File[]
   onExternalFilesConsumed?: () => void
-  enableTaskCards?: boolean
-  inboxViewMode?: BuddyInboxViewMode
-  onInboxViewModeChange?: (mode: BuddyInboxViewMode) => void
   onMessageSent?: (message: Record<string, unknown>) => void
   stackedControls?: boolean
   compactComposer?: boolean
@@ -257,11 +246,6 @@ function formatVoiceDuration(durationMs: number) {
   return `${minutes}:${seconds.toString().padStart(2, '0')}`
 }
 
-const RECORDING_PREVIEW_PEAKS = [
-  22, 38, 18, 44, 72, 32, 86, 58, 30, 66, 48, 26, 54, 36, 24, 42, 28, 34, 30, 38, 26, 32, 28, 34,
-  26, 30, 24, 28,
-]
-
 const RECORDING_VIEW_BARS = Array.from({ length: 38 }, (_, index) => {
   const center = 18.5
   const distanceFromCenter = Math.abs(center - index)
@@ -283,17 +267,6 @@ function composerViewClass(active: boolean) {
       ? 'pointer-events-auto visible translate-y-0 scale-100 opacity-100'
       : 'pointer-events-none invisible translate-y-2 scale-[0.98] opacity-0',
   )
-}
-
-interface SlashCommand {
-  name: string
-  description?: string
-  aliases?: string[]
-  packId?: string
-  agentId: string
-  buddyUserId: string
-  buddyUsername: string
-  buddyDisplayName?: string | null
 }
 
 interface CommerceProductPickerGroup {
@@ -362,177 +335,8 @@ function mentionsForContent(content: string, mentions: MessageMention[]): Messag
   return assignMentionRanges(content, mentions).slice(0, 20)
 }
 
-type TaskDraftPriority = 'low' | 'normal' | 'medium' | 'high'
-
-const taskPriorityOptions: TaskDraftPriority[] = ['low', 'normal', 'medium', 'high']
 const pollDurationOptions = [1, 4, 8, 24, 72, 168] as const
 const floatingComposerOverlayStyle: CSSProperties = { zIndex: 2_147_482_100 }
-
-function taskPriorityDotClass(priority: TaskDraftPriority) {
-  if (priority === 'high') {
-    return 'bg-[#FF2A55] shadow-[0_0_6px_rgba(255,42,85,0.8)]'
-  }
-  if (priority === 'medium') {
-    return 'bg-[#FFB020] shadow-[0_0_6px_rgba(255,176,32,0.75)]'
-  }
-  if (priority === 'normal') {
-    return 'bg-[#00F3FF] shadow-[0_0_6px_rgba(0,243,255,0.7)]'
-  }
-  return 'bg-white/45'
-}
-
-function taskPriorityLabelClass(priority: TaskDraftPriority) {
-  if (priority === 'high') return 'text-[#FF2A55]'
-  if (priority === 'medium') return 'text-[#FFB020]'
-  if (priority === 'normal') return 'text-[#00F3FF]'
-  return 'text-white/55'
-}
-
-function taskPrioritySelectedClass(priority: TaskDraftPriority) {
-  if (priority === 'high') {
-    return 'bg-[#FF2A55]/12 text-[#FF2A55]'
-  }
-  if (priority === 'medium') return 'bg-[#FFB020]/12 text-[#FFB020]'
-  if (priority === 'normal') return 'bg-[#00F3FF]/12 text-[#00F3FF]'
-  if (priority === 'low') return 'bg-white/8 text-white/65'
-  return 'bg-primary/15 text-primary'
-}
-
-interface InlineSwitcherOption<TValue extends string> {
-  value: TValue
-  label: string
-  icon?: LucideIcon
-  dotClassName?: string
-  labelClassName?: string
-  selectedClassName?: string
-}
-
-function InlineOptionSwitcher<TValue extends string>({
-  value,
-  options,
-  onChange,
-  ariaLabel,
-  align = 'start',
-  triggerClassName,
-  contentClassName,
-}: {
-  value: TValue
-  options: InlineSwitcherOption<TValue>[]
-  onChange: (value: TValue) => void
-  ariaLabel: string
-  align?: 'start' | 'center' | 'end'
-  triggerClassName?: string
-  contentClassName?: string
-}) {
-  const [open, setOpen] = useState(false)
-  const selected = options.find((option) => option.value === value) ?? options[0]
-  if (!selected) return null
-
-  const SelectedIcon = selected.icon
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={ariaLabel}
-          className={cn(
-            'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-text-secondary transition hover:bg-bg-tertiary/45 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 sm:h-9',
-            triggerClassName,
-          )}
-        >
-          {selected.dotClassName ? (
-            <span className={cn('h-2.5 w-2.5 shrink-0 rounded-[3px]', selected.dotClassName)} />
-          ) : (
-            SelectedIcon && <SelectedIcon size={16} strokeWidth={2.1} className="shrink-0" />
-          )}
-          <span className={cn('min-w-0 truncate text-left', selected.labelClassName)}>
-            {selected.label}
-          </span>
-          <ChevronDown size={14} strokeWidth={2.2} className="shrink-0 opacity-70" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
-        align={align}
-        sideOffset={6}
-        className={cn('!w-fit min-w-[7rem] rounded-2xl p-1.5', contentClassName)}
-      >
-        <div className="grid gap-1">
-          {options.map((option) => {
-            const selectedOption = option.value === value
-            const OptionIcon = option.icon
-            return (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => {
-                  onChange(option.value)
-                  setOpen(false)
-                }}
-                className={cn(
-                  'flex h-9 w-full items-center justify-start gap-2 rounded-lg px-2 text-left text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35',
-                  selectedOption
-                    ? (option.selectedClassName ?? 'bg-primary/15 text-primary')
-                    : cn(
-                        'text-text-secondary hover:bg-bg-tertiary/70 hover:text-text-primary',
-                        option.labelClassName,
-                      ),
-                )}
-              >
-                {option.dotClassName ? (
-                  <span className={cn('h-2.5 w-2.5 shrink-0 rounded-[3px]', option.dotClassName)} />
-                ) : (
-                  OptionIcon && <OptionIcon size={15} strokeWidth={2.2} className="shrink-0" />
-                )}
-                <span className="min-w-0 truncate">{option.label}</span>
-                {selectedOption && <Check size={14} strokeWidth={2.4} className="shrink-0" />}
-              </button>
-            )
-          })}
-        </div>
-      </PopoverContent>
-    </Popover>
-  )
-}
-const taskTagPresetOptions = ['research', 'script', 'render', 'qa', 'publish'] as const
-
-function taskDraftToInput(value: string): { title: string; body?: string } {
-  const lines = value
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-  const firstLine = lines[0] ?? ''
-  const title =
-    firstLine
-      .replace(/^#{1,6}\s+/, '')
-      .replace(/^[-*]\s+/, '')
-      .slice(0, 120)
-      .trim() || value.trim().slice(0, 120)
-  const body = lines.slice(1).join('\n').trim()
-  return {
-    title,
-    ...(body ? { body } : {}),
-  }
-}
-
-function taskTagsToInput(value: string): TaskMessageCardTag[] | undefined {
-  const tags = value
-    .split(/[,，#\s]+/u)
-    .map((tag) => tag.trim().replace(/^#+/u, ''))
-    .filter(Boolean)
-  const unique = [...new Set(tags)].slice(0, 12)
-  return unique.length > 0 ? unique : undefined
-}
-
-function taskTagsToValues(value: string): string[] {
-  return (taskTagsToInput(value) ?? [])
-    .map((tag) => (typeof tag === 'string' ? tag : tag.label))
-    .filter(Boolean)
-}
-
-function taskTagValuesToInput(values: string[]) {
-  return [...new Set(values.map((tag) => tag.trim()).filter(Boolean))].slice(0, 12).join(', ')
-}
 
 function syncComposerTextareaHeight(el: HTMLTextAreaElement) {
   if (!el.value) {
@@ -582,9 +386,6 @@ export function MessageInput({
   messageMetadata,
   externalFiles,
   onExternalFilesConsumed,
-  enableTaskCards = false,
-  inboxViewMode,
-  onInboxViewModeChange,
   onMessageSent,
   stackedControls = false,
   compactComposer = false,
@@ -603,10 +404,6 @@ export function MessageInput({
   const [showProductPicker, setShowProductPicker] = useState(false)
   const [showPollComposer, setShowPollComposer] = useState(false)
   const [showAttachMenu, setShowAttachMenu] = useState(false)
-  const [taskDraft, setTaskDraft] = useState('')
-  const [taskPriority, setTaskPriority] = useState<TaskDraftPriority>('normal')
-  const [taskTags, setTaskTags] = useState('')
-  const [creatingTask, setCreatingTask] = useState(false)
   const [creatingPoll, setCreatingPoll] = useState(false)
   const [pollQuestion, setPollQuestion] = useState('')
   const [pollAnswers, setPollAnswers] = useState<PollAnswerDraft[]>(createInitialPollAnswers)
@@ -617,7 +414,6 @@ export function MessageInput({
   const [selectedCommerceCards, setSelectedCommerceCards] = useState<CommerceProductCard[]>([])
   const [viewingImage, setViewingImage] = useState<PendingFile | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const taskTextareaRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const historyBrowseIndexRef = useRef(-1)
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -687,12 +483,6 @@ export function MessageInput({
       : t(useCompactPlaceholder ? 'chat.inputPlaceholderCompact' : 'chat.inputPlaceholder', {
           channelName: composerChannelName,
         }))
-  const showInboxComposerControls = enableTaskCards && Boolean(inboxViewMode)
-  const canChangeInboxViewMode = showInboxComposerControls && Boolean(onInboxViewModeChange)
-  const isInboxTaskComposer = showInboxComposerControls && inboxViewMode === 'tasks'
-  const activeComposerPlaceholder = isInboxTaskComposer
-    ? (placeholder ?? t('inbox.task.quickPlaceholder'))
-    : composerPlaceholder
   const composerTextareaStyle = composerTextareaHeight
     ? ({
         minHeight: composerTextareaHeight,
@@ -715,68 +505,17 @@ export function MessageInput({
   const composerSendIconSize = compactComposer ? 16 : 18
   const composerRecordingRowClassName = compactComposer ? 'h-8' : 'h-10'
   const composerRecordingControlsGapClassName = compactComposer ? 'gap-2' : 'gap-3'
-  const taskTitleInput = taskDraftToInput(taskDraft)
   const replyAuthorName =
     replyToMessage?.author?.displayName?.trim() || replyToMessage?.author?.username?.trim() || null
   const replyPreviewText = getReplyPreviewText(replyToMessage, t)
-  const selectedTaskTags = useMemo(() => taskTagsToValues(taskTags), [taskTags])
-  const inboxModeOptions = useMemo<InlineSwitcherOption<BuddyInboxViewMode>[]>(
-    () => [
-      { value: 'chat', label: t('inbox.mode.chat'), icon: MessageSquare },
-      { value: 'tasks', label: t('inbox.mode.tasks'), icon: ListTodo },
-    ],
-    [t],
-  )
-  const taskPrioritySwitcherOptions = useMemo<InlineSwitcherOption<TaskDraftPriority>[]>(
-    () =>
-      taskPriorityOptions.map((priority) => ({
-        value: priority,
-        label: t(`inbox.task.priority.${priority}`),
-        dotClassName: taskPriorityDotClass(priority),
-        labelClassName: taskPriorityLabelClass(priority),
-        selectedClassName: taskPrioritySelectedClass(priority),
-      })),
-    [t],
-  )
-
-  const selectInboxViewMode = useCallback(
-    (mode: BuddyInboxViewMode) => {
-      if (!onInboxViewModeChange) return
-      onInboxViewModeChange?.(mode)
-      setShowAttachMenu(false)
-      requestAnimationFrame(() => {
-        if (mode === 'tasks') {
-          taskTextareaRef.current?.focus()
-          return
-        }
-        textareaRef.current?.focus()
-      })
-    },
-    [onInboxViewModeChange],
-  )
-
-  const toggleTaskTagPreset = useCallback((tag: string) => {
-    setTaskTags((current) => {
-      const nextValues = taskTagsToValues(current)
-      if (nextValues.includes(tag)) {
-        return taskTagValuesToInput(nextValues.filter((item) => item !== tag))
-      }
-      return taskTagValuesToInput([...nextValues, tag])
-    })
-  }, [])
-
   const focusComposer = useCallback(() => {
-    if (isInboxTaskComposer) {
-      taskTextareaRef.current?.focus({ preventScroll: true })
-      return
-    }
     const textarea = textareaRef.current
     if (!textarea || textarea.disabled) return
     if (document.querySelector('[role="dialog"]')) return
     textarea.focus({ preventScroll: true })
     const cursor = textarea.value.length
     textarea.setSelectionRange(cursor, cursor)
-  }, [isInboxTaskComposer])
+  }, [])
 
   // Auto-focus textarea when channel changes
   useEffect(() => {
@@ -790,12 +529,12 @@ export function MessageInput({
 
   useEffect(() => {
     const animationFrame = window.requestAnimationFrame(() => {
-      const el = isInboxTaskComposer ? taskTextareaRef.current : textareaRef.current
+      const el = textareaRef.current
       if (!el) return
       syncComposerTextareaHeight(el)
     })
     return () => window.cancelAnimationFrame(animationFrame)
-  }, [isInboxTaskComposer])
+  }, [])
 
   // Draft storage for persistent input
   const draftScopeId = threadId ? `thread:${threadId}` : channelId
@@ -936,8 +675,8 @@ export function MessageInput({
           ...(command.aliases ?? []),
           command.description ?? '',
           command.packId ?? '',
-          command.buddyUsername,
-          command.buddyDisplayName ?? '',
+          command.botUsername,
+          command.botDisplayName ?? '',
         ]
           .join(' ')
           .toLocaleLowerCase()
@@ -957,12 +696,7 @@ export function MessageInput({
     [completionItems],
   )
   const filteredCompletionItems = useMemo(() => {
-    if (
-      isInboxTaskComposer ||
-      slashQuery !== null ||
-      mentionQuery !== null ||
-      completionDismissedFor === content
-    ) {
+    if (slashQuery !== null || mentionQuery !== null || completionDismissedFor === content) {
       return []
     }
     const query = content.trim().toLocaleLowerCase()
@@ -973,14 +707,7 @@ export function MessageInput({
         return normalized !== query && normalized.includes(query)
       })
       .slice(0, 6)
-  }, [
-    completionDismissedFor,
-    content,
-    isInboxTaskComposer,
-    mentionQuery,
-    normalizedCompletionItems,
-    slashQuery,
-  ])
+  }, [completionDismissedFor, content, mentionQuery, normalizedCompletionItems, slashQuery])
 
   useEffect(() => {
     setCompletionIndex((current) =>
@@ -1220,19 +947,15 @@ export function MessageInput({
       const base = dictationBaseContentRef.current
       const separator = base && transcript && !/\s$/u.test(base) ? ' ' : ''
       const next = transcript ? `${base}${separator}${transcript}` : base
-      if (isInboxTaskComposer) {
-        setTaskDraft(next)
-      } else {
-        setContent(next)
-        scheduleSave(next)
-      }
+      setContent(next)
+      scheduleSave(next)
       requestAnimationFrame(() => {
-        const el = isInboxTaskComposer ? taskTextareaRef.current : textareaRef.current
+        const el = textareaRef.current
         if (!el) return
         syncComposerTextareaHeight(el)
       })
     },
-    [isInboxTaskComposer, scheduleSave],
+    [scheduleSave],
   )
 
   const stopDictation = useCallback(() => {
@@ -1254,7 +977,7 @@ export function MessageInput({
     }
 
     setShowAttachMenu(false)
-    dictationBaseContentRef.current = isInboxTaskComposer ? taskDraft : content
+    dictationBaseContentRef.current = content
 
     const recognition = new SpeechRecognition()
     recognition.lang = speechRecognitionLanguage
@@ -1288,14 +1011,6 @@ export function MessageInput({
       }
       setDictationListening(false)
       requestAnimationFrame(() => {
-        if (isInboxTaskComposer) {
-          const el = taskTextareaRef.current
-          if (el) {
-            syncComposerTextareaHeight(el)
-            el.focus()
-          }
-          return
-        }
         textareaRef.current?.focus()
       })
     }
@@ -1309,14 +1024,7 @@ export function MessageInput({
       setDictationListening(false)
       showToast(t('chat.voiceInputUnavailable'), 'error')
     }
-  }, [
-    content,
-    isInboxTaskComposer,
-    speechRecognitionLanguage,
-    t,
-    taskDraft,
-    updateDictationContent,
-  ])
+  }, [content, speechRecognitionLanguage, t, updateDictationContent])
 
   const toggleDictation = useCallback(() => {
     if (dictationListening) {
@@ -1626,67 +1334,6 @@ export function MessageInput({
     t,
     voiceRecording,
   ])
-
-  const createTaskCard = useCallback(async () => {
-    const input = taskDraftToInput(taskDraft)
-    if (!input.title || creatingTask) return
-    setCreatingTask(true)
-    try {
-      const tags = taskTagsToInput(taskTags)
-      const created = await fetchApi<Record<string, unknown>>(
-        `/api/channels/${channelId}/inbox/tasks`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            ...input,
-            priority: taskPriority,
-            ...(tags ? { tags } : {}),
-          }),
-        },
-      )
-      appendCreatedMessage(created)
-      await queryClient.invalidateQueries({ queryKey: ['messages', channelId] })
-      setTaskDraft('')
-      setTaskPriority('normal')
-      setTaskTags('')
-      showToast(t('inbox.task.created'), 'success')
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : t('inbox.task.createFailed'), 'error')
-    } finally {
-      setCreatingTask(false)
-      requestAnimationFrame(() => {
-        if (isInboxTaskComposer) {
-          taskTextareaRef.current?.focus()
-          return
-        }
-        textareaRef.current?.focus()
-      })
-    }
-  }, [
-    appendCreatedMessage,
-    channelId,
-    creatingTask,
-    isInboxTaskComposer,
-    queryClient,
-    t,
-    taskDraft,
-    taskPriority,
-    taskTags,
-  ])
-
-  const handleTaskKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-      if (
-        event.key === 'Enter' &&
-        (event.metaKey || event.ctrlKey) &&
-        !event.nativeEvent.isComposing
-      ) {
-        event.preventDefault()
-        void createTaskCard()
-      }
-    },
-    [createTaskCard],
-  )
 
   // Scroll active mention item into view
   useEffect(() => {
@@ -2333,14 +1980,6 @@ export function MessageInput({
     scheduleSave(value)
   }
 
-  const handleTaskInput = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const value = e.target.value
-    setTaskDraft(value)
-
-    const el = e.target
-    syncComposerTextareaHeight(el)
-  }
-
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files
     if (!files) return
@@ -2415,15 +2054,13 @@ export function MessageInput({
   }, [])
 
   const attachMenuItemClassName = 'gap-3 px-3 py-2.5 text-sm font-bold normal-case tracking-normal'
-  const attachMenuCheckItemClassName =
-    'gap-3 py-2.5 pr-3 text-sm font-bold normal-case tracking-normal'
   const attachMenuSubTriggerClassName =
     'gap-3 px-3 py-2.5 text-sm font-bold normal-case tracking-normal'
   const attachMenuIconClassName = 'h-[18px] w-[18px] shrink-0 text-primary'
 
   const handleAttachMenuOpenChange = (open: boolean) => {
     setShowAttachMenu(open)
-    if (open && !isInboxTaskComposer) {
+    if (open) {
       preloadEmojiPicker()
     }
   }
@@ -2443,120 +2080,27 @@ export function MessageInput({
           {t('chat.addMenu')}
         </DropdownMenuLabel>
 
-        {canChangeInboxViewMode && (
-          <>
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger className={attachMenuSubTriggerClassName}>
-                <MessageSquare size={18} className="shrink-0 text-primary" />
-                <span className="min-w-0 flex-1">{t('chat.addMenuMode')}</span>
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent
-                data-os-floating-bubble-portal="true"
-                sideOffset={8}
-                className="w-44 p-1.5"
-              >
-                {inboxModeOptions.map((option) => {
-                  const OptionIcon = option.icon
-                  return (
-                    <DropdownMenuCheckboxItem
-                      key={option.value}
-                      checked={(inboxViewMode ?? 'chat') === option.value}
-                      className={attachMenuCheckItemClassName}
-                      onSelect={() => selectInboxViewMode(option.value)}
-                    >
-                      {OptionIcon ? <OptionIcon size={17} className="shrink-0" /> : null}
-                      <span>{option.label}</span>
-                    </DropdownMenuCheckboxItem>
-                  )
-                })}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-            <DropdownMenuSeparator />
-          </>
-        )}
-
-        {!isInboxTaskComposer && (
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger className={attachMenuSubTriggerClassName}>
-              <Smile size={18} className="shrink-0 text-primary" />
-              <span className="min-w-0 flex-1">{t('chat.addEmoji')}</span>
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent
-              data-os-floating-bubble-portal="true"
-              sideOffset={8}
-              className="w-[352px] p-0"
-            >
-              <EmojiPicker
-                inline
-                onSelect={(emoji) => {
-                  setContent((prev) => prev + emoji)
-                  setShowAttachMenu(false)
-                  textareaRef.current?.focus()
-                }}
-                onClose={() => setShowAttachMenu(false)}
-              />
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        )}
-
-        {isInboxTaskComposer && (
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger className={attachMenuSubTriggerClassName}>
-              <Tag size={18} className="shrink-0 text-primary" />
-              <span className="min-w-0 flex-1">{t('chat.addMenuTaskSettings')}</span>
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent
-              data-os-floating-bubble-portal="true"
-              sideOffset={8}
-              className="w-64 p-1.5"
-            >
-              <DropdownMenuLabel className="normal-case tracking-normal">
-                {t('inbox.task.priorityLabel')}
-              </DropdownMenuLabel>
-              {taskPrioritySwitcherOptions.map((option) => (
-                <DropdownMenuCheckboxItem
-                  key={option.value}
-                  checked={taskPriority === option.value}
-                  className={attachMenuCheckItemClassName}
-                  onSelect={() => setTaskPriority(option.value)}
-                >
-                  {option.dotClassName ? (
-                    <span className={cn('h-2.5 w-2.5 rounded-full', option.dotClassName)} />
-                  ) : null}
-                  <span className={option.labelClassName}>{option.label}</span>
-                </DropdownMenuCheckboxItem>
-              ))}
-
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel className="normal-case tracking-normal">
-                {t('inbox.task.tagsLabel')}
-              </DropdownMenuLabel>
-              {taskTagPresetOptions.map((tag) => (
-                <DropdownMenuCheckboxItem
-                  key={tag}
-                  checked={selectedTaskTags.includes(tag)}
-                  className={attachMenuCheckItemClassName}
-                  onSelect={(event) => {
-                    event.preventDefault()
-                    toggleTaskTagPreset(tag)
-                  }}
-                >
-                  <span>{t(`inbox.task.tagPreset.${tag}`)}</span>
-                </DropdownMenuCheckboxItem>
-              ))}
-              <div className="px-2 py-1.5" onKeyDown={(event) => event.stopPropagation()}>
-                <input
-                  value={taskTags}
-                  onChange={(event) => setTaskTags(event.target.value)}
-                  onClick={(event) => event.stopPropagation()}
-                  placeholder={t('inbox.task.tagsPlaceholder')}
-                  className="h-9 w-full rounded-lg border border-border-subtle bg-bg-primary/75 px-2 text-sm font-semibold text-text-primary outline-none transition placeholder:text-text-muted focus:border-primary/55 focus:ring-2 focus:ring-primary/10"
-                />
-              </div>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        )}
-
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger className={attachMenuSubTriggerClassName}>
+            <Smile size={18} className="shrink-0 text-primary" />
+            <span className="min-w-0 flex-1">{t('chat.addEmoji')}</span>
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent
+            data-os-floating-bubble-portal="true"
+            sideOffset={8}
+            className="w-[352px] p-0"
+          >
+            <EmojiPicker
+              inline
+              onSelect={(emoji) => {
+                setContent((prev) => prev + emoji)
+                setShowAttachMenu(false)
+                textareaRef.current?.focus()
+              }}
+              onClose={() => setShowAttachMenu(false)}
+            />
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
         <DropdownMenuSub>
           <DropdownMenuSubTrigger className={attachMenuSubTriggerClassName}>
             <FolderOpen size={18} className="shrink-0 text-primary" />
@@ -2660,7 +2204,7 @@ export function MessageInput({
               : 'px-4 pb-4 mobile-safe-bottom',
         highContrastSurface && 'os-widget-readable-scope',
       )}
-      aria-label={activeComposerPlaceholder}
+      aria-label={composerPlaceholder}
       onDrop={handleDrop}
       onDragOver={handleDragOver}
     >
@@ -2676,7 +2220,7 @@ export function MessageInput({
           </div>
           {filteredSlashCommands.map((command, i) => (
             <button
-              key={`${command.agentId}:${command.name}`}
+              key={`${command.botId}:${command.name}`}
               type="button"
               className={cn(
                 'flex items-center gap-3 w-full px-3 py-2.5 text-left transition-colors rounded-[10px]',
@@ -2703,7 +2247,7 @@ export function MessageInput({
                 <Sparkles size={13} className="shrink-0" />
                 <span className="truncate">
                   {t('chat.slashCommandFrom', {
-                    name: command.buddyDisplayName ?? command.buddyUsername,
+                    name: command.botDisplayName ?? command.botUsername,
                   })}
                 </span>
               </span>
@@ -2733,7 +2277,7 @@ export function MessageInput({
                 insertMention(suggestion)
               }}
             >
-              {suggestion.kind === 'user' || suggestion.kind === 'buddy' ? (
+              {suggestion.kind === 'user' || suggestion.kind === 'bot' ? (
                 <UserAvatar
                   userId={suggestion.userId}
                   avatarUrl={suggestion.avatarUrl}
@@ -2927,55 +2471,47 @@ export function MessageInput({
         >
           <div className={cn('grid min-w-0 w-full items-end', edgeToEdgeComposer && 'h-full')}>
             <div className={composerViewClass(!recordingVisualizerActive)}>
-              {isInboxTaskComposer && (
-                <Flag
-                  size={19}
-                  strokeWidth={2.4}
-                  className="pointer-events-none absolute left-[10px] top-4 text-[#FF2A55] drop-shadow-[0_0_8px_rgba(255,42,85,0.35)]"
-                  aria-hidden="true"
+              <div
+                className={cn(
+                  'flex min-w-0 w-full flex-col',
+                  compactComposer ? 'gap-1.5' : 'gap-3',
+                )}
+              >
+                <textarea
+                  key="chat-composer"
+                  ref={textareaRef}
+                  value={content}
+                  onChange={handleInput}
+                  onKeyDown={handleKeyDown}
+                  onPaste={handlePaste}
+                  placeholder={composerPlaceholder}
+                  rows={1}
+                  wrap="soft"
+                  autoFocus
+                  className="max-h-[200px] min-h-6 min-w-0 w-full resize-none overflow-x-hidden overflow-y-auto bg-transparent px-2 py-0 text-base leading-6 text-text-primary outline-none placeholder:text-text-muted"
+                  style={composerTextareaStyle}
                 />
-              )}
-              {isInboxTaskComposer ? (
-                <div className={cn('grid min-w-0 w-full', compactComposer ? 'gap-1.5' : 'gap-2')}>
-                  <div className="relative min-w-0 pl-12 sm:pl-14">
-                    <textarea
-                      key="inbox-task-composer"
-                      ref={taskTextareaRef}
-                      value={taskDraft}
-                      onChange={handleTaskInput}
-                      onKeyDown={handleTaskKeyDown}
-                      onPaste={handlePaste}
-                      placeholder={activeComposerPlaceholder}
-                      rows={3}
-                      enterKeyHint="enter"
-                      wrap="soft"
-                      autoFocus
-                      className="max-h-[50vh] min-h-[84px] min-w-0 w-full resize-none overflow-hidden bg-transparent py-[6px] text-[15px] leading-[24px] text-text-primary outline-none placeholder:text-text-muted sm:py-[7px]"
-                      style={composerTextareaStyle}
-                    />
+
+                <div className="flex min-w-0 items-center justify-between">
+                  <div className="relative shrink-0">
+                    {renderAttachMenu(
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className={cn(
+                          'rounded-full text-text-primary hover:bg-white/[0.08]',
+                          composerControlButtonClassName,
+                          showAttachMenu && 'bg-primary/10 text-primary',
+                        )}
+                        title={t('chat.addMenu')}
+                        aria-label={t('chat.addMenu')}
+                      >
+                        <Plus size={composerControlIconSize} />
+                      </Button>,
+                    )}
                   </div>
 
-                  <div className="flex min-w-0 w-full items-center gap-2">
-                    <div className="relative shrink-0">
-                      {renderAttachMenu(
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className={cn(
-                            'rounded-full text-text-primary hover:bg-white/[0.08]',
-                            composerControlButtonClassName,
-                            showAttachMenu && 'bg-primary/10 text-primary',
-                          )}
-                          title={t('chat.addMenu')}
-                          aria-label={t('chat.addMenu')}
-                        >
-                          <Plus size={composerControlIconSize} />
-                        </Button>,
-                      )}
-                    </div>
-
-                    <div className="min-w-0 flex-1" />
-
+                  <div className="flex items-center gap-2">
                     <Button
                       variant="ghost"
                       size="icon"
@@ -3003,120 +2539,27 @@ export function MessageInput({
                         'flex shrink-0 items-center justify-center rounded-full border-none bg-[#3359d4] text-white shadow-none transition-all duration-200 hover:bg-[#3d66ec] active:scale-[0.92] disabled:opacity-30',
                         composerControlButtonClassName,
                       )}
-                      onClick={() => void createTaskCard()}
-                      title={t('inbox.task.create')}
-                      aria-label={t('inbox.task.create')}
+                      onClick={handleSend}
+                      title={t('chat.sendMessage')}
+                      aria-label={t('chat.sendMessage')}
                       disabled={
-                        !taskTitleInput.title ||
-                        creatingTask ||
+                        (!content.trim() &&
+                          pendingFiles.length === 0 &&
+                          selectedCommerceCards.length === 0) ||
                         uploading ||
                         voiceRecording ||
                         dictationListening
                       }
                     >
-                      {creatingTask ? (
-                        <Loader2 size={composerSendIconSize} className="animate-spin text-white" />
-                      ) : (
-                        <ArrowUp
-                          size={composerSendIconSize}
-                          strokeWidth={2.5}
-                          className="text-white"
-                        />
-                      )}
+                      <ArrowUp
+                        size={composerSendIconSize}
+                        strokeWidth={2.5}
+                        className="text-white"
+                      />
                     </Button>
                   </div>
                 </div>
-              ) : (
-                <div
-                  className={cn(
-                    'flex min-w-0 w-full flex-col',
-                    compactComposer ? 'gap-1.5' : 'gap-3',
-                  )}
-                >
-                  <textarea
-                    key="chat-composer"
-                    ref={textareaRef}
-                    value={content}
-                    onChange={handleInput}
-                    onKeyDown={handleKeyDown}
-                    onPaste={handlePaste}
-                    placeholder={activeComposerPlaceholder}
-                    rows={1}
-                    wrap="soft"
-                    autoFocus
-                    className="max-h-[200px] min-h-6 min-w-0 w-full resize-none overflow-x-hidden overflow-y-auto bg-transparent px-2 py-0 text-base leading-6 text-text-primary outline-none placeholder:text-text-muted"
-                    style={composerTextareaStyle}
-                  />
-
-                  <div className="flex min-w-0 items-center justify-between">
-                    <div className="relative shrink-0">
-                      {renderAttachMenu(
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className={cn(
-                            'rounded-full text-text-primary hover:bg-white/[0.08]',
-                            composerControlButtonClassName,
-                            showAttachMenu && 'bg-primary/10 text-primary',
-                          )}
-                          title={t('chat.addMenu')}
-                          aria-label={t('chat.addMenu')}
-                        >
-                          <Plus size={composerControlIconSize} />
-                        </Button>,
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className={cn(
-                          'shrink-0 rounded-full text-text-muted hover:bg-white/[0.08] hover:text-text-primary',
-                          composerControlButtonClassName,
-                          dictationListening && 'bg-primary/12 text-primary',
-                        )}
-                        onClick={toggleDictation}
-                        title={
-                          dictationListening ? t('chat.voiceStopDictation') : t('chat.voiceDictate')
-                        }
-                        aria-label={
-                          dictationListening ? t('chat.voiceStopDictation') : t('chat.voiceDictate')
-                        }
-                        aria-pressed={dictationListening}
-                        disabled={uploading || voiceRecording}
-                      >
-                        <Mic size={composerControlIconSize} />
-                      </Button>
-
-                      <Button
-                        size="icon"
-                        className={cn(
-                          'flex shrink-0 items-center justify-center rounded-full border-none bg-[#3359d4] text-white shadow-none transition-all duration-200 hover:bg-[#3d66ec] active:scale-[0.92] disabled:opacity-30',
-                          composerControlButtonClassName,
-                        )}
-                        onClick={handleSend}
-                        title={t('chat.sendMessage')}
-                        aria-label={t('chat.sendMessage')}
-                        disabled={
-                          (!content.trim() &&
-                            pendingFiles.length === 0 &&
-                            selectedCommerceCards.length === 0) ||
-                          uploading ||
-                          voiceRecording ||
-                          dictationListening
-                        }
-                      >
-                        <ArrowUp
-                          size={composerSendIconSize}
-                          strokeWidth={2.5}
-                          className="text-white"
-                        />
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              )}
+              </div>
             </div>
 
             <div className={composerViewClass(recordingVisualizerActive)}>

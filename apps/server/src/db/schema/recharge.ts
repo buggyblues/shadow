@@ -1,5 +1,6 @@
 import {
   boolean,
+  index,
   integer,
   pgEnum,
   pgTable,
@@ -50,7 +51,13 @@ export const paymentOrders = pgTable('payment_orders', {
   localCurrencyAmount: integer('local_currency_amount'),
   localCurrency: varchar('local_currency', { length: 3 }),
 
-  // Status
+  // Provider totals are minor currency units. Wallet movements use integer coins.
+  refundedAmount: integer('refunded_amount').notNull().default(0),
+  chargebackAmount: integer('chargeback_amount').notNull().default(0),
+  reversedCoins: integer('reversed_coins').notNull().default(0),
+  heldCoins: integer('held_coins').notNull().default(0),
+  unrecoveredCoins: integer('unrecovered_coins').notNull().default(0),
+
   status: paymentOrderStatusEnum('status').default('pending').notNull(),
 
   // 3D Secure / async payment tracking
@@ -64,6 +71,40 @@ export const paymentOrders = pgTable('payment_orders', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })
+
+export const paymentReversals = pgTable(
+  'payment_reversals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    paymentOrderId: uuid('payment_order_id')
+      .notNull()
+      .references(() => paymentOrders.id, { onDelete: 'cascade' }),
+    providerId: varchar('provider_id', { length: 255 }).notNull().unique(),
+    kind: varchar('kind', { length: 16 }).$type<'refund' | 'dispute'>().notNull(),
+    state: varchar('state', { length: 24 })
+      .$type<'pending' | 'succeeded' | 'failed' | 'canceled' | 'open' | 'won' | 'lost'>()
+      .notNull(),
+    estimated: boolean('estimated').default(false).notNull(),
+    amount: integer('amount').notNull(),
+    currency: varchar('currency', { length: 3 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('payment_reversals_order_idx').on(t.paymentOrderId)],
+)
+
+export const paymentRecoveryEntries = pgTable(
+  'payment_recovery_entries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    paymentOrderId: uuid('payment_order_id')
+      .notNull()
+      .references(() => paymentOrders.id, { onDelete: 'cascade' }),
+    delta: integer('delta').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('payment_recovery_entries_order_idx').on(t.paymentOrderId)],
+)
 
 /* ──────────────── IAP Orders (Apple/Google — reserved) ──────────────── */
 

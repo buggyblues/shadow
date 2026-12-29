@@ -1,0 +1,22 @@
+{
+    "admissionAtomic": true,
+    "blockedWithoutFallback": true,
+    "continuity": true,
+    "delegationScope": true,
+    "fileLocality": true,
+    "heldNoSubstitution": true,
+    "manualPin": true,
+    "pickerChecked": true,
+    "previewReadOnly": true,
+    "projectScope": true,
+    "replayAfterSwitch": true,
+    "replays": 31,
+    "requests": 32,
+    "revisionGuard": true,
+    "revokedPickerDenied": true,
+    "runtime": "runc",
+    "scopeChecked": true,
+    "singleWrite": true,
+    "submissionBurstMs": 203,
+    "test": "bindings"
+}

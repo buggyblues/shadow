@@ -1,0 +1,10 @@
+{
+    "test": "budget-restore",
+    "sameMonth": true,
+    "sameLedger": true,
+    "limitRetained": true,
+    "pausedOnRestore": true,
+    "otherCurrencyDenied": true,
+    "belowHeldDenied": true,
+    "committedMicros": 1625000
+}

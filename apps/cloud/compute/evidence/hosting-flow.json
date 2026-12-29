@@ -1,0 +1,196 @@
+{
+  "test": "hosting-flow",
+  "cleaned": true,
+  "originalContainersRetained": true,
+  "date": "2026-12-27",
+  "scope": {
+    "host": "single Linux x86_64 VM",
+    "vcpus": 2,
+    "memoryMiB": 3660,
+    "existingContainers": 6,
+    "runtime": "private runc",
+    "image": "warm",
+    "limits": {
+      "nodeMiB": 1024,
+      "slots": 4,
+      "directReleaseMilliCpu": 250,
+      "directReleaseMiB": 128
+    },
+    "clients": "Release and continuity tests on host. Chromium via SSH loopback with a pinned lab certificate. Mobile widths simulated.",
+    "credentials": "disposable project only",
+    "excluded": [
+      "live account login",
+      "third-party channels or assistants",
+      "external model",
+      "public DNS",
+      "billing",
+      "host failover",
+      "availability SLO"
+    ]
+  },
+  "build": {
+    "controllerSha256": "929f1cb194ee4ed945ef45647a965453834d195cbfe7b1e630e0859828e8720e",
+    "guestSha256": "47c3f60b617c63447b55451675ce8f97430ccb803d6214d058401acbbbbcaeeb",
+    "operations": 104
+  },
+  "timing": "One final run per test, elapsed wall time including polling. No percentile or steady state claim.",
+  "results": [
+    {
+      "appRollback": true,
+      "bothReadyMs": 1087,
+      "failedUpdateKeepsTraffic": true,
+      "memoryAfterReplace": true,
+      "noComputerRequired": true,
+      "oneCommit": true,
+      "principalIsolation": true,
+      "realHttpAcrossReleases": true,
+      "runtime": "runc",
+      "sameKeyWriters": 8,
+      "scopedLogs": true,
+      "sessionIsolation": true,
+      "stoppedRejectsNewMessages": true,
+      "test": "hosting",
+      "versions": 4
+    },
+    {
+      "allowListVerified": true,
+      "badSelectionRejected": true,
+      "delegationDenied": true,
+      "independentAfterDelete": true,
+      "originalRevision": true,
+      "otherProjectDenied": true,
+      "replayAfterDelete": true,
+      "rollbackWithoutOriginal": true,
+      "runtime": "runc",
+      "sameNameReplacementDenied": true,
+      "singlePublication": true,
+      "staleMutationDenied": true,
+      "test": "snapshot-publish",
+      "twoReleasesMs": 881
+    },
+    {
+      "botReceipt": true,
+      "privateOrigin": true,
+      "pty": true,
+      "returnedControl": true,
+      "saved": true,
+      "scopedFiles": true,
+      "test": "cli-hosting"
+    },
+    {
+      "appRecoveryMs": 2741,
+      "botRecoveryMs": 1207,
+      "controllerTrafficMs": 1499,
+      "newSchedulerTick": true,
+      "noComputerDependency": true,
+      "nodeTrafficMs": 914,
+      "queuedAcrossRestarts": true,
+      "revocationReclaimed": true,
+      "runtime": "runc",
+      "sameInstances": true,
+      "schedulerTrafficMs": 807,
+      "sessionRecovered": true,
+      "tenantIsolation": true,
+      "test": "continuity",
+      "unknownNotReplayed": true,
+      "versionCompareAndSwap": true
+    },
+    {
+      "test": "hosting-console",
+      "widths": [
+        1320,
+        390,
+        320
+      ],
+      "invalidFiles": 4,
+      "noComputer": true,
+      "programUpload": true,
+      "privatePreview": true,
+      "sessionIsolation": true,
+      "stateAfterSignOut": true
+    },
+    {
+      "test": "product-console",
+      "widths": [
+        {
+          "width": 1320,
+          "scenarios": true,
+          "customQuote": true,
+          "gallery": true,
+          "agentSelection": true,
+          "sshGuide": true,
+          "liveDetails": true,
+          "terminalFit": true,
+          "desktopDrawnMs": 7940,
+          "desktopAssets": {
+            "requests": 1,
+            "bytes": 188824,
+            "elapsedMs": 428
+          },
+          "desktopZoom": true,
+          "fileVerified": true,
+          "desktopInput": true,
+          "chat": true,
+          "publishedSnapshot": true,
+          "rollBack": true,
+          "autosave": true,
+          "resize": true,
+          "deleteGuard": true
+        },
+        {
+          "width": 390,
+          "scenarios": true,
+          "customQuote": true,
+          "gallery": true,
+          "agentSelection": true,
+          "sshGuide": true,
+          "liveDetails": true,
+          "terminalFit": true,
+          "desktopDrawnMs": 5359,
+          "desktopAssets": {
+            "requests": 1,
+            "bytes": 188824,
+            "elapsedMs": 426
+          },
+          "desktopZoom": true,
+          "fileVerified": true,
+          "desktopInput": true,
+          "chat": true,
+          "publishedSnapshot": true,
+          "rollBack": true,
+          "autosave": true,
+          "resize": true,
+          "deleteGuard": true
+        }
+      ],
+      "approvedDestinations": true
+    }
+  ],
+  "separateStudioTest": {
+    "scope": "Synthetic identity on a distinct read-only computer grant, not a hosted Bot or model. Same Linux build as the release tests.",
+    "controllerSha256": "929f1cb194ee4ed945ef45647a965453834d195cbfe7b1e630e0859828e8720e",
+    "console": {
+      "test": "limited-console",
+      "width": 320,
+      "noServiceRequests": true,
+      "noHostingEntry": true,
+      "appListDenied": true,
+      "botListDenied": true
+    },
+    "receipt": {
+      "test": "studio-agent",
+      "transport": "Rust stdio MCP + WSS",
+      "identity": "fixture",
+      "realCloud": true,
+      "restrictedTools": true,
+      "firstTaskMs": 796,
+      "deduplicated": true,
+      "sharedBinding": true,
+      "branchIsolation": true,
+      "manualPin": true,
+      "ownerBlocksAgent": true,
+      "resumed": true,
+      "revokedOnOpenConnection": true
+    }
+  }
+}

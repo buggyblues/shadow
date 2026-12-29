@@ -1,10 +1,14 @@
 import { getApiUrl } from './api-url'
 import { currentAppRedirect } from './auth-redirect'
-import { clearAuthenticatedSession } from './auth-session'
 import {
-  readDesktopCommunityAuthTokens,
-  syncDesktopCommunityAuthToken,
-} from './desktop-community-auth'
+  clearAuthenticatedSession,
+  deviceNameHeader,
+  isTerminalSessionErrorCode,
+  matchesSession,
+  readResponseBody,
+  refreshStoredTokens,
+  requestSession,
+} from './auth-session'
 import i18n from './i18n'
 import { requestInviteCodeForApiError } from './invite-code-gate'
 
@@ -57,20 +61,6 @@ function getTestFetchApiMock():
     : null
 }
 
-type TokenRefreshResult =
-  | { status: 'refreshed'; accessToken: string }
-  | { status: 'auth-failed' }
-  | { status: 'unavailable' }
-
-let isRefreshing = false
-let refreshPromise: Promise<TokenRefreshResult> | null = null
-
-const TERMINAL_AUTH_ERROR_CODES = new Set([
-  'SESSION_REVOKED',
-  'REFRESH_TOKEN_INVALID',
-  'REFRESH_TOKEN_REVOKED',
-])
-
 function isAuthEntryEndpoint(path: string) {
   return (
     path.endsWith('/auth/login') ||
@@ -85,10 +75,6 @@ function isInviteRedeemEndpoint(path: string) {
   return path.endsWith('/membership/redeem-invite')
 }
 
-function deviceNameHeader() {
-  return typeof navigator !== 'undefined' ? navigator.platform || 'Shadow Web' : 'Shadow Web'
-}
-
 function clearAuthState(options: { syncDesktop?: boolean } = {}) {
   clearAuthenticatedSession({
     redirectToLogin: true,
@@ -96,56 +82,6 @@ function clearAuthState(options: { syncDesktop?: boolean } = {}) {
     syncDesktop: options.syncDesktop ?? true,
     desktopReason: 'revoked',
   })
-}
-
-function isTerminalAuthError(error: ApiError) {
-  return error.status === 401 && Boolean(error.code && TERMINAL_AUTH_ERROR_CODES.has(error.code))
-}
-
-async function readResponseBody(response: Response): Promise<unknown> {
-  const contentType = response.headers.get('Content-Type') ?? ''
-  return contentType.includes('application/json')
-    ? response.json().catch(() => ({}))
-    : response.text().catch(() => '')
-}
-
-async function refreshAccessToken(): Promise<TokenRefreshResult> {
-  const refreshToken = await readRefreshTokenForRefresh()
-  if (!refreshToken) return { status: 'auth-failed' }
-  try {
-    const res = await fetch(getApiUrl('/api/auth/refresh'), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-shadow-device-name': deviceNameHeader(),
-      },
-      body: JSON.stringify({ refreshToken }),
-    })
-    if (!res.ok) {
-      if (res.status >= 500 || res.status === 404) return { status: 'unavailable' }
-      const error = buildApiError(res, await readResponseBody(res))
-      return error.status === 401 || isTerminalAuthError(error)
-        ? { status: 'auth-failed' }
-        : { status: 'unavailable' }
-    }
-    const data = (await res.json()) as { accessToken: string; refreshToken: string }
-    localStorage.setItem('accessToken', data.accessToken)
-    localStorage.setItem('refreshToken', data.refreshToken)
-    syncDesktopCommunityAuthToken(data.accessToken, data.refreshToken, 'refresh')
-    return { status: 'refreshed', accessToken: data.accessToken }
-  } catch {
-    return { status: 'unavailable' }
-  }
-}
-
-async function readRefreshTokenForRefresh(): Promise<string> {
-  const storedRefreshToken = localStorage.getItem('refreshToken') ?? ''
-  if (storedRefreshToken) return storedRefreshToken
-
-  const desktopTokens = await readDesktopCommunityAuthTokens()
-  if (desktopTokens.accessToken) localStorage.setItem('accessToken', desktopTokens.accessToken)
-  if (desktopTokens.refreshToken) localStorage.setItem('refreshToken', desktopTokens.refreshToken)
-  return desktopTokens.refreshToken
 }
 
 function buildApiError(response: Response, body: unknown) {
@@ -217,7 +153,14 @@ async function fetchApiResponseInternal(
     })
   }
 
-  const token = localStorage.getItem('accessToken')
+  const session = requestSession()
+  const token = session.accessToken
+  const checkSession = () => {
+    if (!matchesSession(session) && !isAuthEntryEndpoint(path)) {
+      throw new ApiError('Session changed', { status: 409, code: 'SESSION_CHANGED' })
+    }
+  }
+  checkSession()
   const isFormData = options?.body instanceof FormData
   const headers: Record<string, string> = {
     ...(options?.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
@@ -232,21 +175,14 @@ async function fetchApiResponseInternal(
     headers,
   })
 
-  let refreshResult: TokenRefreshResult | null = null
-
-  // Auto-refresh on 401 (skip auth entry endpoints)
-  if (response.status === 401 && !isAuthEntryEndpoint(path)) {
-    if (!isRefreshing || !refreshPromise) {
-      isRefreshing = true
-      refreshPromise = refreshAccessToken().finally(() => {
-        isRefreshing = false
-        refreshPromise = null
-      })
-    }
-    const pendingRefresh = refreshPromise
-    refreshResult = await pendingRefresh
+  checkSession()
+  let authFailed = false
+  if (response.status === 401 && !isAuthEntryEndpoint(path) && !session.shared) {
+    const refreshResult = await refreshStoredTokens(session, token)
+    checkSession()
+    authFailed = refreshResult.status === 'auth-failed'
     if (refreshResult.status === 'refreshed') {
-      headers.Authorization = `Bearer ${refreshResult.accessToken}`
+      headers.Authorization = `Bearer ${session.accessToken}`
       response = await fetch(getApiUrl(path), {
         ...options,
         headers,
@@ -256,10 +192,11 @@ async function fetchApiResponseInternal(
 
   if (!response.ok) {
     const apiError = buildApiError(response, await readResponseBody(response))
+    checkSession()
     if (
       response.status === 401 &&
       !isAuthEntryEndpoint(path) &&
-      (refreshResult?.status === 'auth-failed' || isTerminalAuthError(apiError))
+      (authFailed || isTerminalSessionErrorCode(apiError.code))
     ) {
       clearAuthState()
     }
@@ -274,14 +211,16 @@ async function fetchApiResponseInternal(
           path,
           method: options?.method?.toUpperCase() ?? 'GET',
         })
-        return fetchApiResponseInternal(path, options, { inviteRetry: true })
       } catch {
         throw apiError
       }
+      checkSession()
+      return fetchApiResponseInternal(path, options, { inviteRetry: true })
     }
     throw apiError
   }
 
+  checkSession()
   return response
 }
 

@@ -43,10 +43,11 @@ context = client.get_commerce_product_context("product-id")
 
 # Preview an offer, then purchase with an idempotency key.
 preview = client.get_commerce_offer_checkout_preview("offer-id")
-if preview["nextAction"] == "purchase":
+if preview["primaryAction"] == "purchase" and preview["product"]["price"] == confirmed_amount:
     client.purchase_commerce_offer(
         "offer-id",
-        idempotency_key="checkout-20260518-001",
+        idempotency_key=purchase_key,
+        expected_amount=confirmed_amount,
     )
 
 # Paid files return a short-lived grant token for authorized downloads or previews.

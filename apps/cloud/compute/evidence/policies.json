@@ -1,0 +1,780 @@
+{
+  "checked": [
+    "app-assets.jsonl",
+    "app-fair.jsonl",
+    "app-fault.jsonl",
+    "app-lifecycle.jsonl",
+    "app-live.jsonl",
+    "app-runc.jsonl",
+    "app-systrap.jsonl",
+    "batch-artifacts.jsonl",
+    "batch-assets.jsonl",
+    "batch-fair.jsonl",
+    "batch-fault.jsonl",
+    "batch-lifecycle.jsonl",
+    "batch-live.jsonl",
+    "batch-meter.jsonl",
+    "batch-mixed.jsonl",
+    "batch-reversed.jsonl",
+    "batch-runc.jsonl",
+    "batch-systrap.jsonl",
+    "core-artifacts.jsonl",
+    "core-assets.jsonl",
+    "core-fair.jsonl",
+    "core-fault.jsonl",
+    "core-lifecycle.jsonl",
+    "core-live.jsonl",
+    "core-meter.jsonl",
+    "core-mixed.jsonl",
+    "core-reversed.jsonl",
+    "core-runc.jsonl",
+    "core-systrap.jsonl",
+    "fair.jsonl",
+    "fault.jsonl",
+    "lifecycle.jsonl",
+    "live.jsonl",
+    "meter-1.jsonl",
+    "meter-2.jsonl",
+    "meter-3.jsonl",
+    "plan-fair.jsonl",
+    "plan-lifecycle.jsonl",
+    "plan-runc.jsonl",
+    "plan-systrap.jsonl",
+    "release-artifacts.jsonl",
+    "release-assets.jsonl",
+    "release-fair.jsonl",
+    "release-fault.jsonl",
+    "release-lifecycle.jsonl",
+    "release-live.jsonl",
+    "release-runc.jsonl",
+    "release-systrap.jsonl",
+    "runc.jsonl",
+    "saturated-1.jsonl",
+    "saturated-2.jsonl",
+    "saturated-3.jsonl",
+    "settled-assets.jsonl",
+    "settled-fair.jsonl",
+    "settled-lifecycle.jsonl",
+    "shared-1.jsonl",
+    "shared-2.jsonl",
+    "shared-3.jsonl",
+    "systrap.jsonl",
+    "access-regression.json",
+    "agent-grants.json",
+    "agent-loss.json",
+    "agent-roundtrip-product.json",
+    "artifacts-native.json",
+    "asset-final.json",
+    "asset-regression.json",
+    "backup-set-product.json",
+    "bindings-product.json",
+    "bounded-storage-kernel-product.json",
+    "bounded-storage-product.json",
+    "browser-regression.json",
+    "budget-console-product.json",
+    "budget-product.json",
+    "budget-restore-product.json",
+    "catalog-product.json",
+    "clean-regression.json",
+    "cli-product.json",
+    "console-catalog.json",
+    "console-product.json",
+    "continuity-2-product.json",
+    "continuity-3-product.json",
+    "continuity-product.json",
+    "database-failover-product.json",
+    "development-console-product.json",
+    "development-drive.json",
+    "development-product.json",
+    "edge-direct-product.json",
+    "edge-product.json",
+    "endpoint-browser-product.json",
+    "endpoint-load-product.json",
+    "fleet-regression.json",
+    "handoff-console-product.json",
+    "handoff-product.json",
+    "home-product.json",
+    "home_usage-product.json",
+    "hosting-flow.json",
+    "independent-apps.json",
+    "kernel-storage-product.json",
+    "keys-before-product.json",
+    "keys-fixed-product.json",
+    "linux-recovery-product.json",
+    "loss-regression.json",
+    "meter-before-product.json",
+    "meter-fixed1-product.json",
+    "meter-fixed2-product.json",
+    "meter-fixed3-product.json",
+    "meter-product.json",
+    "metrics-product.json",
+    "native-authorization.json",
+    "native-final.json",
+    "native-hosting.json",
+    "native-pressure-a.json",
+    "native-pressure-early1.json",
+    "native-pressure-early2.json",
+    "native-pressure-gate1.json",
+    "native-pressure-gate2.json",
+    "native-pressure-gate3.json",
+    "native-regression.json",
+    "observe-product.json",
+    "offers-product.json",
+    "operator-native.json",
+    "operator-product.json",
+    "persistent-product.json",
+    "pgpair04-product.json",
+    "pgpair05-product.json",
+    "pgpair06-product.json",
+    "picker-baseline-product.json",
+    "picker-product.json",
+    "plan_expiry-product.json",
+    "products.json",
+    "project-regression.json",
+    "provision-product.json",
+    "publish-product.json",
+    "quota-console-product.json",
+    "release-artifacts.json",
+    "release-assets.json",
+    "release-fleet.json",
+    "release-native.json",
+    "release-projects.json",
+    "restore-policy.json",
+    "restore-regression.json",
+    "scenarios-product.json",
+    "schedule-product.json",
+    "scheduling-bounded-product.json",
+    "scheduling-final-product.json",
+    "scheduling-notify-product.json",
+    "scheduling-poll-product.json",
+    "schema-fleet.json",
+    "schema-native.json",
+    "sessions-product.json",
+    "shared-memory-console-product.json",
+    "shared-memory-product.json",
+    "shared-node-product.json",
+    "source-latency-product.json",
+    "sources-before-product.json",
+    "sources-product.json",
+    "ssh-product.json",
+    "standby-load-bounded-product.json",
+    "standby-load-final-product.json",
+    "standby-load-notify-product.json",
+    "standby-load-product.json",
+    "startup-product.json",
+    "studio-agent.json",
+    "studio-budget-product.json",
+    "studio-choices-product.json",
+    "studio-hints-product.json",
+    "studio-picker-product.json",
+    "studio-plan-product.json",
+    "studio-product.json",
+    "studio-readonly-product.json",
+    "studio-reports-product.json",
+    "studio-suggest-product.json",
+    "terms-final-product.json",
+    "terms-product.json",
+    "upgrade-regression.json",
+    "usage-native.json",
+    "viewer-bundle-product.json",
+    "viewer-modules-product.json",
+    "web-product.json",
+    "workload-index-held-product.json",
+    "workload-index-product.json",
+    "workload-model-product.json",
+    "wss-regression.json"
+  ],
+  "clientRuns": {
+    "backoff": {
+      "admissionP99us": 123298,
+      "admissionRequests": 1486,
+      "admittedMs": {
+        "p100": 121511,
+        "p50": 57815,
+        "p95": 113161,
+        "p99": 114653
+      },
+      "connectMs": 196,
+      "endMs": {
+        "p50": 10336,
+        "p95": 20250,
+        "p99": 21126
+      },
+      "jobsPerSecond": 1.0404,
+      "meanCpuSeconds": 0.8929,
+      "meanRequests": 11.61,
+      "measuredCpuJobs": 128,
+      "minAvailableMiB": 1707.5,
+      "nodeHoursPer1000": 0.26699,
+      "observedMs": {
+        "p100": 123028,
+        "p50": 75780,
+        "p95": 118033,
+        "p99": 121764
+      },
+      "order": "AABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "peakResidentMiB": {
+        "controller": 25.121,
+        "node": 7.25,
+        "scheduler": 6.0
+      },
+      "rejections": {
+        "cluster_full": 273,
+        "tenant_full": 1085
+      },
+      "retries": {
+        "p100": 20,
+        "p50": 11,
+        "p95": 19,
+        "p99": 19
+      },
+      "runMs": {
+        "p50": 1288,
+        "p95": 3562,
+        "p99": 3714
+      },
+      "successes": 128,
+      "tenants": {
+        "alpha": {
+          "admittedMs": {
+            "p100": 121511,
+            "p50": 80601,
+            "p95": 113753,
+            "p99": 121511
+          },
+          "endMs": {
+            "p50": 9479,
+            "p95": 20476,
+            "p99": 21280
+          },
+          "meanCpuSeconds": 0.6256,
+          "measuredCpuJobs": 96,
+          "observedMs": {
+            "p100": 123028,
+            "p50": 86939,
+            "p95": 119062,
+            "p99": 123028
+          },
+          "retries": {
+            "p100": 20,
+            "p50": 14,
+            "p95": 19,
+            "p99": 20
+          },
+          "runMs": {
+            "p50": 1272,
+            "p95": 1343,
+            "p99": 1578
+          },
+          "successes": 96,
+          "waitMs": {
+            "p50": 8231,
+            "p95": 19172,
+            "p99": 19999
+          }
+        },
+        "beta": {
+          "admittedMs": {
+            "p100": 65771,
+            "p50": 27072,
+            "p95": 64655,
+            "p99": 65771
+          },
+          "endMs": {
+            "p50": 11159,
+            "p95": 15698,
+            "p99": 16806
+          },
+          "meanCpuSeconds": 1.6948,
+          "measuredCpuJobs": 32,
+          "observedMs": {
+            "p100": 77896,
+            "p50": 38815,
+            "p95": 75780,
+            "p99": 77896
+          },
+          "retries": {
+            "p100": 11,
+            "p50": 6,
+            "p95": 11,
+            "p99": 11
+          },
+          "runMs": {
+            "p50": 3387,
+            "p95": 3714,
+            "p99": 3743
+          },
+          "successes": 32,
+          "waitMs": {
+            "p50": 7919,
+            "p95": 12308,
+            "p99": 13454
+          }
+        }
+      },
+      "waitMs": {
+        "p50": 8231,
+        "p95": 18839,
+        "p99": 19841
+      },
+      "wallMs": 123028
+    },
+    "backoff-swap": {
+      "admissionP99us": 127790,
+      "admissionRequests": 1718,
+      "admittedMs": {
+        "p100": 170694,
+        "p50": 62679,
+        "p95": 160142,
+        "p99": 169700
+      },
+      "connectMs": 226,
+      "endMs": {
+        "p50": 16270,
+        "p95": 22827,
+        "p99": 25038
+      },
+      "jobsPerSecond": 0.6814,
+      "meanCpuSeconds": 1.4334,
+      "meanRequests": 13.42,
+      "measuredCpuJobs": 128,
+      "minAvailableMiB": 1711.2,
+      "nodeHoursPer1000": 0.40766,
+      "observedMs": {
+        "p100": 187848,
+        "p50": 76502,
+        "p95": 177536,
+        "p99": 185346
+      },
+      "order": "AABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "peakResidentMiB": {
+        "controller": 25.375,
+        "node": 7.25,
+        "scheduler": 5.875
+      },
+      "rejections": {
+        "cluster_full": 411,
+        "tenant_full": 1179
+      },
+      "retries": {
+        "p100": 27,
+        "p50": 11,
+        "p95": 26,
+        "p99": 27
+      },
+      "runMs": {
+        "p50": 3379,
+        "p95": 3560,
+        "p99": 3759
+      },
+      "successes": 128,
+      "tenants": {
+        "alpha": {
+          "admittedMs": {
+            "p100": 170694,
+            "p50": 86712,
+            "p95": 167313,
+            "p99": 170694
+          },
+          "endMs": {
+            "p50": 17356,
+            "p95": 23416,
+            "p99": 26973
+          },
+          "meanCpuSeconds": 1.7012,
+          "measuredCpuJobs": 96,
+          "observedMs": {
+            "p100": 187848,
+            "p50": 103861,
+            "p95": 180934,
+            "p99": 187848
+          },
+          "retries": {
+            "p100": 27,
+            "p50": 15,
+            "p95": 26,
+            "p99": 27
+          },
+          "runMs": {
+            "p50": 3404,
+            "p95": 3582,
+            "p99": 3938
+          },
+          "successes": 96,
+          "waitMs": {
+            "p50": 13837,
+            "p95": 19988,
+            "p99": 23664
+          }
+        },
+        "beta": {
+          "admittedMs": {
+            "p100": 66653,
+            "p50": 28304,
+            "p95": 66297,
+            "p99": 66653
+          },
+          "endMs": {
+            "p50": 9614,
+            "p95": 12971,
+            "p99": 13883
+          },
+          "meanCpuSeconds": 0.6301,
+          "measuredCpuJobs": 32,
+          "observedMs": {
+            "p100": 76502,
+            "p50": 39155,
+            "p95": 74636,
+            "p99": 76502
+          },
+          "retries": {
+            "p100": 11,
+            "p50": 6,
+            "p95": 11,
+            "p99": 11
+          },
+          "runMs": {
+            "p50": 1251,
+            "p95": 1344,
+            "p99": 1363
+          },
+          "successes": 32,
+          "waitMs": {
+            "p50": 8394,
+            "p95": 11796,
+            "p99": 12520
+          }
+        }
+      },
+      "waitMs": {
+        "p50": 12900,
+        "p95": 19387,
+        "p99": 21609
+      },
+      "wallMs": 187848
+    },
+    "retry": {
+      "admissionP99us": 74403,
+      "admissionRequests": 3665,
+      "admittedMs": {
+        "p100": 112343,
+        "p50": 56109,
+        "p95": 107907,
+        "p99": 110176
+      },
+      "connectMs": 190,
+      "endMs": {
+        "p50": 10081,
+        "p95": 20564,
+        "p99": 22566
+      },
+      "jobsPerSecond": 1.0975,
+      "meanCpuSeconds": 0.8705,
+      "meanRequests": 28.63,
+      "measuredCpuJobs": 128,
+      "minAvailableMiB": 1690.6,
+      "nodeHoursPer1000": 0.25311,
+      "observedMs": {
+        "p100": 116633,
+        "p50": 72664,
+        "p95": 112891,
+        "p99": 115479
+      },
+      "order": "AABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "peakResidentMiB": {
+        "controller": 25.125,
+        "node": 7.125,
+        "scheduler": 6.0
+      },
+      "rejections": {
+        "cluster_full": 2017,
+        "tenant_full": 1520
+      },
+      "retries": {
+        "p100": 55,
+        "p50": 28,
+        "p95": 53,
+        "p99": 54
+      },
+      "runMs": {
+        "p50": 1284,
+        "p95": 3319,
+        "p99": 3426
+      },
+      "successes": 128,
+      "tenants": {
+        "alpha": {
+          "admittedMs": {
+            "p100": 112343,
+            "p50": 76696,
+            "p95": 107952,
+            "p99": 112343
+          },
+          "endMs": {
+            "p50": 8547,
+            "p95": 17656,
+            "p99": 19836
+          },
+          "meanCpuSeconds": 0.625,
+          "measuredCpuJobs": 96,
+          "observedMs": {
+            "p100": 116633,
+            "p50": 84322,
+            "p95": 114154,
+            "p99": 116633
+          },
+          "retries": {
+            "p100": 55,
+            "p50": 38,
+            "p95": 53,
+            "p99": 55
+          },
+          "runMs": {
+            "p50": 1256,
+            "p95": 1387,
+            "p99": 1634
+          },
+          "successes": 96,
+          "waitMs": {
+            "p50": 7350,
+            "p95": 16480,
+            "p99": 18508
+          }
+        },
+        "beta": {
+          "admittedMs": {
+            "p100": 63864,
+            "p50": 19699,
+            "p95": 61796,
+            "p99": 63864
+          },
+          "endMs": {
+            "p50": 17134,
+            "p95": 22566,
+            "p99": 22835
+          },
+          "meanCpuSeconds": 1.6071,
+          "measuredCpuJobs": 32,
+          "observedMs": {
+            "p100": 74212,
+            "p50": 37937,
+            "p95": 72664,
+            "p99": 74212
+          },
+          "retries": {
+            "p100": 31,
+            "p50": 10,
+            "p95": 30,
+            "p99": 31
+          },
+          "runMs": {
+            "p50": 3194,
+            "p95": 3426,
+            "p99": 3585
+          },
+          "successes": 32,
+          "waitMs": {
+            "p50": 13940,
+            "p95": 19381,
+            "p99": 19497
+          }
+        }
+      },
+      "waitMs": {
+        "p50": 8325,
+        "p95": 18001,
+        "p99": 19381
+      },
+      "wallMs": 116634
+    },
+    "retry-swap": {
+      "admissionP99us": 71465,
+      "admissionRequests": 4598,
+      "admittedMs": {
+        "p100": 172440,
+        "p50": 59700,
+        "p95": 161804,
+        "p99": 172278
+      },
+      "connectMs": 281,
+      "endMs": {
+        "p50": 14832,
+        "p95": 27670,
+        "p99": 30971
+      },
+      "jobsPerSecond": 0.6672,
+      "meanCpuSeconds": 1.4374,
+      "meanRequests": 35.92,
+      "measuredCpuJobs": 128,
+      "minAvailableMiB": 1702.6,
+      "nodeHoursPer1000": 0.41636,
+      "observedMs": {
+        "p100": 191858,
+        "p50": 77289,
+        "p95": 178901,
+        "p99": 188588
+      },
+      "order": "AABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "peakResidentMiB": {
+        "controller": 24.621,
+        "node": 7.125,
+        "scheduler": 5.875
+      },
+      "rejections": {
+        "cluster_full": 2076,
+        "tenant_full": 2394
+      },
+      "retries": {
+        "p100": 84,
+        "p50": 30,
+        "p95": 79,
+        "p99": 84
+      },
+      "runMs": {
+        "p50": 3382,
+        "p95": 3620,
+        "p99": 3756
+      },
+      "successes": 128,
+      "tenants": {
+        "alpha": {
+          "admittedMs": {
+            "p100": 172440,
+            "p50": 88584,
+            "p95": 165991,
+            "p99": 172440
+          },
+          "endMs": {
+            "p50": 15805,
+            "p95": 27743,
+            "p99": 31474
+          },
+          "meanCpuSeconds": 1.7074,
+          "measuredCpuJobs": 96,
+          "observedMs": {
+            "p100": 191858,
+            "p50": 105540,
+            "p95": 182370,
+            "p99": 191858
+          },
+          "retries": {
+            "p100": 84,
+            "p50": 44,
+            "p95": 81,
+            "p99": 84
+          },
+          "runMs": {
+            "p50": 3446,
+            "p95": 3657,
+            "p99": 3790
+          },
+          "successes": 96,
+          "waitMs": {
+            "p50": 12544,
+            "p95": 24301,
+            "p99": 28109
+          }
+        },
+        "beta": {
+          "admittedMs": {
+            "p100": 67954,
+            "p50": 19813,
+            "p95": 63768,
+            "p99": 67954
+          },
+          "endMs": {
+            "p50": 13265,
+            "p95": 19710,
+            "p99": 20168
+          },
+          "meanCpuSeconds": 0.6276,
+          "measuredCpuJobs": 32,
+          "observedMs": {
+            "p100": 77289,
+            "p50": 38756,
+            "p95": 73862,
+            "p99": 77289
+          },
+          "retries": {
+            "p100": 33,
+            "p50": 10,
+            "p95": 31,
+            "p99": 33
+          },
+          "runMs": {
+            "p50": 1257,
+            "p95": 1409,
+            "p99": 1412
+          },
+          "successes": 32,
+          "waitMs": {
+            "p50": 11999,
+            "p95": 18483,
+            "p99": 18756
+          }
+        }
+      },
+      "waitMs": {
+        "p50": 12357,
+        "p95": 24260,
+        "p99": 27637
+      },
+      "wallMs": 191859
+    }
+  },
+  "reservations": {
+    "accepted": 144,
+    "arms": {
+      "alpha-first/0": {
+        "admittedByArrival": [
+          12,
+          0
+        ],
+        "wallMs": [
+          7831,
+          7797,
+          8026
+        ]
+      },
+      "alpha-first/4": {
+        "admittedByArrival": [
+          8,
+          4
+        ],
+        "wallMs": [
+          7290,
+          7226,
+          7503
+        ]
+      },
+      "beta-first/0": {
+        "admittedByArrival": [
+          12,
+          0
+        ],
+        "wallMs": [
+          19870,
+          20231,
+          20758
+        ]
+      },
+      "beta-first/4": {
+        "admittedByArrival": [
+          8,
+          4
+        ],
+        "wallMs": [
+          14785,
+          15131,
+          14246
+        ]
+      }
+    },
+    "clients": 3072,
+    "p99us": [
+      19317,
+      150056
+    ],
+    "refused": 2928
+  }
+}

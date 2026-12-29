@@ -1,16 +1,25 @@
 /** @vitest-environment jsdom */
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, expect, it } from 'vitest'
+import { writeReview, orderReviews, productReviews } from '../../../src/lib/shop-api'
 import { fetchApiMock, resetMocks } from '../_shared/test-helpers'
+beforeEach(resetMocks)
 
-describe('S08/C03 buyer review seller observe feedback', () => {
-  beforeEach(() => resetMocks())
-  it('买家评价后服务端可返回评价记录', async () => {
-    fetchApiMock.mockResolvedValueOnce({ ok: true })
-    fetchApiMock.mockResolvedValueOnce([{ id: 'r1', rating: 5 }])
-    await fetchApiMock('/api/servers/s1/shop/orders/o1/review', { method: 'POST' })
-    const reviews = (await fetchApiMock('/api/servers/s1/shop/products/p1/reviews', {
-      method: 'GET',
-    })) as Array<{ id: string }>
-    expect(reviews[0].id).toBe('r1')
-  })
+it('posts the reviewed product, keeps the order in the path and reads both review views', async () => {
+  const input = { productId: 'p1', rating: 5, isAnonymous: true }
+  const review = { ...input, id: 'r1' }
+  fetchApiMock
+    .mockResolvedValueOnce(review)
+    .mockResolvedValueOnce([review])
+    .mockResolvedValueOnce({ items: [review], nextOffset: null })
+  await writeReview('o1', input)
+  expect(await orderReviews('o1')).toEqual([review])
+  expect(await productReviews('p1')).toEqual([review])
+  const [[url, request], [buyer], [catalog]] = fetchApiMock.mock.calls
+  expect([url, request.method, buyer, catalog]).toEqual([
+    '/api/orders/o1/reviews',
+    'POST',
+    '/api/orders/o1/reviews',
+    '/api/products/p1/reviews?limit=100&offset=0',
+  ])
+  expect(JSON.parse(request.body)).toEqual(input)
 })

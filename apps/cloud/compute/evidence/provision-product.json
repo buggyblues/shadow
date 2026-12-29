@@ -1,0 +1,19 @@
+{
+    "requests": 32,
+    "uniqueMachines": 1,
+    "uniqueBindings": 1,
+    "replays": 31,
+    "approvalBurstMs": 246,
+    "firstTaskMs": 753,
+    "exactEstimate": 6257813,
+    "privateScope": true,
+    "priceChecked": true,
+    "noImplicitSpend": true,
+    "reuse": true,
+    "revisionChecked": true,
+    "atomicBinding": true,
+    "singleAudit": true,
+    "revocation": true,
+    "projectOnly": true,
+    "verifiedTask": true
+}

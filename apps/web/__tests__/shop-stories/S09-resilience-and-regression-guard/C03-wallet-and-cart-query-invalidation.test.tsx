@@ -9,8 +9,9 @@ describe('S09/C03 wallet and cart query invalidation', () => {
   beforeEach(() => resetMocks())
   it('购买后应发生订单请求（可触发后续失效链）', async () => {
     fetchApiMock.mockImplementation((path: string, options?: RequestInit) => {
-      if (String(path).includes('/reviews')) return Promise.resolve([])
-      if (String(path).includes('/products/p1'))
+      if (String(path).includes('/api/products/p1/reviews'))
+        return Promise.resolve({ items: [], nextOffset: null })
+      if (String(path).includes('/api/products/p1'))
         return Promise.resolve({
           id: 'p1',
           shopId: 's1',
@@ -29,7 +30,7 @@ describe('S09/C03 wallet and cart query invalidation', () => {
           media: [],
           skus: [],
         })
-      if (String(path).includes('/shop/orders') && options?.method === 'POST')
+      if (String(path).includes('/api/shops/s1/orders') && options?.method === 'POST')
         return Promise.resolve({ id: 'o1' })
       return Promise.resolve({})
     })
@@ -39,7 +40,7 @@ describe('S09/C03 wallet and cart query invalidation', () => {
     await waitFor(() =>
       expect(
         fetchApiMock.mock.calls.some(
-          (c) => String(c[0]).includes('/shop/orders') && c[1]?.method === 'POST',
+          (c) => String(c[0]).includes('/api/shops/s1/orders') && c[1]?.method === 'POST',
         ),
       ).toBe(true),
     )

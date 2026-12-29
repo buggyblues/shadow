@@ -137,7 +137,7 @@ describe('Hono route wiring', () => {
   it('should wire all API route groups', () => {
     const app = new Hono()
 
-    // Simulate the route wiring from app.ts
+    // Simulate the route wiring from bootstrap/application.ts
     const authRoutes = new Hono()
     authRoutes.post('/register', (c) => c.json({ ok: true }, 201))
     authRoutes.post('/login', (c) => c.json({ ok: true }))

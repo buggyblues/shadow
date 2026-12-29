@@ -8,7 +8,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { fetchApi } from '../../lib/api'
+import { verifyRecharge } from '../../lib/recharge-api'
 import { useRechargeStore } from '../../stores/recharge.store'
 
 export function PaymentForm() {
@@ -16,89 +16,64 @@ export function PaymentForm() {
   const stripe = useStripe()
   const elements = useElements()
   const queryClient = useQueryClient()
-  const { setStep, setLoading, setFollowUp, loading, usdCents, paymentIntentId } =
+  const { setStep, setLoading, loading, usdCents, paymentIntentId, orderNo, shrimpCoins } =
     useRechargeStore()
+  const [submitted, setSubmitted] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   /** Invalidate wallet-related queries after successful payment */
   const refreshWalletData = () => {
     queryClient.invalidateQueries({ queryKey: ['wallet'] })
     queryClient.invalidateQueries({ queryKey: ['wallet-transactions'] })
-    queryClient.invalidateQueries({ queryKey: ['wallet-transactions-count'] })
-    queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] })
-    queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    queryClient.invalidateQueries({ queryKey: ['notification-center'] })
   }
 
-  /**
-   * After Stripe confirms payment client-side, call the server to verify
-   * the PaymentIntent status and credit the wallet. This ensures the wallet
-   * is updated even when Stripe webhooks can't reach the server (e.g. local dev).
-   */
-  const confirmPaymentOnServer = async () => {
-    if (!paymentIntentId) return
-    try {
-      await fetchApi('/api/v1/recharge/confirm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paymentIntentId }),
-      })
-    } catch (err) {
-      // Non-fatal: webhook may still handle it; log for debugging
-      console.warn('[Recharge] Server-side confirm failed, webhook will retry:', err)
-    }
-  }
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!stripe || !elements || loading) return
-
+  // Once the provider accepted this intent, a retry only checks the original receipt.
+  const confirm = async () => {
+    if (!stripe || !elements || !paymentIntentId || !orderNo || useRechargeStore.getState().loading)
+      return
+    const current = () => useRechargeStore.getState().paymentIntentId === paymentIntentId
     setLoading(true)
     setErrorMessage(null)
-
-    const { error } = await stripe.confirmPayment({
-      elements,
-      confirmParams: {
-        return_url: window.location.origin,
-      },
-      redirect: 'if_required',
-    })
-
-    if (error) {
-      setErrorMessage(error.message ?? t('recharge.failedDesc'))
-      setLoading(false)
-    } else {
-      // Payment succeeded client-side — confirm on server to credit wallet
-      await confirmPaymentOnServer()
-      setLoading(false)
-      setFollowUp('idle')
-      setStep('success')
-      refreshWalletData()
+    let accepted = submitted === paymentIntentId
+    try {
+      if (!accepted) {
+        const result = await stripe.confirmPayment({
+          elements,
+          confirmParams: { return_url: window.location.origin },
+          redirect: 'if_required',
+        })
+        if (!current()) return
+        if (result.error || result.paymentIntent?.id !== paymentIntentId) {
+          setErrorMessage(result.error?.message ?? t('recharge.failedDesc'))
+          return
+        }
+        accepted = true
+        setSubmitted(paymentIntentId)
+      }
+      const status = await verifyRecharge({ paymentIntentId, orderNo, shrimpCoins, usdCents })
+      if (!current()) return
+      if (status === 'credited') {
+        refreshWalletData()
+        setStep('success')
+      } else
+        setErrorMessage(t(status === 'pending' ? 'recharge.processing' : 'recharge.failedDesc'))
+    } catch {
+      if (current()) setErrorMessage(t(accepted ? 'recharge.processing' : 'recharge.failedDesc'))
+    } finally {
+      if (current()) setLoading(false)
     }
+  }
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault()
+    void confirm()
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {/* Express Checkout (Apple Pay / Google Pay) — pinned to top */}
       <div className="min-h-[44px]">
-        <ExpressCheckoutElement
-          onConfirm={async () => {
-            if (!stripe || !elements) return
-            const { error } = await stripe.confirmPayment({
-              elements,
-              confirmParams: { return_url: window.location.origin },
-              redirect: 'if_required',
-            })
-            if (error) {
-              setErrorMessage(error.message ?? t('recharge.failedDesc'))
-            } else {
-              await confirmPaymentOnServer()
-              setFollowUp('idle')
-              setStep('success')
-              refreshWalletData()
-            }
-          }}
-          onClick={({ resolve }) => resolve()}
-        />
+        <ExpressCheckoutElement onConfirm={confirm} onClick={({ resolve }) => resolve()} />
       </div>
 
       <div className="relative flex items-center gap-2 text-xs text-text-muted">
@@ -155,7 +130,9 @@ export function PaymentForm() {
       >
         {loading
           ? t('recharge.processing')
-          : `${t('recharge.confirmPayment')} · $${(usdCents / 100).toFixed(2)}`}
+          : submitted && submitted === paymentIntentId
+            ? t('common.refresh')
+            : `${t('recharge.confirmPayment')} · $${(usdCents / 100).toFixed(2)}`}
       </Button>
     </form>
   )

@@ -1,0 +1,15 @@
+{
+  "pinnedTls": true,
+  "realBrowser": true,
+  "loopbackOnly": true,
+  "dynamicRendered": true,
+  "staticRendered": true,
+  "scriptRead": true,
+  "applicationPost": true,
+  "crossOriginBlocked": true,
+  "noCookies": true,
+  "readOnlyEnforced": true,
+  "noBotGet": true,
+  "observedRequests": 8,
+  "disposed": true
+}

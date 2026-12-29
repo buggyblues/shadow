@@ -5,12 +5,6 @@
 apps/server/ @buggyblues
 apps/server/src/db/ @buggyblues
 
-# Desktop app
-apps/desktop/ @buggyblues
-
-# Mobile app
-apps/mobile/ @buggyblues
-
 # Web & Admin
 apps/web/ @buggyblues
 apps/admin/ @buggyblues
@@ -19,7 +13,6 @@ apps/admin/ @buggyblues
 packages/shared/ @buggyblues
 packages/sdk/ @buggyblues
 packages/sdk-python/ @buggyblues
-packages/openclaw-shadowob/ @buggyblues
 
 # CI / CD
 .github/ @buggyblues

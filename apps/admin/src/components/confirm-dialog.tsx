@@ -1,5 +1,6 @@
 import { AlertTriangle } from 'lucide-react'
 import { useCallback, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 interface ConfirmOptions {
   title?: string
@@ -19,7 +20,7 @@ interface ConfirmState extends ConfirmOptions {
 
 let _seq = 0
 
-/** Call this anywhere instead of window.confirm() */
+/** Show the confirmation prompt mounted by the app root. */
 export function showConfirm(opts: ConfirmOptions): Promise<boolean> {
   return new Promise((resolve) => {
     _resolve = resolve
@@ -29,6 +30,7 @@ export function showConfirm(opts: ConfirmOptions): Promise<boolean> {
 
 /** Mount this once in your app root (or layout) */
 export function ConfirmDialogProvider() {
+  const { t } = useTranslation()
   const [state, setState] = useState<ConfirmState | null>(null)
   _setState = setState
 
@@ -41,7 +43,15 @@ export function ConfirmDialogProvider() {
   if (!state) return null
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40">
+    <div
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="confirm-message"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') respond(false)
+      }}
+    >
       <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
         <div className="flex items-start gap-3">
           <div
@@ -53,7 +63,9 @@ export function ConfirmDialogProvider() {
           </div>
           <div className="flex-1">
             {state.title && <h3 className="font-semibold text-gray-900">{state.title}</h3>}
-            <p className="mt-0.5 text-sm text-gray-500">{state.message}</p>
+            <p id="confirm-message" className="mt-0.5 text-sm text-gray-500">
+              {state.message}
+            </p>
           </div>
         </div>
         <div className="mt-5 flex justify-end gap-2">
@@ -62,13 +74,13 @@ export function ConfirmDialogProvider() {
             onClick={() => respond(false)}
             className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
           >
-            Cancel
+            {t('cancel')}
           </button>
           <button
             onClick={() => respond(true)}
             className={`rounded-lg px-4 py-2 text-sm font-medium text-white ${state.danger ? 'bg-red-600 hover:bg-red-700' : 'bg-indigo-600 hover:bg-indigo-700'}`}
           >
-            {state.confirmLabel ?? 'Confirm'}
+            {state.confirmLabel ?? t('confirm')}
           </button>
         </div>
       </div>

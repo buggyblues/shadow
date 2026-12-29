@@ -1,0 +1,100 @@
+{
+ admin off
+ {$TLS_OPTION}
+}
+(platform) {
+ header {
+   -Server
+   X-Content-Type-Options nosniff
+   Referrer-Policy strict-origin-when-cross-origin
+ }
+ route {
+   # Anonymous HTML and fingerprinted browser resources only. Keep range, RPC and SSE intact.
+   @webDocument {
+     method GET HEAD
+     path /community/* /assets/*
+     not header Range *
+   }
+   encode @webDocument zstd gzip
+   @account path_regexp identity ^/api/v1/(session|sessions(/[^/]+)?|me(/permissions)?|creators/([^/]+|by-handle/[^/]+))/?$
+   reverse_proxy @account accounts:3000
+   @services path /api/avatars/* /api/oauth/* /api/auth/* /api/v1/webhooks/stripe /api/v1/business /api/v1/business/* /api/v1/project-services /api/v1/project-services/* /api/v1/notification-center /api/v1/notification-center/* /api/v1/hosted-apps /api/v1/hosted-apps/* /api/cloud/* /socket.io/* /health
+   reverse_proxy @services accounts:3000
+   # Only normalize a same-origin request. An untrusted Origin cannot
+   # become the authority of the shared creative service.
+   @foreign {
+     header Origin *
+     not header Origin https://{args[0]}
+   }
+   respond @foreign 403
+   @origin header Origin https://{args[0]}
+   request_header @origin Origin https://{$API_HOST}
+   reverse_proxy creative:4010 {
+     header_up Host {$API_HOST}
+     # The creative origin is pinned. Tell its renderer which paths the browser sees.
+     header_up X-Ninoid-Site {args[1]}
+   }
+ }
+}
+https://{$API_HOST} {
+ import platform {$API_HOST} mounted
+}
+(hub) {
+ # The community has its own origin. Keep /community only on the
+ # internal service and the API host. Desktop uses packaged documents.
+ route {
+   # Vite chunks import the entry module by relative URL. A redirect
+   # gives the entry two module identities and mounts React twice.
+   @legacy {
+     path /community /community/*
+     not path /community/assets/*
+   }
+   route @legacy {
+     uri strip_prefix /community
+     redir https://{args[0]}{uri} 308
+   }
+   # A Studio project opened from Hub loads its own origin-relative bundles.
+   # Keep these paths aligned with registerStudioPages in the creative service.
+   @page not path /community/assets/* /assets/* /replay.html /model-viewer.min.js /panorama-target.glb /logo-panda.png /api /api/* /health /health/* /socket.io/* /studio /studio/* /openapi.json /openapi/* /robots.txt /sitemap.xml
+   rewrite @page /community{uri}
+ }
+ import platform {args[0]} root
+}
+https://{$HUB_HOST} {
+ # Only exact Search Console files explicitly provisioned for this deployment.
+ # The root is separate from Caddy's private certificate storage under /data/caddy.
+ @ownership {
+   method GET HEAD
+   path_regexp hubProof ^/google[0-9a-f]{16}[.]html$
+ }
+ route @ownership {
+   header Cache-Control "no-store"
+   header X-Content-Type-Options nosniff
+   header Content-Security-Policy "default-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+   root * /data/hub-verification
+   file_server
+ }
+ import hub {$HUB_HOST}
+}
+(community-live) {
+ import hub {$COMMUNITY_HOST}
+}
+(community-redirect) {
+ route {
+   @write not method GET HEAD
+   respond @write 405
+   # Never redirect ownership probes to a different site's proof.
+   @legacyProof path_regexp oldProof ^/(?:community/)?google[0-9a-f]{16}[.]html$
+   respond @legacyProof 404
+   @legacy path /community /community/*
+   uri @legacy strip_prefix /community
+   redir https://{$HUB_HOST}{uri} 308
+ }
+}
+https://{$COMMUNITY_HOST} {
+ import {$COMMUNITY_MODE:community-redirect}
+}
+https://{$STUDIO_HOST} {
+ redir / /studio/ 302
+ import platform {$STUDIO_HOST} mounted
+}

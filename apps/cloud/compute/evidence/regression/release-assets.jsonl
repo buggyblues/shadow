@@ -1,0 +1,2 @@
+{"bytesPerComputer":1048595,"parallelWallMs":465,"results":[{"checked":true,"cpuUs":27664,"peakBytes":5287936,"runMs":401,"runtime":"runc","tenant":"alpha"},{"checked":true,"cpuUs":26641,"peakBytes":5214208,"runMs":397,"runtime":"runc","tenant":"alpha"},{"checked":true,"cpuUs":47820,"peakBytes":12697600,"runMs":449,"runtime":"systrap","tenant":"beta"},{"checked":true,"cpuUs":50106,"peakBytes":12750848,"runMs":446,"runtime":"systrap","tenant":"beta"}],"scenario":"assets","serialUploadMs":426}
+{"plan":"assets","scenario":"complete"}

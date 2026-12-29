@@ -1,0 +1,6 @@
+FROM node:24-alpine
+RUN apk add --no-cache python3
+COPY apps/cloud/images/sandbox-runner/job.mjs /opt/shadow/job.mjs
+USER 1000:1000
+WORKDIR /workspace
+CMD ["node", "/opt/shadow/job.mjs"]

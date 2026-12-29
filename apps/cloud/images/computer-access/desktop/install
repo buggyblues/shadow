@@ -1,0 +1,57 @@
+#!/bin/sh
+# Only run at image build time. Keep the theme and menus outside the workspace.
+set -eu
+cd /opt/desktop
+
+theme=/usr/share/themes/Ninoid/openbox-3
+mkdir -p "$theme"
+cp themerc "$theme/"
+for button in max max_toggled iconify close; do
+    cp dot.xbm "$theme/$button.xbm"
+done
+
+icons=/usr/share/icons/Ninoid
+mkdir -p "$icons/scalable/places"
+cat >"$icons/index.theme" <<'END'
+[Icon Theme]
+Name=Ninoid
+Inherits=Adwaita,hicolor
+Directories=scalable/places
+[scalable/places]
+Size=64
+MinSize=32
+MaxSize=256
+Type=Scalable
+Context=Places
+END
+for icon in folder inode-directory folder-open folder-drag-accept; do
+    cp folder.svg "$icons/scalable/places/$icon.svg"
+done
+
+# Use Openbox's native dock so rapid clicks bypass client focus grabs.
+# Centre 425 x 78 on the 1280 x 800 display, reserving the 16px gap below it.
+sed -i '
+    /<dock>/,/<\/dock>/ {
+        s|<position>TopLeft</position>|<position>Floating</position>|
+        s|<direction>Vertical</direction>|<direction>Horizontal</direction>|
+        s|<floatingX>0</floatingX>|<floatingX>427</floatingX>|
+        s|<floatingY>0</floatingY>|<floatingY>706</floatingY>|
+    }
+    /<margins>/,/<\/margins>/s|<bottom>0</bottom>|<bottom>94</bottom>|
+    s/>Clearlooks</>Ninoid</
+    s/>sans</>Inter</g
+    s/<size>8</<size>11</g
+    s/<number>4</<number>1</
+    s/<animateIconify>yes</<animateIconify>no</
+    s/>NLIMC</>CIML</
+    s|<action name="ShowMenu"><menu>root-menu</menu></action>|<action name="Execute"><command>/opt/desktop/activate apps</command></action>|
+    /<applications>/a\
+    <application class="Mousepad" type="normal"><position force="yes"><x>395</x><y>90</y></position></application>\
+    <application class="Xfce4-terminal" type="normal"><position force="yes"><x>72</x><y>176</y></position></application>
+' /etc/xdg/openbox/rc.xml
+grep -q '<floatingX>427</floatingX>' /etc/xdg/openbox/rc.xml
+grep -q '<floatingY>706</floatingY>' /etc/xdg/openbox/rc.xml
+grep -q '<bottom>94</bottom>' /etc/xdg/openbox/rc.xml
+grep -q '<name>Ninoid</name>' /etc/xdg/openbox/rc.xml
+grep -q '<titleLayout>CIML</titleLayout>' /etc/xdg/openbox/rc.xml
+grep -q '<command>/opt/desktop/activate apps</command>' /etc/xdg/openbox/rc.xml

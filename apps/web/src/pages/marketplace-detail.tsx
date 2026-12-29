@@ -20,12 +20,8 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock,
-  Cpu,
   FileText,
-  HardDrive,
-  Laptop,
   MessageSquare,
-  Monitor,
   Shield,
   Tag,
   Users,
@@ -33,7 +29,6 @@ import {
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useConfirmStore } from '../components/common/confirm-dialog'
-import { formatDuration, OnlineRank } from '../components/common/online-rank'
 import { PresenceAvatar } from '../components/common/presence-avatar'
 import { RouteQueryState } from '../components/common/route-query-state'
 import { PriceDisplay } from '../components/shop/ui/currency'
@@ -41,54 +36,8 @@ import { fetchApi } from '../lib/api'
 import { showToast } from '../lib/toast'
 import { useAuthStore } from '../stores/auth.store'
 
-interface Listing {
-  id: string
-  ownerId: string
-  title: string
-  description: string | null
-  skills: string[]
-  guidelines: string | null
-  deviceTier: 'high_end' | 'mid_range' | 'low_end'
-  osType: 'macos' | 'windows' | 'linux'
-  deviceInfo: { model?: string; cpu?: string; ram?: string; storage?: string; gpu?: string }
-  softwareTools: string[]
-  hourlyRate: number
-  dailyRate: number
-  monthlyRate: number
-  baseDailyRate?: number
-  messageFee?: number
-  pricingVersion?: number
-  depositAmount: number
-  tokenFeePassthrough: boolean
-  viewCount: number
-  rentalCount: number
-  tags: string[]
-  totalOnlineSeconds: number
-  availableFrom: string | null
-  availableUntil: string | null
-  createdAt: string
-  owner: {
-    id: string
-    username: string
-    displayName: string | null
-    avatarUrl: string | null
-  } | null
-}
-
-interface CostEstimate {
-  rentalCost: number
-  electricityCost: number
-  platformFee: number
-  deposit: number
-  totalPerHour: number
-  totalEstimate: number
-  note: string
-  baseDailyRate?: number
-  dailyBaseCost?: number
-  estimatedMessageCost?: number
-  messageFee?: number
-  pricingVersion?: number
-}
+import type { BusinessRentalOffer as Listing } from '@shadowob/sdk'
+import { rentalQuote, signRental, updateListing } from '../lib/rental-api'
 
 const OS_LABEL: Record<string, string> = {
   macos: 'macOS',
@@ -120,7 +69,7 @@ export function MarketplaceDetailPage() {
   const [durationHours, setDurationHours] = useState(24)
   const [showContract, setShowContract] = useState(false)
   const [isAlreadyRented, setIsAlreadyRented] = useState(false)
-  const [agreedToTerms, setAgreedToTerms] = useState(false)
+  const [acceptedQuoteId, acceptQuote] = useState<string | null>(null)
 
   const {
     data: listing,
@@ -129,7 +78,8 @@ export function MarketplaceDetailPage() {
     refetch,
   } = useQuery({
     queryKey: ['marketplace', 'listing', listingId],
-    queryFn: () => fetchApi<Listing>(`/api/marketplace/listings/${listingId}`),
+    queryFn: ({ signal }) =>
+      fetchApi<Listing>(`/api/marketplace/listings/${encodeURIComponent(listingId)}`, { signal }),
     enabled: !!listingId,
   })
 
@@ -150,28 +100,24 @@ export function MarketplaceDetailPage() {
   const isScheduleLimited = maxAvailableHours !== null && maxAvailableHours > 0
   const effectiveDuration = isUnavailableByWindow ? 0 : effectiveDurationHours
 
-  const { data: estimate } = useQuery({
-    queryKey: ['marketplace', 'estimate', listingId, effectiveDuration],
-    queryFn: () =>
-      fetchApi<CostEstimate>(
-        `/api/marketplace/listings/${listingId}/estimate?hours=${effectiveDuration}`,
-      ),
-    enabled: !!listingId && effectiveDuration > 0,
+  const isOwner = !!currentUser && currentUser.id === listing?.ownerId
+  const { data: quote, refetch: refreshQuote } = useQuery({
+    queryKey: ['marketplace', 'quote', currentUser?.id, listingId, effectiveDuration],
+    queryFn: ({ signal }) => rentalQuote(listingId, effectiveDuration, signal),
+    enabled:
+      !!currentUser && !!listing && !isOwner && effectiveDuration > 0 && effectiveDuration <= 8760,
+    retry: false,
   })
-
+  const agreedToTerms = !!quote && quote.quoteId === acceptedQuoteId
   const signMutation = useMutation({
-    mutationFn: () =>
-      fetchApi<{ id: string }>('/api/marketplace/contracts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          listingId,
-          durationHours: effectiveDuration || null,
-          agreedToTerms: true,
-        }),
-      }),
+    mutationFn: () => signRental(listingId, effectiveDuration, quote, acceptedQuoteId),
     onSuccess: (contract) => {
       queryClient.invalidateQueries({ queryKey: ['marketplace'] })
+      queryClient.invalidateQueries({ queryKey: ['discover-commerce'] })
+      queryClient.invalidateQueries({ queryKey: ['bots'] })
+      queryClient.invalidateQueries({ queryKey: ['wallet'] })
+      queryClient.invalidateQueries({ queryKey: ['wallet-transactions'] })
+      acceptQuote(null)
       showToast(t('marketplace.contractSigned'), 'success')
       setShowContract(false)
       setTimeout(() => {
@@ -182,6 +128,8 @@ export function MarketplaceDetailPage() {
       }, 1800)
     },
     onError: (err: Error) => {
+      acceptQuote(null)
+      void refreshQuote()
       if (err.message.includes('currently rented')) {
         setIsAlreadyRented(true)
         setShowContract(false)
@@ -193,21 +141,16 @@ export function MarketplaceDetailPage() {
   })
 
   const delistMutation = useMutation({
-    mutationFn: () =>
-      fetchApi(`/api/marketplace/listings/${listingId}/toggle`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isListed: false }),
-      }),
+    mutationFn: () => updateListing(listingId, { listingStatus: 'paused' }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['marketplace'] })
+      queryClient.invalidateQueries({ queryKey: ['discover-commerce'] })
       showToast(t('marketplace.delistSuccess'), 'success')
       navigate({ to: '/settings/buddy/market', search: {} })
     },
     onError: (err: Error) => showToast(err.message, 'error'),
   })
 
-  const isOwner = currentUser?.id === listing?.ownerId
   const backToDiscover = search.from === 'discover'
   const handleBack = () => {
     if (backToDiscover) {
@@ -216,63 +159,24 @@ export function MarketplaceDetailPage() {
     }
     navigate({ to: '/settings/buddy/market', search: {} })
   }
-  const ownerName =
-    listing?.owner?.displayName || listing?.owner?.username || t('marketplace.unknownOwner')
-  const ownerLink = listing?.owner?.id ? `/profile/${listing.owner.id}` : undefined
-  const ownerUserId = listing?.owner?.id
+  const ownerName = t('marketplace.provider')
+  const ownerUserId = listing?.ownerId
+  const ownerLink = ownerUserId ? `/profile/${ownerUserId}` : undefined
   const canMessageOwner = Boolean(ownerUserId && currentUser?.id && ownerUserId !== currentUser.id)
   const messageOwnerMutation = useMutation({
-    mutationFn: (agentUserId: string) =>
+    mutationFn: (botUserId: string) =>
       fetchApi<{ id: string }>('/api/channels/dm', {
         method: 'POST',
-        body: JSON.stringify({ userId: agentUserId }),
+        body: JSON.stringify({ userId: botUserId }),
       }),
     onSuccess: (data) => {
       navigate({ to: '/dm/$dmChannelId', params: { dmChannelId: data.id } })
     },
     onError: (err: Error) => showToast(err.message, 'error'),
   })
-  const avatarStatus =
-    listing?.totalOnlineSeconds && listing.totalOnlineSeconds > 0 ? 'online' : 'offline'
-  const displayRateLabel =
-    listing?.pricingVersion === 2 ? t('marketplace.dailyRate') : t('marketplace.hourlyRate')
-  const displayRateValue =
-    listing?.pricingVersion === 2
-      ? (listing.baseDailyRate ?? listing.dailyRate ?? 0)
-      : (listing?.hourlyRate ?? 0)
-  const displayRateUnit =
-    listing?.pricingVersion === 2 ? t('marketplace.dailyRateUnit') : t('marketplace.hourlyRateUnit')
-
-  const capabilityRows = useMemo(() => {
-    if (!listing) return [] as Array<{ label: string; value: string; icon: typeof Laptop }>
-    return [
-      {
-        label: t('marketplace.model'),
-        value: listing.deviceInfo.model ?? t('marketplace.noDescription'),
-        icon: Laptop,
-      },
-      {
-        label: t('marketplace.cpu'),
-        value: listing.deviceInfo.cpu ?? t('marketplace.noDescription'),
-        icon: Monitor,
-      },
-      {
-        label: t('marketplace.ram'),
-        value: listing.deviceInfo.ram ?? t('marketplace.noDescription'),
-        icon: Cpu,
-      },
-      {
-        label: t('marketplace.storage'),
-        value: listing.deviceInfo.storage ?? t('marketplace.noDescription'),
-        icon: HardDrive,
-      },
-      {
-        label: t('marketplace.gpu'),
-        value: listing.deviceInfo.gpu ?? t('marketplace.noDescription'),
-        icon: Users,
-      },
-    ].filter((item) => item.value)
-  }, [listing, t])
+  const displayRateLabel = t('marketplace.dailyRate')
+  const displayRateValue = quote?.offer.baseDailyRate ?? listing?.baseDailyRate ?? 0
+  const displayRateUnit = t('marketplace.dailyRateUnit')
 
   const skillBadges = useMemo(() => {
     const fromSkills = listing?.skills ?? []
@@ -290,7 +194,7 @@ export function MarketplaceDetailPage() {
 
   const actionDisabled = isOwner
     ? delistMutation.isPending
-    : isUnavailableByWindow || isAlreadyRented || signMutation.isPending
+    : !quote || isUnavailableByWindow || isAlreadyRented || signMutation.isPending
 
   if (isLoading) {
     return (
@@ -356,9 +260,7 @@ export function MarketplaceDetailPage() {
                     <div className="shrink-0 pt-0.5">
                       <PresenceAvatar
                         userId={listing.ownerId}
-                        avatarUrl={listing.owner?.avatarUrl ?? null}
                         displayName={ownerName}
-                        status={avatarStatus}
                         size="xl"
                         className="h-16 w-16 [&>img]:h-16 [&>img]:w-16"
                       />
@@ -387,22 +289,6 @@ export function MarketplaceDetailPage() {
                         ) : (
                           <span>{ownerName}</span>
                         )}
-                      </div>
-
-                      <div className="mt-3 inline-flex flex-wrap items-center gap-2">
-                        <Badge variant="neutral" size="sm">
-                          {t('marketplace.online')} {formatDuration(listing.totalOnlineSeconds, t)}
-                        </Badge>
-                        <Badge variant="neutral" size="sm">
-                          <OnlineRank totalSeconds={listing.totalOnlineSeconds} />
-                          <span className="ml-1">{t('marketplace.rentalQuality')}</span>
-                        </Badge>
-                        <Badge variant="neutral" size="sm">
-                          {listing.viewCount} {t('marketplace.views')}
-                        </Badge>
-                        <Badge variant="neutral" size="sm">
-                          {listing.rentalCount} {t('marketplace.rentals')}
-                        </Badge>
                       </div>
                     </div>
                   </div>
@@ -459,44 +345,11 @@ export function MarketplaceDetailPage() {
 
             <Card variant="glassPanel" className="overflow-hidden">
               <div className="p-5 md:p-6">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-black uppercase tracking-[0.14em] text-text-secondary">
-                    {t('marketplace.deviceInfo')}
-                  </h2>
-                  <Badge variant="neutral" size="sm">
-                    {t('marketplace.hardware')}
-                  </Badge>
-                </div>
-
-                <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                  {capabilityRows.map((row) => {
-                    const Icon = row.icon
-                    return (
-                      <div
-                        key={row.label}
-                        className="flex items-center gap-2 rounded-xl border border-border-subtle bg-bg-secondary/35 px-3 py-2.5"
-                      >
-                        <Icon size={14} className="text-text-muted shrink-0" />
-                        <div className="min-w-0">
-                          <p className="text-[11px] uppercase tracking-[0.1em] text-text-muted">
-                            {row.label}
-                          </p>
-                          <p className="truncate font-black">{row.value}</p>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            </Card>
-
-            <Card variant="glassPanel" className="overflow-hidden">
-              <div className="p-5 md:p-6">
                 <h2 className="text-sm font-black uppercase tracking-[0.14em] text-text-secondary">
                   {t('marketplace.usageGuidelines')}
                 </h2>
                 <p className="mt-3 min-h-10 text-sm leading-relaxed text-text-secondary">
-                  {listing.guidelines || t('marketplace.noDescription')}
+                  {quote?.ownerTerms || t('marketplace.noDescription')}
                 </p>
               </div>
             </Card>
@@ -546,7 +399,9 @@ export function MarketplaceDetailPage() {
                     max={12000}
                     value={durationHours}
                     onChange={(event) =>
-                      setDurationHours(Math.max(1, Number(event.target.value) || 1))
+                      setDurationHours(
+                        Math.min(8760, Math.max(1, Math.trunc(Number(event.target.value)) || 1)),
+                      )
                     }
                     className="h-11 w-full rounded-xl border border-border-subtle bg-bg-tertiary px-4 font-black text-sm text-text-primary outline-none ring-0 transition-all focus:border-primary/45 focus:bg-bg-primary/50"
                   />
@@ -600,77 +455,43 @@ export function MarketplaceDetailPage() {
                       {t('marketplace.deposit')}
                     </p>
                     <p className="text-lg font-black">
-                      {listing.depositAmount ? (
-                        <PriceDisplay amount={listing.depositAmount} size={20} />
+                      {(quote?.offer ?? listing).depositAmount ? (
+                        <PriceDisplay amount={(quote?.offer ?? listing).depositAmount} size={20} />
                       ) : (
                         t('common.none')
                       )}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-border-subtle bg-bg-secondary/35 p-3">
-                    <p className="text-xs font-black uppercase tracking-[0.14em] text-text-muted">
-                      {t('marketplace.dailyRate')}
-                    </p>
-                    <p className="text-lg font-black">
-                      {listing.dailyRate ? (
-                        <PriceDisplay amount={listing.dailyRate} size={20} />
-                      ) : (
-                        '-'
-                      )}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-border-subtle bg-bg-secondary/35 p-3">
-                    <p className="text-xs font-black uppercase tracking-[0.14em] text-text-muted">
-                      {t('marketplace.monthlyRate')}
-                    </p>
-                    <p className="text-lg font-black">
-                      {listing.monthlyRate ? (
-                        <PriceDisplay amount={listing.monthlyRate} size={20} />
-                      ) : (
-                        '-'
-                      )}
-                    </p>
-                  </div>
                 </div>
 
-                {listing.pricingVersion === 2 ? (
-                  <div className="mt-4 space-y-2 rounded-xl border border-border-subtle bg-bg-secondary/35 p-3 text-sm text-text-secondary">
-                    <p>
-                      {t('marketplace.baseDailyRate')}：{listing.baseDailyRate ?? 0} 🦐/d
-                    </p>
-                    <p>
-                      {t('marketplace.messageFee')}：{listing.messageFee ?? 0} 🦐/msg
-                    </p>
-                  </div>
-                ) : null}
+                <p>
+                  {t('marketplace.messageFee')} {(quote?.offer ?? listing).messageFee} 🦐/msg
+                </p>
 
-                {estimate ? (
+                {quote ? (
                   <div className="mt-4 rounded-xl border border-border-subtle bg-bg-secondary/35 p-3 text-sm">
                     <div className="flex items-center justify-between">
                       <span className="font-black uppercase tracking-[0.08em] text-text-muted">
-                        {t('marketplace.totalEstimate')}
+                        {t('marketplace.dueNow')}
                       </span>
                       <span className="text-xl font-black text-text-primary">
-                        <PriceDisplay amount={estimate.totalEstimate} size={22} />
+                        <PriceDisplay amount={quote.dueNow} size={22} />
                       </span>
                     </div>
                     <Separator className="my-3" />
                     <div className="space-y-2 text-text-secondary">
                       <div className="flex items-center justify-between text-sm">
                         <span>{t('marketplace.rentalCost')}</span>
-                        <span className="font-black">{estimate.rentalCost}</span>
+                        <span className="font-black">{quote.offer.baseDailyRate}</span>
                       </div>
                       <div className="flex items-center justify-between text-sm">
-                        <span>{t('marketplace.electricityCost')}</span>
-                        <span>{estimate.electricityCost}</span>
+                        <span>{t('marketplace.deposit')}</span>
+                        <span>{quote.offer.depositAmount}</span>
                       </div>
                       <div className="flex items-center justify-between text-sm">
                         <span>{t('marketplace.platformFee')}</span>
-                        <span>{estimate.platformFee}</span>
+                        <span>{quote.firstDayFee}</span>
                       </div>
-                      {estimate.note ? (
-                        <p className="text-xs text-warning">{estimate.note}</p>
-                      ) : null}
                     </div>
                   </div>
                 ) : null}
@@ -696,15 +517,11 @@ export function MarketplaceDetailPage() {
                   {displayRateLabel} · {displayRateValue} {displayRateUnit}
                 </p>
                 <p className="mt-1 text-3xl font-black">
-                  {estimate ? (
-                    <PriceDisplay amount={estimate.totalEstimate} size={36} />
-                  ) : (
-                    t('common.loading')
-                  )}
+                  {quote ? <PriceDisplay amount={quote.dueNow} size={36} /> : t('common.loading')}
                 </p>
                 <p className="mt-1 text-sm text-text-muted">
-                  {t('marketplace.estimatedFor', {
-                    hours: durationHours,
+                  {t('marketplace.dueFor', {
+                    hours: effectiveDuration,
                   })}
                 </p>
 
@@ -731,7 +548,7 @@ export function MarketplaceDetailPage() {
                       return
                     }
 
-                    setAgreedToTerms(false)
+                    acceptQuote(null)
                     setShowContract(true)
                   }}
                 >
@@ -743,7 +560,7 @@ export function MarketplaceDetailPage() {
             <Card variant="glassPanel" className="overflow-hidden">
               <div className="p-5 md:p-6">
                 <h3 className="text-sm font-black uppercase tracking-[0.16em] text-text-secondary">
-                  {t('marketplace.pricingExplain')}
+                  {t('marketplace.paymentNote')}
                 </h3>
                 <div className="mt-3 space-y-2 text-sm text-text-secondary">
                   <p className="flex items-start gap-2">
@@ -801,17 +618,13 @@ export function MarketplaceDetailPage() {
               <div className="flex items-center justify-between gap-2">
                 <span className="text-text-muted">{t('marketplace.contractDuration')}</span>
                 <span>
-                  {durationHours} {t('marketplace.duration')}
+                  {effectiveDuration} {t('marketplace.duration')}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-text-muted">{t('marketplace.estimatedCost')}</span>
+                <span className="text-text-muted">{t('marketplace.dueNow')}</span>
                 <span className="font-black">
-                  {estimate ? (
-                    <PriceDisplay amount={estimate.totalEstimate} size={16} />
-                  ) : (
-                    t('common.loading')
-                  )}
+                  {quote ? <PriceDisplay amount={quote.dueNow} size={16} /> : t('common.loading')}
                 </span>
               </div>
             </div>
@@ -820,10 +633,27 @@ export function MarketplaceDetailPage() {
               <p className="text-xs font-black uppercase tracking-[0.12em] text-text-muted">
                 {t('marketplace.rentalTerms')}
               </p>
-              <div className="flex items-start gap-2">
+              {quote && (
+                <>
+                  <p>
+                    {quote.offer.title} · {t('marketplace.dailyRate')} {quote.offer.baseDailyRate}{' '}
+                    🦐 · {t('marketplace.deposit')} {quote.offer.depositAmount} 🦐
+                  </p>
+                  <p>
+                    {t('marketplace.messageFee')} {quote.offer.messageFee} 🦐/msg ·{' '}
+                    {t('marketplace.platformFee')} {quote.platformFeeRate / 100}% ·{' '}
+                    {quote.tokenPricePerThousand} 🦐/1000 Token
+                  </p>
+                  <p className="whitespace-pre-wrap">{quote.platformTerms}</p>
+                  {quote.ownerTerms && <p className="whitespace-pre-wrap">{quote.ownerTerms}</p>}
+                </>
+              )}
+              <div className="flex items-center gap-2">
                 <Checkbox
                   checked={agreedToTerms}
-                  onCheckedChange={(value) => setAgreedToTerms(value === true)}
+                  onCheckedChange={(value) =>
+                    acceptQuote(value === true ? (quote?.quoteId ?? null) : null)
+                  }
                 />
                 <label className="text-sm text-text-secondary">{t('marketplace.agreeTerms')}</label>
               </div>
@@ -832,7 +662,7 @@ export function MarketplaceDetailPage() {
             <div className="rounded-xl border border-border-subtle bg-bg-secondary/35 p-3 text-xs text-text-muted">
               <p className="flex items-start gap-2">
                 <Clock size={13} className="mt-0.5" />
-                {t('marketplace.totalEstimateFormula')}
+                {t('marketplace.paymentNote')}
               </p>
             </div>
           </ModalBody>
@@ -845,7 +675,7 @@ export function MarketplaceDetailPage() {
                 size="sm"
                 onClick={() => {
                   setShowContract(false)
-                  setAgreedToTerms(false)
+                  acceptQuote(null)
                 }}
               >
                 {t('common.cancel')}

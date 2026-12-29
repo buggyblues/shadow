@@ -4,14 +4,12 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { ShadowSpaceAppCommandContext } from '../src/space-app'
 import {
-  BUDDY_INBOX_DELIVERY_PERMISSION,
-  buildShadowSpaceAppInboxDelivery,
-  buildShadowSpaceAppInboxTaskRequest,
   createShadowSpaceAppCollaborationEvent,
   createShadowSpaceAppCollaborationResource,
   createShadowSpaceAppLaunchPoll,
   createShadowSpaceAppManifest,
   defineShadowSpaceApp,
+  ensureShadowSpaceAppLaunchBotGrant,
   ensureShadowSpaceAppLaunchChannel,
   extractShadowSpaceAppBearerToken,
   fetchShadowSpaceAppLaunchChannels,
@@ -19,16 +17,12 @@ import {
   fetchShadowSpaceAppLaunchMessage,
   getShadowSpaceAppChannelMessageDeliveries,
   getShadowSpaceAppChannelMessageErrors,
-  getShadowSpaceAppInboxDeliveries,
-  getShadowSpaceAppInboxErrors,
-  getShadowSpaceAppPendingInboxTasks,
-  getShadowSpaceAppTaskCardId,
+  getShadowSpaceAppPendingChannelMessages,
   hasShadowSpaceAppPendingOutbox,
   introspectShadowSpaceAppLaunchToken,
   normalizeShadowSpaceAppAvatarUrl,
   normalizeShadowSpaceAppCommandInput,
   parseShadowSpaceAppCommandRequest,
-  publishShadowSpaceAppNotification,
   resolveShadowSpaceAppLaunchCommandContext,
   resolveShadowSpaceAppLaunchCommandContextResolution,
   ShadowSpaceAppOutbox,
@@ -128,10 +122,6 @@ function launchToken(serverId: string, appKey: string, exp?: number) {
 }
 
 describe('Space App helpers', () => {
-  it('exports the platform permission for Buddy Inbox task delivery', () => {
-    expect(BUDDY_INBOX_DELIVERY_PERMISSION).toBe('buddy_inbox:deliver')
-  })
-
   it('extracts bearer tokens', () => {
     expect(extractShadowSpaceAppBearerToken('Bearer sat_123')).toBe('sat_123')
     expect(extractShadowSpaceAppBearerToken('basic nope')).toBeNull()
@@ -304,11 +294,6 @@ describe('Space App helpers', () => {
       item: { id: 'card-1' },
     }
     const resultWithOutbox = new ShadowSpaceAppOutbox()
-      .enqueueInboxTask({
-        title: 'Review card',
-        assigneeLabel: 'Strategy Buddy',
-        resource: { kind: 'kanban.card', id: 'card-1' },
-      })
       .sendChannelMessage({
         channelName: 'updates',
         content: 'Open the next card.',
@@ -331,8 +316,6 @@ describe('Space App helpers', () => {
       shadow: {
         protocol: 'shadow.space-app/1',
         outbox: {
-          deliveries: [{ agentId: 'agent-1', channelId: 'channel-1', messageId: 'message-1' }],
-          errors: [{ title: 'Skipped optional task', error: 'not found' }],
           channelMessageDeliveries: [{ channelId: 'updates-1', messageId: 'message-2' }],
           channelMessageErrors: [{ channelName: 'alerts', error: 'not found' }],
         },
@@ -340,19 +323,6 @@ describe('Space App helpers', () => {
     }
 
     const result = unwrapShadowSpaceAppCommandPayload<typeof resultWithOutbox>(payload)
-    expect(result.shadow?.outbox?.inboxTasks).toHaveLength(1)
-    expect(getShadowSpaceAppInboxDeliveries(result)).toEqual([
-      { agentId: 'agent-1', channelId: 'channel-1', messageId: 'message-1' },
-    ])
-    expect(getShadowSpaceAppInboxDeliveries(result.shadow)).toEqual([
-      { agentId: 'agent-1', channelId: 'channel-1', messageId: 'message-1' },
-    ])
-    expect(getShadowSpaceAppInboxErrors(result)).toEqual([
-      { title: 'Skipped optional task', error: 'not found' },
-    ])
-    expect(getShadowSpaceAppInboxErrors(result.shadow)).toEqual([
-      { title: 'Skipped optional task', error: 'not found' },
-    ])
     expect(result.shadow?.outbox?.channelMessages).toHaveLength(1)
     expect(getShadowSpaceAppChannelMessageDeliveries(result)).toEqual([
       { channelId: 'updates-1', messageId: 'message-2' },
@@ -366,129 +336,17 @@ describe('Space App helpers', () => {
     const payload = {
       ok: true,
       result: new ShadowSpaceAppOutbox()
-        .enqueueInboxTask({
-          title: 'Dispatch card',
-          agentId: 'agent-2',
+        .sendChannelMessage({
+          content: 'Review card',
+          channelId: 'channel-2',
         })
         .attachTo({ card: { id: 'card-1' } }),
     }
 
     expect(hasShadowSpaceAppPendingOutbox(payload)).toBe(true)
-    expect(getShadowSpaceAppPendingInboxTasks(payload)).toEqual([
-      { title: 'Dispatch card', agentId: 'agent-2' },
+    expect(getShadowSpaceAppPendingChannelMessages(payload)).toEqual([
+      { content: 'Review card', channelId: 'channel-2' },
     ])
-  })
-
-  it('builds canonical host Inbox task requests and deliveries', () => {
-    const request = buildShadowSpaceAppInboxTaskRequest({
-      serverIdOrSlug: 'shadow-plays',
-      target: { agentId: 'agent-1' },
-      task: {
-        title: 'Install grill-me',
-        body: 'Download the zip and install it.',
-        idempotencyKey: 'skills:install:grill-me',
-        resource: { kind: 'skill', id: 'grill-me' },
-        requirements: {
-          capabilities: ['workspace.write'],
-          skills: [{ kind: 'runtime-skill', package: '@shadow/skills-grill-me' }],
-        },
-        outputContract: {
-          expectedArtifacts: [{ kind: 'workspace.file', mimeTypes: ['application/zip'] }],
-          submitCommand: { appKey: 'skills', command: 'cards.artifacts.add' },
-        },
-        privacy: { dataClass: 'server-private', redactionRequired: true },
-        data: { skillId: 'grill-me' },
-      },
-      app: {
-        id: 'space-app-1',
-        appKey: 'skills',
-        serverId: 'server-1',
-        name: 'Skills',
-      },
-    })
-
-    expect(request.endpoint).toBe('/api/servers/shadow-plays/inboxes/agent-1/tasks')
-    expect(request.body).toMatchObject({
-      title: 'Install grill-me',
-      body: 'Download the zip and install it.',
-      idempotencyKey: 'skills:install:grill-me',
-      requirements: {
-        capabilities: ['workspace.write'],
-        skills: [{ kind: 'runtime-skill', package: '@shadow/skills-grill-me' }],
-      },
-      outputContract: {
-        expectedArtifacts: [{ kind: 'workspace.file', mimeTypes: ['application/zip'] }],
-        submitCommand: { appKey: 'skills', command: 'cards.artifacts.add' },
-      },
-      privacy: { dataClass: 'server-private', redactionRequired: true },
-      source: {
-        kind: 'space_app',
-        id: 'space-app-1',
-        appId: 'space-app-1',
-        appKey: 'skills',
-        serverId: 'server-1',
-        label: 'Skills',
-        resource: { kind: 'skill', id: 'grill-me' },
-      },
-      data: {
-        skillId: 'grill-me',
-        spaceApp: { appKey: 'skills' },
-      },
-    })
-
-    const channelRequest = buildShadowSpaceAppInboxTaskRequest({
-      serverIdOrSlug: 'shadow-plays',
-      target: { channelId: 'channel-1' },
-      task: {
-        title: 'Install grill-me',
-        idempotencyKey: 'skills:install:grill-me',
-      },
-      app: {
-        id: 'space-app-1',
-        appKey: 'skills',
-        serverId: 'server-1',
-        name: 'Skills',
-      },
-    })
-    expect(channelRequest.endpoint).toBe('/api/channels/channel-1/inbox/tasks')
-    expect(channelRequest.body).toMatchObject({
-      title: 'Install grill-me',
-      idempotencyKey: 'skills:install:grill-me',
-      source: {
-        kind: 'space_app',
-        id: 'space-app-1',
-        appId: 'space-app-1',
-        appKey: 'skills',
-      },
-      data: {
-        spaceApp: { appKey: 'skills' },
-      },
-    })
-
-    const message = {
-      id: 'message-1',
-      channelId: 'channel-1',
-      metadata: {
-        cards: [
-          { kind: 'task', id: 'task-card-1' },
-          { kind: 'notice', id: 'notice-card-1' },
-        ],
-      },
-    }
-    expect(getShadowSpaceAppTaskCardId(message)).toBe('task-card-1')
-    expect(
-      buildShadowSpaceAppInboxDelivery({
-        target: { agentId: 'agent-1' },
-        message,
-        idempotencyKey: 'skills:install:grill-me',
-      }),
-    ).toEqual({
-      agentId: 'agent-1',
-      channelId: 'channel-1',
-      messageId: 'message-1',
-      cardId: 'task-card-1',
-      idempotencyKey: 'skills:install:grill-me',
-    })
   })
 
   it('parses command requests through Shadow introspection', async () => {
@@ -567,13 +425,13 @@ describe('Space App helpers', () => {
         appKey: 'demo',
         actor: {
           kind: 'agent',
-          userId: 'buddy-user-1',
+          userId: 'bot-user-1',
           ownerId: 'owner-1',
-          buddyAgentId: 'agent-1',
+          botId: 'agent-1',
           profile: {
-            id: 'buddy-user-1',
-            displayName: 'Planner Buddy',
-            avatarUrl: 'https://cdn.example.com/buddy.png',
+            id: 'bot-user-1',
+            displayName: 'Planner Bot',
+            avatarUrl: 'https://cdn.example.com/bot.png',
           },
         },
         resources: { serverId: 'srv-1' },
@@ -596,7 +454,7 @@ describe('Space App helpers', () => {
       }),
     ).resolves.toMatchObject({
       active: true,
-      shadow: { actor: { buddyAgentId: 'agent-1' } },
+      shadow: { actor: { botId: 'agent-1' } },
     })
 
     const context = await resolveShadowSpaceAppLaunchCommandContext({
@@ -662,6 +520,33 @@ describe('Space App helpers', () => {
       active: true,
     })
     expect(fetchImpl).toHaveBeenCalledTimes(1)
+  })
+
+  it('requests explicit app permissions with a launch-scoped Bot grant', async () => {
+    const token = launchToken('team', 'demo')
+    const input = {
+      botId: '550e8400-e29b-41d4-a716-446655440001',
+      permissions: ['demo.tickets:read'],
+    }
+    const result = { granted: true, grant: input }
+    const fetchImpl = vi.fn(async () => Response.json(result))
+
+    await expect(
+      ensureShadowSpaceAppLaunchBotGrant({
+        launchToken: token,
+        shadowApiBaseUrl: 'https://shadow.example.com',
+        fetch: fetchImpl,
+        input,
+      }),
+    ).resolves.toEqual(result)
+    expect(fetchImpl).toHaveBeenCalledWith(
+      'https://shadow.example.com/api/servers/team/space-apps/demo/launch/bot-grants/ensure',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify(input),
+        headers: expect.objectContaining({ Authorization: `Bearer ${token}` }),
+      }),
+    )
   })
 
   it('reads the Space member directory through a launch-scoped endpoint', async () => {
@@ -831,37 +716,6 @@ describe('Space App helpers', () => {
     })
   })
 
-  it('publishes Space App notifications through the token-bound installation endpoint', async () => {
-    const token = launchToken('srv-1', 'demo')
-    const fetchImpl = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ ok: true, results: [] }), {
-        status: 202,
-        headers: { 'content-type': 'application/json' },
-      }),
-    )
-    await expect(
-      publishShadowSpaceAppNotification({
-        launchToken: token,
-        shadowApiBaseUrl: 'https://shadow.example.com',
-        fetch: fetchImpl as unknown as typeof fetch,
-        notification: {
-          topicKey: 'task.changed',
-          recipientUserIds: ['user-1'],
-          title: 'Task changed',
-          idempotencyKey: 'task-1-version-2',
-          actionPath: '/tasks/1',
-        },
-      }),
-    ).resolves.toEqual({ ok: true, results: [] })
-    expect(fetchImpl).toHaveBeenCalledWith(
-      'https://shadow.example.com/api/servers/srv-1/space-apps/demo/notifications',
-      expect.objectContaining({
-        method: 'POST',
-        headers: expect.objectContaining({ Authorization: `Bearer ${token}` }),
-      }),
-    )
-  })
-
   it('resolves explicit Space App runtime URLs without topology rewrites', () => {
     expect(
       shadowSpaceAppApiBaseUrl({
@@ -880,10 +734,10 @@ describe('Space App helpers', () => {
       }),
     ).toBe('https://shadow.example.com')
     expect(
-      normalizeShadowSpaceAppAvatarUrl('/api/media/avatar/shadow/avatars/avatar.png', {
+      normalizeShadowSpaceAppAvatarUrl('/api/avatars/01115712-6e39-4790-a2dc-6ca50e310465', {
         SHADOWOB_PUBLIC_BASE_URL: 'https://shadow.example.com',
       }),
-    ).toBe('https://shadow.example.com/api/media/avatar/shadow/avatars/avatar.png')
+    ).toBe('https://shadow.example.com/api/avatars/01115712-6e39-4790-a2dc-6ca50e310465')
     expect(
       normalizeShadowSpaceAppAvatarUrl('/api/media/signed/token', {
         SHADOWOB_PUBLIC_BASE_URL: 'https://shadow.example.com',
@@ -892,29 +746,29 @@ describe('Space App helpers', () => {
   })
 
   it('creates stable identity snapshots and collaboration metadata', () => {
-    const buddyContext: ShadowSpaceAppCommandContext = {
+    const botContext: ShadowSpaceAppCommandContext = {
       ...commandContext,
       actor: {
         kind: 'agent',
-        userId: 'buddy-user-1',
+        userId: 'bot-user-1',
         ownerId: 'owner-1',
-        buddyAgentId: 'agent-1',
+        botId: 'agent-1',
         profile: {
-          id: 'buddy-user-1',
-          displayName: 'Planner Buddy',
-          avatarUrl: 'https://cdn.example.com/buddy.png',
+          id: 'bot-user-1',
+          displayName: 'Planner Bot',
+          avatarUrl: 'https://cdn.example.com/bot.png',
         },
       },
     }
-    const identity = shadowSpaceAppIdentitySnapshot(buddyContext)
+    const identity = shadowSpaceAppIdentitySnapshot(botContext)
     expect(identity).toMatchObject({
-      subjectKind: 'buddy',
-      stableKey: 'buddy:agent-1',
-      displayName: 'Planner Buddy',
+      subjectKind: 'bot',
+      stableKey: 'bot:agent-1',
+      displayName: 'Planner Bot',
     })
-    expect(shadowSpaceAppIdentityKey(buddyContext)).toBe('buddy:agent-1')
+    expect(shadowSpaceAppIdentityKey(botContext)).toBe('bot:agent-1')
 
-    const resource = createShadowSpaceAppCollaborationResource(buddyContext, {
+    const resource = createShadowSpaceAppCollaborationResource(botContext, {
       kind: 'kanban.board',
       id: 'board-1',
       projectId: 'project-1',
@@ -940,7 +794,7 @@ describe('Space App helpers', () => {
         projectId: 'project-1',
       },
       actor: {
-        stableKey: 'buddy:agent-1',
+        stableKey: 'bot:agent-1',
       },
       payload: { cardId: 'card-1' },
       clientMutationId: 'mutation-1',

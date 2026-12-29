@@ -3,7 +3,7 @@ import {
   persistThemePreference,
   readThemePreference,
   type ShadowThemePreference,
-} from '@shadowob/views/preferences'
+} from '@shadowob/ui/views/preferences'
 import { create } from 'zustand'
 import {
   DEFAULT_BACKGROUND_IMAGE,
@@ -41,7 +41,7 @@ interface UIState {
   backgroundImage: string | null
   /** Whether background movement on mouse move is enabled */
   enableBackgroundMovement: boolean
-  /** Pending action for cross-component task triggers (e.g. 'create-server', 'create-buddy') */
+  /** Pending cross-component creation action (server or channel). */
   pendingAction: string | null
   /** Invite panel request that should survive channel route transitions */
   pendingInvitePanel: PendingInvitePanel

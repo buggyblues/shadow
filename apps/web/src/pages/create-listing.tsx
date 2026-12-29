@@ -1,3 +1,4 @@
+import { ownedBots, type OwnedBot } from '../lib/bots'
 import { Button, Card } from '@shadowob/ui'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
@@ -14,7 +15,8 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { fetchApi } from '../lib/api'
+import type { BusinessCreateRentalListing } from '@shadowob/sdk'
+import { createListing, myListingsQuery, updateListing } from '../lib/rental-api'
 import { showToast } from '../lib/toast'
 
 /** Convert ISO date string to datetime-local input value (YYYY-MM-DDTHH:mm) */
@@ -26,24 +28,11 @@ export function formatDatetimeLocal(isoString: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-export interface AgentOption {
-  id: string
-  config?: Record<string, unknown>
-  botUser?: {
-    id: string
-    username: string
-    displayName: string | null
-    avatarUrl: string | null
-  } | null
-  isListed?: boolean
-  isRented?: boolean
-}
-
-const isPrivateBuddy = (agent: AgentOption | undefined) =>
-  agent ? agent.config?.buddyMode !== 'shareable' : false
+const isPrivateBuddy = (agent: OwnedBot | undefined) =>
+  agent ? agent.config?.botMode !== 'shareable' : false
 
 export interface ListingForm {
-  agentId: string
+  botId: string
   title: string
   description: string
   skills: string
@@ -65,7 +54,7 @@ export interface ListingForm {
 }
 
 const INITIAL_FORM: ListingForm = {
-  agentId: '',
+  botId: '',
   title: '',
   description: '',
   skills: '',
@@ -86,62 +75,41 @@ const INITIAL_FORM: ListingForm = {
   availableUntil: '',
 }
 
-type CreateListingPageProps = {
-  listingId?: string
-  defaultAgentId?: string
-  embedded?: boolean
-  onSubmitSuccess?: (data: Record<string, unknown>) => void
-  onCancel?: () => void
-}
-
-export function CreateListingPage({
-  listingId: listingIdFromProps,
-  defaultAgentId,
-  embedded = false,
-  onSubmitSuccess,
-  onCancel,
-}: CreateListingPageProps = {}) {
+export function CreateListingPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { listingId: listingIdFromRoute } = useParams({ strict: false }) as { listingId?: string }
-  const listingId = listingIdFromProps ?? listingIdFromRoute
+  const { listingId } = useParams({ strict: false }) as { listingId?: string }
   const isEdit = !!listingId
 
-  const [form, setForm] = useState<ListingForm>({ ...INITIAL_FORM, agentId: defaultAgentId ?? '' })
+  const [form, setForm] = useState<ListingForm>(INITIAL_FORM)
   const [showDeviceDetail, setShowDeviceDetail] = useState(false)
 
-  useEffect(() => {
-    if (!isEdit && defaultAgentId && form.agentId !== defaultAgentId) {
-      setForm((f) => ({ ...f, agentId: defaultAgentId }))
-    }
-  }, [defaultAgentId, isEdit, form.agentId])
-
-  // Fetch user's agents for the dropdown
+  // Only owned Bots may be listed.
   const { data: agents = [] } = useQuery({
-    queryKey: ['agents'],
-    queryFn: () => fetchApi<AgentOption[]>('/api/agents'),
+    queryKey: ['bots'],
+    queryFn: ownedBots,
   })
-  const selectedAgent = agents.find((agent) => agent.id === form.agentId)
+  const selectedAgent = agents.find((agent) => agent.id === form.botId)
   const selectedAgentPrivate = isPrivateBuddy(selectedAgent)
 
   // Load existing listing for edit
   const { data: existing } = useQuery({
-    queryKey: ['marketplace', 'listing', listingId],
-    queryFn: () => fetchApi<Record<string, unknown>>(`/api/marketplace/listings/${listingId}`),
+    ...myListingsQuery,
+    select: (rows) => rows.find((item) => item.id === listingId),
     enabled: isEdit,
   })
 
   useEffect(() => {
     if (existing && isEdit) {
-      const e = existing as Record<string, unknown>
-      const deviceInfo = (e.deviceInfo || {}) as Record<string, string>
+      const e = existing
+      const deviceInfo = e.deviceInfo
       setForm({
-        agentId: (e.agentId as string) || '',
-        title: (e.title as string) || '',
-        description: (e.description as string) || '',
-        skills: ((e.skills as string[]) || []).join(', '),
-        guidelines: (e.guidelines as string) || '',
+        botId: e.botId || '',
+        title: e.title || '',
+        description: e.description || '',
+        skills: (e.skills || []).join(', '),
+        guidelines: e.guidelines || '',
         deviceTier: (e.deviceTier as ListingForm['deviceTier']) || 'mid_range',
         osType: (e.osType as ListingForm['osType']) || 'macos',
         deviceModel: deviceInfo.model || '',
@@ -149,14 +117,13 @@ export function CreateListingPage({
         deviceRam: deviceInfo.ram || '',
         deviceStorage: deviceInfo.storage || '',
         deviceGpu: deviceInfo.gpu || '',
-        softwareTools: ((e.softwareTools as string[]) || []).join(', '),
-        baseDailyRate:
-          (e.baseDailyRate as number) || ((e.pricingVersion as number) === 2 ? 0 : 500),
-        messageFee: (e.messageFee as number) || ((e.pricingVersion as number) === 2 ? 0 : 10),
-        depositAmount: (e.depositAmount as number) || 100,
-        tokenFeePassthrough: (e.tokenFeePassthrough as boolean) ?? true,
-        availableFrom: formatDatetimeLocal((e.availableFrom as string) || ''),
-        availableUntil: formatDatetimeLocal((e.availableUntil as string) || ''),
+        softwareTools: (e.softwareTools || []).join(', '),
+        baseDailyRate: e.baseDailyRate,
+        messageFee: e.messageFee,
+        depositAmount: e.depositAmount,
+        tokenFeePassthrough: e.tokenFeePassthrough,
+        availableFrom: formatDatetimeLocal(e.availableFrom || ''),
+        availableUntil: formatDatetimeLocal(e.availableUntil || ''),
       })
       // Auto-expand device detail section if any detail fields are filled
       if (
@@ -172,29 +139,25 @@ export function CreateListingPage({
   }, [existing, isEdit])
 
   const mutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) => {
-      if (isEdit) {
-        return fetchApi(`/api/marketplace/listings/${listingId}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data),
-        })
-      }
-      return fetchApi('/api/marketplace/listings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+    mutationFn: (data: BusinessCreateRentalListing) => {
+      if (!listingId) return createListing(data)
+      if (!existing || existing.id !== listingId) throw Error('RENTAL_LISTING_NOT_FOUND')
+      return updateListing(listingId, {
+        ...data,
+        botId: data.botId ?? null,
+        availableFrom: data.availableFrom ?? null,
+        availableUntil: data.availableUntil ?? null,
       })
     },
-    onSuccess: (data) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['marketplace'] })
+      queryClient.invalidateQueries({ queryKey: ['discover-commerce'] })
+      queryClient.invalidateQueries({ queryKey: ['bots'] })
       showToast(
         isEdit ? t('marketplace.listingUpdated') : t('marketplace.listingCreated'),
         'success',
       )
-      if (onSubmitSuccess) return onSubmitSuccess(data as Record<string, unknown>)
-
-      navigate({ to: '/settings/buddy/market', search: {} })
+      navigate({ to: '/settings/buddy/market', search: { section: 'myListings' } })
     },
     onError: (err: Error) => showToast(err.message, 'error'),
   })
@@ -206,14 +169,14 @@ export function CreateListingPage({
       return
     }
     mutation.mutate({
-      agentId: form.agentId || undefined,
+      botId: form.botId || undefined,
       title: form.title.trim(),
-      description: form.description.trim() || undefined,
+      description: form.description.trim(),
       skills: form.skills
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean),
-      guidelines: form.guidelines.trim() || undefined,
+      guidelines: form.guidelines.trim(),
       deviceTier: form.deviceTier,
       osType: form.osType,
       deviceInfo: {
@@ -231,7 +194,6 @@ export function CreateListingPage({
       messageFee: form.messageFee,
       depositAmount: form.depositAmount,
       tokenFeePassthrough: form.tokenFeePassthrough,
-      pricingVersion: 2,
       availableFrom: form.availableFrom ? new Date(form.availableFrom).toISOString() : undefined,
       availableUntil: form.availableUntil ? new Date(form.availableUntil).toISOString() : undefined,
       listingStatus: status,
@@ -243,36 +205,21 @@ export function CreateListingPage({
 
   return (
     <div
-      className={
-        embedded
-          ? 'text-text-primary'
-          : 'min-h-screen overflow-y-auto bg-bg-primary text-text-primary'
-      }
+      className="min-h-screen overflow-y-auto bg-bg-primary text-text-primary"
       style={{ fontFamily: "'Nunito', 'ZCOOL KuaiLe', sans-serif" }}
     >
-      <div className={embedded ? 'w-full' : 'max-w-3xl mx-auto px-6 py-8 pb-24'}>
+      <div className="max-w-3xl mx-auto px-6 py-8 pb-24">
         {/* Header */}
-        {!embedded && (
-          <Link
-            to="/settings/buddy/market"
-            className="inline-flex items-center gap-2 text-text-muted hover:text-text-primary transition-colors font-bold mb-6"
-          >
-            <ChevronLeft className="w-5 h-5" />
-            {t('marketplace.backToRentals')}
-          </Link>
-        )}
-        {embedded && onCancel && (
-          <div className="flex items-center justify-end mb-4">
-            <Button variant="ghost" size="sm" onClick={onCancel} className="rounded-[12px]">
-              {t('common.cancel')}
-            </Button>
-          </div>
-        )}
-
-        <h1
-          style={{ fontFamily: "'ZCOOL KuaiLe', cursive" }}
-          className={embedded ? 'text-2xl font-bold mb-4' : 'text-3xl font-bold mb-8'}
+        <Link
+          to="/settings/buddy/market"
+          search={{ section: 'myListings' }}
+          className="inline-flex items-center gap-2 text-text-muted hover:text-text-primary transition-colors font-bold mb-6"
         >
+          <ChevronLeft className="w-5 h-5" />
+          {t('marketplace.myListings')}
+        </Link>
+
+        <h1 style={{ fontFamily: "'ZCOOL KuaiLe', cursive" }} className="text-3xl font-bold mb-8">
           {isEdit ? t('marketplace.editListing') : t('marketplace.newListing')}
         </h1>
 
@@ -286,49 +233,38 @@ export function CreateListingPage({
               {t('marketplace.basicInfo')}
             </h2>
             <div className="space-y-4">
-              {/* Agent / Buddy selector */}
+              {/* Bot selector */}
               <label className="block">
                 <span className="text-sm font-bold text-text-muted block mb-1">
                   {t('marketplace.selectBuddy')}
                 </span>
-                {defaultAgentId ? (
-                  <>
-                    <div className="w-full px-4 py-2.5 rounded-xl border-2 border-border-subtle bg-bg-tertiary/30 text-text-muted">
-                      {agents.find((agent) => agent.id === form.agentId)?.botUser?.displayName ??
-                        agents.find((agent) => agent.id === form.agentId)?.botUser?.username ??
-                        form.agentId}
-                    </div>
-                    <input type="hidden" value={form.agentId} />
-                  </>
-                ) : (
-                  <select
-                    value={form.agentId}
-                    onChange={(e) => update('agentId', e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border-2 border-border-subtle font-medium focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 bg-bg-secondary"
-                  >
-                    <option value="">{t('marketplace.noBuddySelected')}</option>
-                    {agents.map((agent) => {
-                      const name = agent.botUser?.displayName ?? agent.botUser?.username ?? agent.id
-                      const privateBuddy = isPrivateBuddy(agent)
-                      const disabled = !!agent.isRented || privateBuddy
-                      return (
-                        <option key={agent.id} value={agent.id} disabled={disabled}>
-                          {name}
-                          {agent.isRented ? ` 🔒 ${t('marketplace.buddyRented')}` : ''}
-                          {privateBuddy ? ` (${t('agentMgmt.modePrivate')})` : ''}
-                          {agent.isListed && !disabled ? ` (${t('marketplace.buddyListed')})` : ''}
-                        </option>
-                      )
-                    })}
-                  </select>
-                )}
+                <select
+                  value={form.botId}
+                  onChange={(e) => update('botId', e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border-2 border-border-subtle font-medium focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 bg-bg-secondary"
+                >
+                  <option value="">{t('marketplace.noBuddySelected')}</option>
+                  {agents.map((agent) => {
+                    const name = agent.botUser?.displayName ?? agent.botUser?.username ?? agent.id
+                    const privateBuddy = isPrivateBuddy(agent)
+                    const disabled = !!agent.isRented || privateBuddy
+                    return (
+                      <option key={agent.id} value={agent.id} disabled={disabled}>
+                        {name}
+                        {agent.isRented ? ` 🔒 ${t('marketplace.buddyRented')}` : ''}
+                        {privateBuddy ? ` (${t('agentMgmt.modePrivate')})` : ''}
+                        {agent.isListed && !disabled ? ` (${t('marketplace.buddyListed')})` : ''}
+                      </option>
+                    )
+                  })}
+                </select>
                 {agents.length === 0 && (
                   <p className="text-xs text-text-muted mt-1 flex items-center gap-1">
                     <Lock className="w-3 h-3" />
                     {t('marketplace.noBuddyHint')}
                   </p>
                 )}
-                {selectedAgentPrivate && form.agentId && (
+                {selectedAgentPrivate && form.botId && (
                   <p className="text-xs text-warning mt-1 flex items-center gap-1">
                     <Lock className="w-3 h-3" />
                     {t('marketplace.privateBuddyCannotList')}
@@ -612,7 +548,7 @@ export function CreateListingPage({
               </label>
 
               <div className="bg-warning/10 rounded-xl p-4 text-xs text-warning leading-relaxed">
-                <strong>{t('marketplace.pricingNote')}</strong> {t('marketplace.pricingExplainNew')}
+                <strong>{t('marketplace.pricingNote')}</strong> {t('marketplace.pricingExplain')}
               </div>
             </div>
           </Card>
@@ -667,7 +603,7 @@ export function CreateListingPage({
               disabled={
                 mutation.isPending ||
                 !form.title.trim() ||
-                !form.agentId.trim() ||
+                !form.botId.trim() ||
                 selectedAgentPrivate
               }
             >
@@ -681,7 +617,7 @@ export function CreateListingPage({
               disabled={
                 mutation.isPending ||
                 !form.title.trim() ||
-                !form.agentId.trim() ||
+                !form.botId.trim() ||
                 selectedAgentPrivate
               }
             >

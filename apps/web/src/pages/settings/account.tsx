@@ -1,5 +1,5 @@
 import { Badge, Button, FormField, Input } from '@shadowob/ui'
-import { InviteCodeRedeemForm, type InviteCodeRedeemText } from '@shadowob/views/invite-code'
+import { InviteCodeRedeemForm, type InviteCodeRedeemText } from '@shadowob/ui/views/invite-code'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Github,

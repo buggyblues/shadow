@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { signModelProxyToken } from '../src/lib/model-proxy-token'
-import { ModelProxyService } from '../src/services/model-proxy.service'
+import { ModelProxyService } from '../src/modules/compute/services/model-proxy.service'
 
 describe('ModelProxyService', () => {
   const previousEnv: Record<string, string | undefined> = {}
@@ -23,6 +23,7 @@ describe('ModelProxyService', () => {
   const service = new ModelProxyService({
     ledgerService: ledgerService as never,
     userDao: userDao as never,
+    userSessionDao: { isLive: vi.fn().mockResolvedValue(false) },
     oauthAppDao: oauthAppDao as never,
     safeHttpClient: safeHttpClient as never,
   })
@@ -181,13 +182,13 @@ describe('ModelProxyService', () => {
     expect(JSON.stringify(service.billingResponse())).not.toContain('official-upstream-key')
   })
 
-  it('ignores stale legacy token ratios unless legacy billing mode is enabled', () => {
+  it('publishes only cache-aware prices per million tokens', () => {
     process.env.SHADOWOB_MODEL_PROXY_INPUT_TOKENS_PER_SHRIMP = '1000'
     process.env.SHADOWOB_MODEL_PROXY_OUTPUT_TOKENS_PER_SHRIMP = '500'
 
+    expect(service.billingResponse()).not.toHaveProperty('inputTokensPerShrimp')
+    expect(service.billingResponse()).not.toHaveProperty('outputTokensPerShrimp')
     expect(service.billingResponse()).toMatchObject({
-      inputTokensPerShrimp: null,
-      outputTokensPerShrimp: null,
       inputCacheHitShrimpPerMillionTokens: 0.4,
       inputCacheMissShrimpPerMillionTokens: 20,
       outputShrimpPerMillionTokens: 40,
@@ -338,7 +339,7 @@ describe('ModelProxyService', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('supports token-per-shrimp billing ratios from environment configuration', async () => {
+  it('cannot switch the active tariff through retired ratio settings', async () => {
     process.env.SHADOWOB_MODEL_PROXY_BILLING_MODE = 'token_ratio'
     process.env.SHADOWOB_MODEL_PROXY_INPUT_TOKENS_PER_SHRIMP = '2000'
     process.env.SHADOWOB_MODEL_PROXY_OUTPUT_TOKENS_PER_SHRIMP = '1000'
@@ -369,7 +370,7 @@ describe('ModelProxyService', () => {
     expect(ledgerService.debit).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: 'user-1',
-        amount: 2,
+        amount: 1,
         type: 'purchase',
         referenceType: 'model_proxy',
         note: 'Official model usage reserve (deepseek-v4-flash)',
@@ -377,8 +378,8 @@ describe('ModelProxyService', () => {
     )
     expect(ledgerService.settleReservedMicros).toHaveBeenCalledWith(
       'user-1',
-      2_000_000,
-      2,
+      80_000,
+      1,
       'model_proxy',
       expect.any(String),
       'model_proxy',

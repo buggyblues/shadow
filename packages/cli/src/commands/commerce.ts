@@ -1,3 +1,4 @@
+import { checkoutInput, checkoutOptions, type PurchaseOptions } from '../utils/checkout.js'
 import { randomUUID } from 'node:crypto'
 import { Command } from 'commander'
 import { getClient, resolveServerFlag } from '../utils/client.js'
@@ -75,34 +76,19 @@ export function createCommerceCommand(): Command {
       }),
     )
 
-  offers
-    .command('purchase')
+  checkoutOptions(offers.command('purchase'))
     .description('Purchase an offer')
     .argument('<offer-id>', 'Offer ID')
-    .option('--sku-id <id>', 'SKU ID')
-    .option('--destination-kind <kind>', 'Delivery destination kind, currently channel')
-    .option('--destination-id <id>', 'Delivery destination ID')
-    .option('--idempotency-key <key>', 'Idempotency key, generated if omitted')
+    .option('--destination-id <id>', 'Delivery channel ID')
     .option('--profile <name>', 'Profile to use')
     .option('--json', 'Output as JSON')
     .action(
-      (
-        offerId: string,
-        options: CommonOptions & {
-          skuId?: string
-          destinationKind?: string
-          destinationId?: string
-          idempotencyKey?: string
-        },
-      ) =>
+      (offerId: string, options: CommonOptions & PurchaseOptions & { destinationId?: string }) =>
         runCommand(options, async () => {
           const client = await getClient(options.profile)
           return client.purchaseCommerceOffer(offerId, {
-            skuId: options.skuId,
-            idempotencyKey: buildIdempotencyKey(options.idempotencyKey, 'cli-offer-purchase'),
-            destinationKind: options.destinationId
-              ? ((options.destinationKind ?? 'channel') as 'channel')
-              : undefined,
+            ...checkoutInput(options),
+            destinationKind: options.destinationId ? 'channel' : undefined,
             destinationId: options.destinationId,
           })
         }),
@@ -116,12 +102,14 @@ export function createCommerceCommand(): Command {
     .requiredOption('--channel-id <id>', 'Channel ID')
     .option('--keyword <keyword>', 'Search keyword')
     .option('--limit <n>', 'Maximum cards')
+    .option('--offset <n>', 'Start position')
     .option('--profile <name>', 'Profile to use')
     .option('--json', 'Output as JSON')
     .action(
       (
         options: CommonOptions & {
           channelId: string
+          offset?: string
           keyword?: string
           limit?: string
         },
@@ -129,7 +117,7 @@ export function createCommerceCommand(): Command {
         runCommand(options, async () => {
           const client = await getClient(options.profile)
           return client.listCommerceProductCards({
-            target: 'channel',
+            offset: options.offset === undefined ? undefined : Number(options.offset),
             channelId: options.channelId,
             keyword: options.keyword,
             limit: parsePositiveInteger(options.limit, '--limit'),
@@ -137,28 +125,17 @@ export function createCommerceCommand(): Command {
         }),
     )
 
-  cards
-    .command('purchase')
+  checkoutOptions(cards.command('purchase'))
     .description('Purchase a chat commerce card')
     .argument('<message-id>', 'Message ID')
     .argument('<card-id>', 'Commerce card ID')
-    .option('--sku-id <id>', 'SKU ID')
-    .option('--idempotency-key <key>', 'Idempotency key, generated if omitted')
     .option('--profile <name>', 'Profile to use')
     .option('--json', 'Output as JSON')
-    .action(
-      (
-        messageId: string,
-        cardId: string,
-        options: CommonOptions & { skuId?: string; idempotencyKey?: string },
-      ) =>
-        runCommand(options, async () => {
-          const client = await getClient(options.profile)
-          return client.purchaseMessageCommerceCard(messageId, cardId, {
-            skuId: options.skuId,
-            idempotencyKey: buildIdempotencyKey(options.idempotencyKey, 'cli-card-purchase'),
-          })
-        }),
+    .action((messageId: string, cardId: string, options: CommonOptions & PurchaseOptions) =>
+      runCommand(options, async () => {
+        const client = await getClient(options.profile)
+        return client.purchaseMessageCommerceCard(messageId, cardId, checkoutInput(options))
+      }),
     )
 
   const entitlements = commerce.command('entitlements').description('Purchase entitlement commands')

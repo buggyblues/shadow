@@ -10,8 +10,8 @@ describe('buildCopilotMessageMetadata', () => {
         appName: 'Kanban',
         serverId: 'server-1',
         serverSlug: 'growth',
-        channelId: 'inbox-1',
-        channelKind: 'inbox',
+        channelId: 'channel-1',
+        channelKind: 'channel',
       }),
     ).toEqual({
       copilotContext: {
@@ -21,8 +21,8 @@ describe('buildCopilotMessageMetadata', () => {
         appName: 'Kanban',
         serverId: 'server-1',
         serverSlug: 'growth',
-        channelId: 'inbox-1',
-        channelKind: 'inbox',
+        channelId: 'channel-1',
+        channelKind: 'channel',
       },
     })
   })

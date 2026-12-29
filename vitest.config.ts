@@ -12,7 +12,7 @@ export default defineConfig({
       '**/.claude/**',
       '**/.tmp/**',
       '.research',
-      'apps/desktop/e2e/**',
+      'apps/web/e2e/**',
       'apps/**',
       'packages/**',
     ],

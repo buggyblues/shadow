@@ -4,14 +4,10 @@ import re
 from pathlib import Path
 
 from shadowob_sdk import (
-    ShadowAgentUsageSnapshotInput,
+    ShadowBotUsageSnapshotInput,
     ShadowClient,
     ShadowCommerceProductContext,
     ShadowCommunityAssetDefinition,
-    ShadowComputer,
-    ShadowConnectorBootstrapResult,
-    ShadowConnectorComputer,
-    ShadowConnectorRuntimeInfo,
     ShadowCreatePollInput,
     ShadowEntitlement,
     ShadowPaidFileOpenResult,
@@ -34,25 +30,33 @@ from shadowob_sdk import (
 
 
 def _snake_case(name: str) -> str:
-    for acronym in ("OAuth", "DIY", "API", "URL", "ID"):
+    for acronym in ("OAuth", "API", "URL", "ID"):
         name = name.replace(acronym, acronym.title())
     return re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", name).lower()
 
 
 def test_python_client_method_names_match_typescript_sdk():
     package_root = Path(__file__).resolve().parents[2]
-    ts_client = (package_root / "sdk/src/client.ts").read_text()
-    py_client = (Path(__file__).resolve().parents[1] / "shadowob_sdk/client.py").read_text()
+    ts_client = "\n".join(
+        (package_root / "sdk/src" / filename).read_text()
+        for filename in ("client.ts", "cloud-operations.ts", *sorted((package_root / "sdk/src/rest").glob("*.ts")))
+    )
 
     ts_methods = {
         _snake_case(match.group(1))
         for match in re.finditer(r"^\s{2}async\s+([A-Za-z_][A-Za-z0-9_]*)\(", ts_client, re.M)
         if match.group(1) not in {"request", "requestRaw"}
     }
+    # Cloud methods may return a typed promise directly, including generic repository commands.
+    cloud = (package_root / "sdk/src/cloud-operations.ts").read_text()
+    ts_methods.update(
+        _snake_case(match.group(1))
+        for match in re.finditer(r"^  ([A-Za-z_][A-Za-z0-9_]*)(?:<[^(\n]+>)?\(", cloud, re.M)
+        if match.group(1) != "constructor"
+    )
     py_methods = {
-        match.group(1)
-        for match in re.finditer(r"^\s{4}def\s+([A-Za-z_][A-Za-z0-9_]*)\(", py_client, re.M)
-        if not match.group(1).startswith("_") and match.group(1) != "close"
+        name for name in dir(ShadowClient)
+        if not name.startswith("_") and name != "close" and callable(getattr(ShadowClient, name))
     }
 
     assert py_methods == ts_methods
@@ -68,33 +72,9 @@ def test_client_creation():
 def test_commerce_models_are_exported():
     assert ShadowCommerceProductContext
     assert ShadowCommunityAssetDefinition
-    assert ShadowConnectorBootstrapResult
-    assert ShadowConnectorComputer
-    assert ShadowConnectorRuntimeInfo
     assert ShadowEntitlement
     assert ShadowPaidFileOpenResult
     assert ShadowSettlementLine
-    assert ShadowComputer
-
-
-def test_unified_computer_routes(monkeypatch):
-    client = ShadowClient("https://example.com", "test-token")
-    calls = []
-    monkeypatch.setattr(client, "_get", lambda path, params=None: calls.append(("get", path, params)) or {})
-    monkeypatch.setattr(client, "_patch", lambda path, json=None: calls.append(("patch", path, json)) or {})
-    monkeypatch.setattr(client, "_delete", lambda path: calls.append(("delete", path, None)) or {})
-
-    client.list_computers("local")
-    client.get_computer("local:computer-1")
-    client.update_computer("local:computer-1", name="Studio Mac")
-    client.remove_computer("local:computer-1")
-
-    assert calls == [
-        ("get", "/api/computers?kind=local", None),
-        ("get", "/api/computers/local%3Acomputer-1", None),
-        ("patch", "/api/computers/local%3Acomputer-1", {"name": "Studio Mac"}),
-        ("delete", "/api/computers/local%3Acomputer-1", None),
-    ]
 
 
 def test_poll_models_are_exported():
@@ -119,6 +99,18 @@ def test_client_strips_trailing_api_slash():
 def test_client_context_manager():
     with ShadowClient("https://example.com", "test-token") as client:
         assert client._base_url == "https://example.com"
+
+
+def test_list_servers_keeps_the_server_and_membership_pair(monkeypatch):
+    server = {"id": "s", "name": "Space"}
+    member = {"id": "m", "role": "owner", "serverId": "s"}
+    with ShadowClient("https://example.com", "test-token") as client:
+        def get(path):
+            assert path == "/api/servers"
+            return [{"server": server, "member": member}]
+
+        monkeypatch.setattr(client, "_get", get)
+        assert client.list_servers() == [{"server": server, "member": member}]
 
 
 def test_oauth_authorization_helpers_use_camel_case_body(monkeypatch):
@@ -188,35 +180,6 @@ def test_oauth_authorization_helpers_use_camel_case_body(monkeypatch):
             },
         ),
     ]
-    client.close()
-
-
-def test_launch_play_posts_launch_session_id(monkeypatch):
-    client = ShadowClient("https://example.com", "test-token")
-    captured = {}
-
-    def fake_post(path, json=None):
-        captured["path"] = path
-        captured["json"] = json
-        return {"ok": True, "status": "fallback"}
-
-    monkeypatch.setattr(client, "_post", fake_post)
-
-    result = client.launch_play(
-        play_id="daily-brief",
-        launch_session_id="launch-session-1",
-        invite_code="ABCD1234",
-    )
-
-    assert captured == {
-        "path": "/api/play/launch",
-        "json": {
-            "playId": "daily-brief",
-            "launchSessionId": "launch-session-1",
-            "inviteCode": "ABCD1234",
-        },
-    }
-    assert result["ok"] is True
     client.close()
 
 
@@ -334,298 +297,6 @@ def test_poll_helpers_use_camel_case_body(monkeypatch):
     client.close()
 
 
-def test_get_play_catalog_returns_plays(monkeypatch):
-    client = ShadowClient("https://example.com", "test-token")
-    captured = {}
-
-    def fake_get(path):
-        captured["path"] = path
-        return {"plays": [{"id": "gstack-buddy", "status": "gated"}]}
-
-    monkeypatch.setattr(client, "_get", fake_get)
-
-    result = client.get_play_catalog()
-
-    assert captured == {"path": "/api/play/catalog"}
-    assert result == [{"id": "gstack-buddy", "status": "gated"}]
-    client.close()
-
-
-def test_connector_computer_methods(monkeypatch):
-    client = ShadowClient("https://example.com", "test-token")
-    calls = []
-
-    def fake_get(path):
-        calls.append(("get", path))
-        return {"computers": []}
-
-    def fake_post(path, json=None):
-        calls.append(("post", path, json))
-        return {"command": "npx @shadowob/connector@latest --daemon", "computer": {"id": "pc-1"}}
-
-    monkeypatch.setattr(client, "_get", fake_get)
-    monkeypatch.setattr(client, "_post", fake_post)
-
-    assert client.list_connector_computers() == {"computers": []}
-    assert client.get_latest_desktop_release() == {"computers": []}
-    assert client.create_connector_bootstrap(
-        server_url="https://shadowob.com",
-        name="Laptop",
-        device_fingerprint="device-shared-1",
-    )["command"].startswith("npx")
-    assert client.create_agent_on_connector_computer(
-        "pc-1",
-        runtime_id="codex",
-        server_url="https://shadowob.com",
-        name="Alice",
-        username="alice",
-    )["computer"]["id"] == "pc-1"
-    assert client.configure_agent_on_connector_computer(
-        "pc-1",
-        "agent-1",
-        runtime_id="claude-code",
-        server_url="https://shadowob.com",
-        work_dir="/workspace/project",
-    )["computer"]["id"] == "pc-1"
-    assert calls == [
-        ("get", "/api/connector/computers"),
-        ("get", "/api/desktop/releases/latest"),
-        (
-            "post",
-            "/api/connector/computers/bootstrap",
-            {
-                "serverUrl": "https://shadowob.com",
-                "name": "Laptop",
-                "deviceFingerprint": "device-shared-1",
-            },
-        ),
-        (
-            "post",
-            "/api/connector/computers/pc-1/buddies",
-            {
-                "runtimeId": "codex",
-                "serverUrl": "https://shadowob.com",
-                "name": "Alice",
-                "username": "alice",
-                "buddyMode": "private",
-                "allowedServerIds": [],
-            },
-        ),
-        (
-            "post",
-            "/api/connector/computers/pc-1/buddies/agent-1/configure",
-            {
-                "runtimeId": "claude-code",
-                "serverUrl": "https://shadowob.com",
-                "workDir": "/workspace/project",
-            },
-        ),
-    ]
-    client.close()
-
-
-def test_cloud_computer_methods(monkeypatch):
-    client = ShadowClient("https://example.com", "test-token")
-    calls = []
-
-    def fake_get(path, params=None):
-        calls.append(("get", path, params))
-        return []
-
-    def fake_post(path, json=None, data=None, files=None):
-        calls.append(("post", path, json))
-        return {"ok": True}
-
-    def fake_patch(path, json=None):
-        calls.append(("patch", path, json))
-        return {"ok": True}
-
-    def fake_put(path, json=None):
-        calls.append(("put", path, json))
-        return {"ok": True}
-
-    def fake_delete(path, params=None):
-        calls.append(("delete", path, params))
-        return {"ok": True}
-
-    monkeypatch.setattr(client, "_get", fake_get)
-    monkeypatch.setattr(client, "_post", fake_post)
-    monkeypatch.setattr(client, "_patch", fake_patch)
-    monkeypatch.setattr(client, "_put", fake_put)
-    monkeypatch.setattr(client, "_delete", fake_delete)
-
-    assert client.list_cloud_computers(include_history=True, limit=20, offset=40) == []
-    assert client.get_cloud_computer("computer-1") == []
-    assert client.create_cloud_computer(
-        name="Work",
-        shell_color="grape",
-        resource_tier="standard",
-        buddy={"name": "Studio Buddy", "runtimeId": "openclaw"},
-    ) == {"ok": True}
-    assert client.update_cloud_computer(
-        "computer-1", name="Studio", shell_color="grape"
-    ) == {"ok": True}
-    assert client.list_cloud_computer_connectors("computer-1", locale="zh-CN") == []
-    assert client.configure_cloud_computer_connector(
-        "computer-1",
-        "github",
-        credentials={"GITHUB_PERSONAL_ACCESS_TOKEN": "secret"},
-        options={"readOnly": True},
-    ) == {"ok": True}
-    assert client.start_cloud_computer_connector_oauth("computer-1", "github") == {
-        "ok": True
-    }
-    assert client.get_cloud_computer_connector_oauth_flow("flow-1") == []
-    assert client.verify_cloud_computer_connector("computer-1", "github") == {"ok": True}
-    assert client.remove_cloud_computer_connector("computer-1", "github") == {"ok": True}
-    assert client.create_cloud_computer_desktop_session("computer-1") == {"ok": True}
-    assert client.create_cloud_computer_browser_session("computer-1") == {"ok": True}
-    assert client.capture_cloud_computer_browser("computer-1") == {"ok": True}
-    assert client.navigate_cloud_computer_browser("computer-1", "https://example.com") == {
-        "ok": True
-    }
-    assert client.click_cloud_computer_browser("computer-1", x=10, y=20) == {"ok": True}
-    assert client.type_cloud_computer_browser("computer-1", "hello") == {"ok": True}
-    assert client.key_cloud_computer_browser("computer-1", "Enter") == {"ok": True}
-    assert client.create_cloud_computer_workspace_mount(
-        "computer-1",
-        server_id="server-1",
-        read_only=True,
-    ) == {"ok": True}
-    assert client.repair_cloud_computer_desktop("computer-1") == {"ok": True}
-    assert client.repair_cloud_computer_browser("computer-1") == {"ok": True}
-    assert client.repair_cloud_computer_runtime("computer-1") == {"ok": True}
-    assert client.rebuild_cloud_computer_runtime("computer-1") == {"ok": True}
-    assert client.list_cloud_computer_backups("computer-1", agent_id="agent-1") == []
-    assert client.create_cloud_computer_backup(
-        "computer-1",
-        agent_id="agent-1",
-        retention_days=7,
-    ) == {"ok": True}
-    assert client.restore_cloud_computer("computer-1", backup_id="backup-1") == {"ok": True}
-    assert client.list_cloud_computer_buddies("computer-1") == []
-    assert client.create_cloud_computer_buddy(
-        "computer-1",
-        name="Studio Buddy",
-        description="Helps the studio plan and ship work.",
-        avatar_url="/api/media/avatar/studio-buddy.png",
-        server_id="server-1",
-    ) == {"ok": True}
-    assert client.start_cloud_computer_buddy("computer-1", "buddy-1") == {"ok": True}
-    assert client.stop_cloud_computer_buddy("computer-1", "buddy-1") == {"ok": True}
-    assert client.remove_cloud_computer_buddy("computer-1", "buddy-1") == {"ok": True}
-    assert client.pause_cloud_computer("computer-1") == {"ok": True}
-    assert client.resume_cloud_computer("computer-1") == {"ok": True}
-    assert client.cancel_cloud_computer("computer-1") == {"ok": True}
-    assert client.delete_cloud_computer("computer-1") == {"ok": True}
-    assert client.list_cloud_computer_runtime_catalog() == []
-    assert client.list_cloud_computer_runtimes("computer-1") == []
-    assert client.install_cloud_computer_runtime("computer-1", "codex") == {"ok": True}
-    assert client.list_cloud_computer_resource_profiles() == []
-    assert client.quote_cloud_computer_configuration("computer-1", "standard") == {"ok": True}
-    assert client.apply_cloud_computer_configuration("computer-1", "signed.quote") == {"ok": True}
-    assert calls == [
-        (
-            "get",
-            "/api/cloud-computers",
-            {"includeHistory": "1", "limit": 20, "offset": 40},
-        ),
-        ("get", "/api/cloud-computers/computer-1", None),
-        (
-            "post",
-            "/api/cloud-computers",
-            {
-                "name": "Work",
-                "shellColor": "grape",
-                "resourceTier": "standard",
-                "buddy": {"name": "Studio Buddy", "runtimeId": "openclaw"},
-            },
-        ),
-        (
-            "patch",
-            "/api/cloud-computers/computer-1",
-            {"name": "Studio", "shellColor": "grape"},
-        ),
-        ("get", "/api/cloud-computers/computer-1/connectors", {"locale": "zh-CN"}),
-        (
-            "put",
-            "/api/cloud-computers/computer-1/connectors/github",
-            {
-                "credentials": {"GITHUB_PERSONAL_ACCESS_TOKEN": "secret"},
-                "options": {"readOnly": True},
-            },
-        ),
-        (
-            "post",
-            "/api/cloud-computers/computer-1/connectors/github/oauth/start",
-            None,
-        ),
-        ("get", "/api/cloud-computers/oauth/flows/flow-1", None),
-        ("post", "/api/cloud-computers/computer-1/connectors/github/verify", None),
-        ("delete", "/api/cloud-computers/computer-1/connectors/github", None),
-        ("post", "/api/cloud-computers/computer-1/desktop/session", None),
-        ("post", "/api/cloud-computers/computer-1/browser/session", None),
-        ("post", "/api/cloud-computers/computer-1/browser/screenshot", None),
-        (
-            "post",
-            "/api/cloud-computers/computer-1/browser/navigate",
-            {"url": "https://example.com"},
-        ),
-        ("post", "/api/cloud-computers/computer-1/browser/click", {"x": 10, "y": 20}),
-        ("post", "/api/cloud-computers/computer-1/browser/type", {"text": "hello"}),
-        ("post", "/api/cloud-computers/computer-1/browser/key", {"key": "Enter"}),
-        (
-            "post",
-            "/api/cloud-computers/computer-1/workspace-mounts",
-            {"serverId": "server-1", "readOnly": True},
-        ),
-        ("post", "/api/cloud-computers/computer-1/desktop/repair", None),
-        ("post", "/api/cloud-computers/computer-1/browser/repair", None),
-        ("post", "/api/cloud-computers/computer-1/runtime/repair", None),
-        ("post", "/api/cloud-computers/computer-1/runtime/rebuild", None),
-        ("get", "/api/cloud-computers/computer-1/backups", {"agentId": "agent-1"}),
-        (
-            "post",
-            "/api/cloud-computers/computer-1/backups",
-            {"agentId": "agent-1", "retentionDays": 7},
-        ),
-        ("post", "/api/cloud-computers/computer-1/restore", {"backupId": "backup-1"}),
-        ("get", "/api/cloud-computers/computer-1/buddies", None),
-        (
-            "post",
-            "/api/cloud-computers/computer-1/buddies",
-            {
-                "name": "Studio Buddy",
-                "description": "Helps the studio plan and ship work.",
-                "avatarUrl": "/api/media/avatar/studio-buddy.png",
-                "serverId": "server-1",
-            },
-        ),
-        ("post", "/api/cloud-computers/computer-1/buddies/buddy-1/start", None),
-        ("post", "/api/cloud-computers/computer-1/buddies/buddy-1/stop", None),
-        ("delete", "/api/cloud-computers/computer-1/buddies/buddy-1", None),
-        ("post", "/api/cloud-computers/computer-1/pause", None),
-        ("post", "/api/cloud-computers/computer-1/resume", None),
-        ("post", "/api/cloud-computers/computer-1/cancel", None),
-        ("delete", "/api/cloud-computers/computer-1", None),
-        ("get", "/api/cloud-computers/runtimes", None),
-        ("get", "/api/cloud-computers/computer-1/runtimes", None),
-        ("post", "/api/cloud-computers/computer-1/runtimes/codex/install", None),
-        ("get", "/api/cloud-computers/resource-profiles", None),
-        (
-            "post",
-            "/api/cloud-computers/computer-1/configuration/quote",
-            {"resourceTier": "standard"},
-        ),
-        (
-            "patch",
-            "/api/cloud-computers/computer-1/configuration",
-            {"quoteToken": "signed.quote"},
-        ),
-    ]
-    client.close()
-
-
 def test_get_commerce_offer_checkout_preview(monkeypatch):
     client = ShadowClient("https://example.com", "test-token")
     captured = {}
@@ -705,6 +376,53 @@ def test_redeem_oauth_commerce_entitlement(monkeypatch):
     client.close()
 
 
+def test_bot_catalog_and_order_resource_ids(monkeypatch):
+    client = ShadowClient("https://example.com", "token")
+    calls = []
+
+    def capture(method):
+        def record(path, *, params=None, json=None):
+            calls.append((method, path, params or json))
+            return {"ok": True}
+        return record
+
+    for method in ("get", "post", "put", "patch"):
+        monkeypatch.setattr(client, "_" + method, capture(method))
+    client.update_bot("b", enabled=False, avatar_url=None)
+    client.update_bot("b", description="", allowed_server_ids=[])
+    client.get_bot_chat_access("b")
+    client.list_products("s", status="draft", category_id="cat", offset=0)
+    client.get_product("p")
+    client.list_orders(shop_id="s", status="paid", offset=0)
+    client.list_shop_orders("s", limit=2)
+    client.get_order("o")
+    client.cancel_order("o")
+    client.complete_order("o")
+    client.update_order_status("s", "o", status="shipped", tracking_no="1")
+    client.create_review("o", product_id="p", rating=5, is_anonymous=False)
+    client.list_product_reviews("p")
+    client.list_order_reviews("o")
+    client.reply_to_review("s", "r", "thanks")
+    assert calls == [
+        ("patch", "/api/bots/b", {"avatarUrl": None, "enabled": False}),
+        ("patch", "/api/bots/b", {"description": "", "allowedServerIds": []}),
+        ("get", "/api/bots/b/chat-access", None),
+        ("get", "/api/shops/s/products", {"status": "draft", "categoryId": "cat", "offset": 0}),
+        ("get", "/api/products/p", None),
+        ("get", "/api/orders", {"shopId": "s", "status": "paid", "offset": 0}),
+        ("get", "/api/shops/s/orders", {"limit": 2}),
+        ("get", "/api/orders/o", None),
+        ("post", "/api/orders/o/cancel", None),
+        ("post", "/api/orders/o/complete", None),
+        ("put", "/api/shops/s/orders/o/status", {"status": "shipped", "trackingNo": "1"}),
+        ("post", "/api/orders/o/reviews", {"productId": "p", "rating": 5, "isAnonymous": False}),
+        ("get", "/api/products/p/reviews", None),
+        ("get", "/api/orders/o/reviews", None),
+        ("put", "/api/shops/s/reviews/r/reply", {"reply": "thanks"}),
+    ]
+    client.close()
+
+
 def test_get_wallet_transactions_with_display_filters(monkeypatch):
     client = ShadowClient("https://example.com", "test-token")
     captured = {}
@@ -712,7 +430,7 @@ def test_get_wallet_transactions_with_display_filters(monkeypatch):
     def fake_get(path, *, params=None):
         captured["path"] = path
         captured["params"] = params
-        return []
+        return {"items": [], "total": 2, "nextOffset": None}
 
     monkeypatch.setattr(client, "_get", fake_get)
 
@@ -729,7 +447,7 @@ def test_get_wallet_transactions_with_display_filters(monkeypatch):
             "offset": 40,
         },
     }
-    assert result == []
+    assert result == {"items": [], "total": 2, "nextOffset": None}
     client.close()
 
 
@@ -823,7 +541,6 @@ def test_call_space_app_command_multipart_wraps_input(monkeypatch):
         filename="input.pdf",
         content_type="application/pdf",
         channel_id="channel-1",
-        task={"messageId": "message-1", "cardId": "card-1"},
     )
 
     assert captured == {
@@ -833,7 +550,6 @@ def test_call_space_app_command_multipart_wraps_input(monkeypatch):
         "data": {
             "input": '{"purpose": "import"}',
             "channelId": "channel-1",
-            "task": '{"messageId": "message-1", "cardId": "card-1"}',
         },
     }
     assert result["ok"] is True
@@ -916,36 +632,6 @@ def test_renew_and_leave_voice_channel_posts_client_id(monkeypatch):
     client.close()
 
 
-def test_update_voice_policy_uses_voice_policy_endpoint(monkeypatch):
-    client = ShadowClient("https://example.com", "test-token")
-    captured = {}
-
-    def fake_put(path, json=None):
-        captured["path"] = path
-        captured["json"] = json
-        return {"agentId": "agent-1", "channelId": "channel-1", "autoJoin": True}
-
-    monkeypatch.setattr(client, "_put", fake_put)
-
-    result = client.update_voice_policy(
-        "channel-1",
-        agent_id="agent-1",
-        auto_join=True,
-        consume_screen_share=True,
-    )
-
-    assert captured == {
-        "path": "/api/channels/channel-1/voice-policy",
-        "json": {
-            "agentId": "agent-1",
-            "autoJoin": True,
-            "consumeScreenShare": True,
-        },
-    }
-    assert result["autoJoin"] is True
-    client.close()
-
-
 def test_voice_message_attachment_helpers(monkeypatch):
     client = ShadowClient("https://example.com", "test-token")
     calls = []
@@ -991,59 +677,23 @@ def test_socket_creation():
     assert sock._server_url == "https://example.com"
 
 
-def test_list_policies_uses_agent_policies_endpoint_and_filters_by_server(monkeypatch):
+def test_bot_policy_resource(monkeypatch):
     client = ShadowClient("https://example.com", "test-token")
-
-    def fake_get(path, *, params=None):
-        assert path == "/api/agents/agent-1/policies"
-        return [
-            {"id": "p1", "serverId": "srv-1", "channelId": "ch-1"},
-            {"id": "p2", "serverId": "srv-2", "channelId": "ch-2"},
-        ]
-
-    monkeypatch.setattr(client, "_get", fake_get)
-
-    assert client.list_policies("agent-1", "srv-1") == [
-        {"id": "p1", "serverId": "srv-1", "channelId": "ch-1"}
+    calls = []
+    for method in ("_get", "_patch", "_delete"):
+        monkeypatch.setattr(client, method, lambda path, m=method, **kw: calls.append((m, path, kw)))
+    body = {"policies": [{"serverId": "space", "channelId": "room", "reply": False, "voice": {"autoJoin": True}}]}
+    client.list_bot_policies("bot", server_id="space")
+    client.get_effective_bot_policy("bot", "room")
+    client.update_bot_policies("bot", body)
+    client.delete_bot_policy("bot", "policy")
+    base = "/api/bots/bot/policies"
+    assert calls == [
+        ("_get", base, {"params": {"serverId": "space"}}),
+        ("_get", base + "/effective/room", {}),
+        ("_patch", base, {"json": body}),
+        ("_delete", base + "/policy", {}),
     ]
-    client.close()
-
-
-def test_upsert_policy_uses_batch_agent_policies_endpoint(monkeypatch):
-    client = ShadowClient("https://example.com", "test-token")
-    captured = {}
-
-    def fake_put(path, json=None):
-        captured["path"] = path
-        captured["json"] = json
-        return [{"id": "p1", "serverId": "srv-1", "channelId": "ch-1", "reply": True}]
-
-    monkeypatch.setattr(client, "_put", fake_put)
-
-    result = client.upsert_policy(
-        "agent-1",
-        "srv-1",
-        channelId="ch-1",
-        listen=False,
-        reply=True,
-        mentionOnly=False,
-    )
-
-    assert captured == {
-        "path": "/api/agents/agent-1/policies",
-        "json": {
-            "policies": [
-                {
-                    "serverId": "srv-1",
-                    "channelId": "ch-1",
-                    "listen": False,
-                    "reply": True,
-                    "mentionOnly": False,
-                }
-            ]
-        },
-    }
-    assert result == {"id": "p1", "serverId": "srv-1", "channelId": "ch-1", "reply": True}
     client.close()
 
 
@@ -1062,18 +712,18 @@ def test_slash_command_registry_methods(monkeypatch):
     monkeypatch.setattr(client, "_put", fake_put)
     monkeypatch.setattr(client, "_get", fake_get)
 
-    result = client.update_agent_slash_commands(
+    result = client.update_bot_slash_commands(
         "agent-1", [{"name": "audit", "description": "Run audit"}]
     )
-    agent_commands = client.get_agent_slash_commands("agent-1")
+    agent_commands = client.get_bot_slash_commands("agent-1")
     channel_commands = client.list_channel_slash_commands("channel-1")
 
     assert captured["put"] == {
-        "path": "/api/agents/agent-1/slash-commands",
+        "path": "/api/bots/agent-1/slash-commands",
         "json": {"commands": [{"name": "audit", "description": "Run audit"}]},
     }
     assert captured["get"] == [
-        "/api/agents/agent-1/slash-commands",
+        "/api/bots/agent-1/slash-commands",
         "/api/channels/channel-1/slash-commands",
     ]
     assert result["ok"] is True
@@ -1082,7 +732,7 @@ def test_slash_command_registry_methods(monkeypatch):
     client.close()
 
 
-def test_report_agent_usage_snapshot_posts_runtime_telemetry(monkeypatch):
+def test_report_bot_usage_snapshot_posts_runtime_telemetry(monkeypatch):
     client = ShadowClient("https://example.com", "test-token")
     captured = {}
 
@@ -1093,19 +743,19 @@ def test_report_agent_usage_snapshot_posts_runtime_telemetry(monkeypatch):
 
     monkeypatch.setattr(client, "_post", fake_post)
 
-    result = client.report_agent_usage_snapshot(
+    result = client.report_bot_usage_snapshot(
         "agent-1",
         {
-            "source": "openclaw-trajectory",
+            "source": "agent-usage",
             "model": "deepseek-v4-flash",
             "totalTokens": 1234,
         },
     )
 
     assert captured == {
-        "path": "/api/agents/agent-1/usage-snapshot",
+        "path": "/api/bots/agent-1/usage-snapshot",
         "json": {
-            "source": "openclaw-trajectory",
+            "source": "agent-usage",
             "model": "deepseek-v4-flash",
             "totalTokens": 1234,
         },
@@ -1114,7 +764,7 @@ def test_report_agent_usage_snapshot_posts_runtime_telemetry(monkeypatch):
     client.close()
 
 
-def test_report_agent_usage_snapshot_accepts_typed_payload(monkeypatch):
+def test_report_bot_usage_snapshot_accepts_typed_payload(monkeypatch):
     client = ShadowClient("https://example.com", "test-token")
     captured = {}
 
@@ -1125,17 +775,17 @@ def test_report_agent_usage_snapshot_accepts_typed_payload(monkeypatch):
 
     monkeypatch.setattr(client, "_post", fake_post)
 
-    result = client.report_agent_usage_snapshot(
+    result = client.report_bot_usage_snapshot(
         "agent-1",
-        ShadowAgentUsageSnapshotInput(
-            source="openclaw-trajectory",
+        ShadowBotUsageSnapshotInput(
+            source="agent-usage",
             model="deepseek-v4-flash",
             total_usd=0.12,
             input_tokens=100,
             total_tokens=1234,
             providers=[
                 ShadowUsageProviderSnapshot(
-                    provider="openclaw",
+                    provider="test-provider",
                     amount_usd=0.12,
                     total_tokens=1234,
                 )
@@ -1144,16 +794,16 @@ def test_report_agent_usage_snapshot_accepts_typed_payload(monkeypatch):
     )
 
     assert captured == {
-        "path": "/api/agents/agent-1/usage-snapshot",
+        "path": "/api/bots/agent-1/usage-snapshot",
         "json": {
-            "source": "openclaw-trajectory",
+            "source": "agent-usage",
             "model": "deepseek-v4-flash",
             "totalUsd": 0.12,
             "inputTokens": 100,
             "totalTokens": 1234,
             "providers": [
                 {
-                    "provider": "openclaw",
+                    "provider": "test-provider",
                     "amountUsd": 0.12,
                     "totalTokens": 1234,
                 }
@@ -1362,7 +1012,7 @@ def test_send_to_thread_posts_metadata(monkeypatch):
             "collaboration": {
                 "id": "collab-1",
                 "rootMessageId": "root-1",
-                "buddyId": "buddy-1",
+                "botId": "bot-1",
                 "turn": 1,
             }
         },
@@ -1376,7 +1026,7 @@ def test_send_to_thread_posts_metadata(monkeypatch):
                 "collaboration": {
                     "id": "collab-1",
                     "rootMessageId": "root-1",
-                    "buddyId": "buddy-1",
+                    "botId": "bot-1",
                     "turn": 1,
                 }
             },
@@ -1496,9 +1146,8 @@ def test_server_desktop_layout_methods_use_shared_endpoint(monkeypatch):
                 width_cells=10,
                 height_cells=4,
                 rotation=-3,
-                default_agent_id="550e8400-e29b-41d4-a716-446655440001",
-                inbox_view_mode="chat",
-                placeholder="Ask Buddy anything",
+                default_bot_id="550e8400-e29b-41d4-a716-446655440001",
+                placeholder="Ask Bot anything",
                 completion_items=["Summarize today", "Draft a reply"],
             ),
             ShadowServerDesktopVideoWidget(
@@ -1625,9 +1274,8 @@ def test_server_desktop_layout_methods_use_shared_endpoint(monkeypatch):
                         "widthCells": 10,
                         "heightCells": 4,
                         "rotation": -3,
-                        "defaultAgentId": "550e8400-e29b-41d4-a716-446655440001",
-                        "inboxViewMode": "chat",
-                        "placeholder": "Ask Buddy anything",
+                        "defaultBotId": "550e8400-e29b-41d4-a716-446655440001",
+                        "placeholder": "Ask Bot anything",
                         "completionItems": ["Summarize today", "Draft a reply"],
                     },
                     {
@@ -1737,301 +1385,6 @@ def test_server_widget_methods_use_generic_endpoints(monkeypatch):
     client.close()
 
 
-def test_notifications_mark_scope_read_supports_channel_id(monkeypatch):
-    client = ShadowClient("https://example.com", "test-token")
-    captured = {}
-
-    def fake_post(path, json=None):
-        captured["path"] = path
-        captured["json"] = json
-        return {"updated": 1}
-
-    monkeypatch.setattr(client, "_post", fake_post)
-
-    assert client.mark_scope_read(channel_id="channel-1") == {"updated": 1}
-    assert captured == {
-        "path": "/api/notifications/read-scope",
-        "json": {"channelId": "channel-1"},
-    }
-
-
-def test_space_app_notification_preferences_are_space_scoped(monkeypatch):
-    client = ShadowClient(base_url="https://shadow.test", token="token")
-    captured = {}
-
-    def fake_get(path, params=None):
-        captured.update({"path": path, "params": params})
-        return []
-
-    monkeypatch.setattr(client, "_get", fake_get)
-    assert client.get_space_app_notification_preferences(server_id="server-1") == []
-    assert captured == {
-        "path": "/api/notifications/space-app-preferences",
-        "params": {"serverId": "server-1"},
-    }
-
-
-def test_update_space_app_notification_preference(monkeypatch):
-    client = ShadowClient(base_url="https://shadow.test", token="token")
-    captured = {}
-
-    def fake_patch(path, json=None):
-        captured.update({"path": path, "json": json})
-        return {"enabled": False}
-
-    monkeypatch.setattr(client, "_patch", fake_patch)
-    result = client.update_space_app_notification_preference(
-        server_id="server-1",
-        app_key="travel",
-        topic_key="trip.reminder",
-        enabled=False,
-        channels=["in_app"],
-    )
-    assert result == {"enabled": False}
-    assert captured == {
-        "path": "/api/notifications/space-app-preferences",
-        "json": {
-            "serverId": "server-1",
-            "appKey": "travel",
-            "topicKey": "trip.reminder",
-            "enabled": False,
-            "channels": ["in_app"],
-        },
-    }
-    client.close()
-
-
-def test_notifications_mark_all_uses_post(monkeypatch):
-    client = ShadowClient("https://example.com", "test-token")
-    captured = {}
-
-    def fake_post(path, json=None):
-        captured["path"] = path
-        captured["json"] = json
-        return {"ok": True}
-
-    monkeypatch.setattr(client, "_post", fake_post)
-
-    assert client.mark_all_notifications_read() == {"ok": True}
-    assert captured == {"path": "/api/notifications/read-all", "json": None}
-    client.close()
-
-
-def test_buddy_inbox_methods_use_canonical_paths(monkeypatch):
-    client = ShadowClient("https://example.com", "test-token")
-    captured = []
-
-    def fake_get(path, params=None):
-        captured.append(("get", path, params))
-        return []
-
-    def fake_post(path, json=None):
-        captured.append(("post", path, json))
-        return {"ok": True}
-
-    def fake_put(path, json=None):
-        captured.append(("put", path, json))
-        return {"policy": json}
-
-    def fake_patch(path, json=None):
-        captured.append(("patch", path, json))
-        return {"status": json["status"]}
-
-    monkeypatch.setattr(client, "_get", fake_get)
-    monkeypatch.setattr(client, "_post", fake_post)
-    monkeypatch.setattr(client, "_put", fake_put)
-    monkeypatch.setattr(client, "_patch", fake_patch)
-
-    assert client.list_buddy_inboxes() == []
-    assert client.list_server_buddy_inboxes("shadow-plays") == []
-    assert client.ensure_buddy_inbox("shadow-plays", "agent-1") == {"ok": True}
-    assert client.update_buddy_inbox_admission_policy(
-        "shadow-plays",
-        "agent-1",
-        {"defaultMode": "allow", "rules": []},
-    ) == {"policy": {"defaultMode": "allow", "rules": []}}
-    assert client.list_buddy_inbox_admission_pending("shadow-plays", "agent-1") == []
-    assert client.approve_buddy_inbox_admission_pending(
-        "shadow-plays",
-        "agent-1",
-        "pending-1",
-    ) == {"ok": True}
-    assert client.reject_buddy_inbox_admission_pending(
-        "shadow-plays",
-        "agent-1",
-        "pending-2",
-    ) == {"ok": True}
-    assert client.enqueue_inbox_task_for_agent(
-        "shadow-plays",
-        "agent-1",
-        title="Install",
-        tags=["UI", {"label": "High touch"}],
-        app={
-            "appKey": "figma",
-            "name": "Figma",
-            "iconUrl": "https://example.com/figma.png",
-        },
-        idempotency_key="skills:install:x",
-    ) == {"ok": True}
-    assert client.enqueue_inbox_task("channel-1", title="Review") == {"ok": True}
-    runtime = {
-        "instanceId": "clipper-1",
-        "type": "clipper",
-        "capabilities": ["capture.account-source"],
-    }
-    lease = {
-        "claimId": "claim-1",
-        "runtimeInstanceId": "clipper-1",
-        "fence": 1,
-        "revision": 1,
-    }
-    assert client.claim_next_inbox_task(
-        "shadow-plays",
-        "agent-1",
-        ttl_seconds=60,
-        runtime=runtime,
-    ) == {
-        "ok": True
-    }
-    assert client.claim_task_card(
-        "message-1",
-        "card-1",
-        note="Start",
-        runtime=runtime,
-    ) == {"ok": True}
-    assert client.update_task_card(
-        "message-1",
-        "card-1",
-        status="running",
-        lease=lease,
-    ) == {
-        "status": "running"
-    }
-    assert client.renew_task_card_lease(
-        "message-1",
-        "card-1",
-        ttl_seconds=120,
-        lease=lease,
-    ) == {"ok": True}
-    assert client.retry_task_card("message-1", "card-1") == {"ok": True}
-    assert client.promote_message_to_inbox_task(
-        "message-1",
-        server_id="server-1",
-        agent_id="agent-1",
-    ) == {"ok": True}
-    assert captured == [
-        ("get", "/api/buddy-inboxes", None),
-        ("get", "/api/servers/shadow-plays/inboxes", None),
-        ("post", "/api/servers/shadow-plays/inboxes/agent-1", None),
-        (
-            "put",
-            "/api/servers/shadow-plays/inboxes/agent-1/admission-policy",
-            {"defaultMode": "allow", "rules": []},
-        ),
-        ("get", "/api/servers/shadow-plays/inboxes/agent-1/admission-pending", None),
-        (
-            "post",
-            "/api/servers/shadow-plays/inboxes/agent-1/admission-pending/pending-1/approve",
-            None,
-        ),
-        (
-            "post",
-            "/api/servers/shadow-plays/inboxes/agent-1/admission-pending/pending-2/reject",
-            None,
-        ),
-        (
-            "post",
-            "/api/servers/shadow-plays/inboxes/agent-1/tasks",
-            {
-                "title": "Install",
-                "tags": ["UI", {"label": "High touch"}],
-                "app": {
-                    "appKey": "figma",
-                    "name": "Figma",
-                    "iconUrl": "https://example.com/figma.png",
-                },
-                "idempotencyKey": "skills:install:x",
-            },
-        ),
-        ("post", "/api/channels/channel-1/inbox/tasks", {"title": "Review"}),
-        (
-            "post",
-            "/api/servers/shadow-plays/inboxes/agent-1/claim-next",
-            {"ttlSeconds": 60, "runtime": runtime},
-        ),
-        (
-            "post",
-            "/api/messages/message-1/cards/card-1/claim",
-            {"note": "Start", "runtime": runtime},
-        ),
-        (
-            "patch",
-            "/api/messages/message-1/cards/card-1",
-            {"status": "running", "lease": lease},
-        ),
-        (
-            "post",
-            "/api/messages/message-1/cards/card-1/lease/renew",
-            {"lease": lease, "ttlSeconds": 120},
-        ),
-        ("post", "/api/messages/message-1/cards/card-1/retry", {}),
-        (
-            "post",
-            "/api/messages/message-1/inbox/tasks",
-            {"serverId": "server-1", "agentId": "agent-1"},
-        ),
-    ]
-    client.close()
-
-
-def test_notification_channel_preference_and_push_token_paths(monkeypatch):
-    client = ShadowClient("https://example.com", "test-token")
-    captured = []
-
-    def fake_patch(path, json=None):
-        captured.append(("patch", path, json))
-        return {"kind": json["kind"], "enabled": json["enabled"]}
-
-    def fake_post(path, json=None):
-        captured.append(("post", path, json))
-        return {"id": "token-1"}
-
-    monkeypatch.setattr(client, "_patch", fake_patch)
-    monkeypatch.setattr(client, "_post", fake_post)
-
-    assert client.update_notification_channel_preference(
-        kind="commerce.renewal_failed",
-        channel="mobile_push",
-        enabled=False,
-    ) == {"kind": "commerce.renewal_failed", "enabled": False}
-    assert client.register_push_token(
-        platform="ios",
-        token="ExponentPushToken[abc]",
-        device_name="iPhone",
-    ) == {"id": "token-1"}
-    assert captured == [
-        (
-            "patch",
-            "/api/notifications/channel-preferences",
-            {
-                "kind": "commerce.renewal_failed",
-                "channel": "mobile_push",
-                "enabled": False,
-            },
-        ),
-        (
-            "post",
-            "/api/notifications/push-tokens",
-            {
-                "platform": "ios",
-                "token": "ExponentPushToken[abc]",
-                "deviceName": "iPhone",
-            },
-        ),
-    ]
-    client.close()
-
-
 def test_commerce_picker_purchase_and_entitlement_paths(monkeypatch):
     client = ShadowClient("https://example.com", "test-token")
     captured = []
@@ -2053,14 +1406,14 @@ def test_commerce_picker_purchase_and_entitlement_paths(monkeypatch):
     monkeypatch.setattr(client, "_patch", fake_patch)
 
     assert client.list_commerce_product_cards(
-        target="channel",
+        offset=0,
         channel_id="channel-1",
         limit=3,
     ) == {"cards": []}
-    assert client.purchase_shop_product(
+    assert client.buy_product(
         "shop-1",
         "prod-1",
-        idempotency_key="idem-1",
+        expected_amount=120, idempotency_key="product-idem-1",
     ) == {"ok": True}
     assert client.create_shop_asset_definition(
         "shop-1",
@@ -2096,22 +1449,31 @@ def test_commerce_picker_purchase_and_entitlement_paths(monkeypatch):
         idempotency_key="gift-idem-1",
     ) == {"ok": True}
     assert client.list_settlements(limit=20, offset=40) == {"cards": []}
-    assert client.create_order(
-        "server-1",
-        idempotency_key="order-idem-1",
+    assert client.purchase_message_commerce_card(
+        "msg-1", "card-1", idempotency_key="retry-card", expected_amount=120
+    ) == {"ok": True}
+    assert client.purchase_commerce_offer(
+        "offer-1", idempotency_key="retry-offer", expected_amount=120,
+        auto_renew=True, destination_kind="channel", destination_id="dm-1",
+    ) == {"ok": True}
+    assert client.request_refund_review("ent-1", reason="Missing") == {"ok": True}
+    assert client.refund_requests("ent-1", offset=0) == {"cards": []}
+    assert client.place_order(
+        "shop-1",
+        expected_amount=240, idempotency_key="order-idem-1",
         items=[{"productId": "prod-1", "skuId": "sku-1", "quantity": 2}],
     ) == {"ok": True}
-    assert client.complete_order("server-1", "order-1") == {"ok": True}
+    assert client.complete_order("order-1") == {"ok": True}
     assert client.cancel_entitlement("ent-1", reason="user_cancelled") == {"ok": True}
     assert client.cancel_entitlement_renewal(
         "ent-1", reason="buyer_cancelled_auto_renewal"
     ) == {"ok": True}
     assert captured == [
-        ("get", "/api/commerce/product-picker", {"target": "channel", "channelId": "channel-1", "limit": 3}),
+        ("get", "/api/commerce/product-picker", {"offset": 0, "channelId": "channel-1", "limit": 3}),
         (
             "post",
             "/api/shops/shop-1/products/prod-1/purchase",
-            {"idempotencyKey": "idem-1"},
+            {"expectedAmount": 120, "idempotencyKey": "product-idem-1"},
         ),
         (
             "post",
@@ -2162,15 +1524,22 @@ def test_commerce_picker_purchase_and_entitlement_paths(monkeypatch):
             },
         ),
         ("get", "/api/economy/settlements", {"limit": 20, "offset": 40}),
+        ("post", "/api/messages/msg-1/commerce-cards/card-1/purchase",
+         {"idempotencyKey": "retry-card", "expectedAmount": 120}),
+        ("post", "/api/commerce/offers/offer-1/purchase",
+         {"idempotencyKey": "retry-offer", "expectedAmount": 120,
+          "autoRenew": True, "destinationKind": "channel", "destinationId": "dm-1"}),
+        ("post", "/api/entitlements/ent-1/refund-requests", {"reason": "Missing"}),
+        ("get", "/api/entitlements/ent-1/refund-requests", {"offset": 0}),
         (
             "post",
-            "/api/servers/server-1/shop/orders",
+            "/api/shops/shop-1/orders",
             {
-                "idempotencyKey": "order-idem-1",
+                "idempotencyKey": "order-idem-1", "expectedAmount": 240,
                 "items": [{"productId": "prod-1", "skuId": "sku-1", "quantity": 2}],
             },
         ),
-        ("post", "/api/servers/server-1/shop/orders/order-1/complete", None),
+        ("post", "/api/orders/order-1/complete", None),
         ("post", "/api/entitlements/ent-1/cancel", {"reason": "user_cancelled"}),
         (
             "post",
@@ -2178,31 +1547,6 @@ def test_commerce_picker_purchase_and_entitlement_paths(monkeypatch):
             {"reason": "buyer_cancelled_auto_renewal"},
         ),
     ]
-    client.close()
-
-
-def test_delete_policy_resolves_policy_id_before_delete(monkeypatch):
-    client = ShadowClient("https://example.com", "test-token")
-    captured = {}
-
-    def fake_get(path, *, params=None):
-        assert path == "/api/agents/agent-1/policies"
-        return [
-            {"id": "p1", "serverId": "srv-1", "channelId": "ch-1"},
-            {"id": "p2", "serverId": "srv-2", "channelId": "ch-2"},
-        ]
-
-    def fake_delete(path):
-        captured["path"] = path
-        return {"success": True}
-
-    monkeypatch.setattr(client, "_get", fake_get)
-    monkeypatch.setattr(client, "_delete", fake_delete)
-
-    result = client.delete_policy("agent-1", "srv-1", "ch-1")
-
-    assert captured["path"] == "/api/agents/agent-1/policies/p1"
-    assert result == {"success": True}
     client.close()
 
 
@@ -2270,7 +1614,7 @@ def test_workspace_extended_methods_use_documented_endpoints(monkeypatch):
     client.close()
 
 
-def test_cloud_and_recharge_methods_use_current_api_paths(monkeypatch):
+def test_recharge_methods_use_current_api_paths(monkeypatch):
     client = ShadowClient("https://example.com", "test-token")
     calls = []
 
@@ -2282,140 +1626,16 @@ def test_cloud_and_recharge_methods_use_current_api_paths(monkeypatch):
         calls.append(("POST", path, json))
         return {"ok": True}
 
-    def fake_delete(path, json=None):
-        calls.append(("DELETE", path, json))
-        return {"ok": True}
-
     monkeypatch.setattr(client, "_get", fake_get)
     monkeypatch.setattr(client, "_post", fake_post)
-    monkeypatch.setattr(client, "_delete", fake_delete)
 
-    client.list_cloud_templates(q="web", locale="zh-CN")
-    client.get_cloud_template("web-app", locale="zh-CN")
-    client.get_cloud_template_env_refs("web-app")
-    client.list_my_cloud_templates()
-    client.get_my_cloud_template("my-template")
-    client.create_cloud_template(slug="demo", name="Demo", content={})
-    client.list_cloud_deployments(include_history=True, limit=20, offset=40)
-    client.get_cloud_deployment("deployment-1")
-    client.create_cloud_deployment(
-        namespace="demo",
-        name="Demo",
-        template_slug="web-app",
-        resource_tier="standard",
-        config_snapshot={},
-    )
-    client.cancel_cloud_deployment("deployment-1")
-    client.destroy_cloud_deployment("deployment-1")
-    client.reconcile_cloud_runtime_exposures(
-        deployment_id="deployment-1",
-        agent_id="agent-1",
-        exposures=[{"id": "desk", "port": 4216, "kind": "space_app"}],
-    )
-    client.publish_cloud_app(
-        app_key="demo-desk",
-        deployment_id="deployment-1",
-        server_id="server-1",
-        agent_id="agent-1",
-        manifest_json={"appKey": "demo-desk"},
-        manifest_url="https://apps.example/.well-known/space-app.json",
-        source_path="/workspace/demo",
-        state_paths=["/workspace/demo/data"],
-        release_mode="installed",
-        default_permissions=["counter.count:read"],
-        default_approval_mode="none",
-        buddy_agent_id="buddy-1",
-        grant_permissions=["counter.count:write"],
-        backup_policy={"driver": "metadata"},
-    )
-    client.get_cloud_app_status("demo-desk", deployment_id="deployment-1", server_id="server-1")
-    client.backup_cloud_app(
-        "demo-desk", deployment_id="deployment-1", deployment_backup_id="backup-1"
-    )
-    client.restore_cloud_app(
-        "demo-desk", backup_set_id="set-1", create_safety_backup=False
-    )
-    client.unpublish_cloud_app("demo-desk", deployment_id="deployment-1", uninstall=True)
     client.get_recharge_config()
     client.create_recharge_intent(tier="1000", idempotency_key="recharge-1")
     client.get_recharge_history(limit=10, offset=20)
+    client.get_recharge_detail("314ac879-fbc8-441d-b67d-83a82b51f6ea")
     client.confirm_recharge_payment("pi_123")
 
     assert calls == [
-        ("GET", "/api/cloud-saas/templates", {"q": "web", "locale": "zh-CN"}),
-        ("GET", "/api/cloud-saas/templates/web-app", {"locale": "zh-CN"}),
-        ("GET", "/api/cloud-saas/templates/web-app/env-refs", None),
-        ("GET", "/api/cloud-saas/templates/mine", None),
-        ("GET", "/api/cloud-saas/templates/mine/my-template", None),
-        ("POST", "/api/cloud-saas/templates", {"slug": "demo", "name": "Demo", "content": {}}),
-        (
-            "GET",
-            "/api/cloud-saas/deployments",
-            {"includeHistory": "1", "limit": 20, "offset": 40},
-        ),
-        ("GET", "/api/cloud-saas/deployments/deployment-1", None),
-        (
-            "POST",
-            "/api/cloud-saas/deployments",
-            {
-                "namespace": "demo",
-                "name": "Demo",
-                "templateSlug": "web-app",
-                "resourceTier": "standard",
-                "configSnapshot": {},
-            },
-        ),
-        ("POST", "/api/cloud-saas/deployments/deployment-1/cancel", None),
-        ("DELETE", "/api/cloud-saas/deployments/deployment-1", None),
-        (
-            "POST",
-            "/api/cloud/exposures/runtime/reconcile",
-            {
-                "deploymentId": "deployment-1",
-                "agentId": "agent-1",
-                "exposures": [{"id": "desk", "port": 4216, "kind": "space_app"}],
-            },
-        ),
-        (
-            "POST",
-            "/api/cloud/exposures/space-apps/publish",
-            {
-                "appKey": "demo-desk",
-                "deploymentId": "deployment-1",
-                "serverId": "server-1",
-                "agentId": "agent-1",
-                "manifest": {"appKey": "demo-desk"},
-                "manifestUrl": "https://apps.example/.well-known/space-app.json",
-                "sourcePath": "/workspace/demo",
-                "statePaths": ["/workspace/demo/data"],
-                "releaseMode": "installed",
-                "defaultPermissions": ["counter.count:read"],
-                "defaultApprovalMode": "none",
-                "buddyAgentId": "buddy-1",
-                "grantPermissions": ["counter.count:write"],
-                "backupPolicy": {"driver": "metadata"},
-            },
-        ),
-        (
-            "GET",
-            "/api/cloud/exposures/space-apps/demo-desk/status",
-            {"deploymentId": "deployment-1", "serverId": "server-1"},
-        ),
-        (
-            "POST",
-            "/api/cloud/exposures/space-apps/demo-desk/backup",
-            {"deploymentId": "deployment-1", "deploymentBackupId": "backup-1"},
-        ),
-        (
-            "POST",
-            "/api/cloud/exposures/space-apps/demo-desk/restore",
-            {"backupSetId": "set-1", "createSafetyBackup": False},
-        ),
-        (
-            "POST",
-            "/api/cloud/exposures/space-apps/demo-desk/unpublish",
-            {"deploymentId": "deployment-1", "uninstall": True},
-        ),
         ("GET", "/api/v1/recharge/config", None),
         (
             "POST",
@@ -2423,6 +1643,7 @@ def test_cloud_and_recharge_methods_use_current_api_paths(monkeypatch):
             {"tier": "1000", "idempotencyKey": "recharge-1"},
         ),
         ("GET", "/api/v1/recharge/history", {"limit": 10, "offset": 20}),
+        ("GET", "/api/v1/recharge/orders/314ac879-fbc8-441d-b67d-83a82b51f6ea", None),
         ("POST", "/api/v1/recharge/confirm", {"paymentIntentId": "pi_123"}),
     ]
     client.close()
@@ -2474,3 +1695,221 @@ def test_space_app_command_introspection_needs_only_the_bearer_token(monkeypatch
         )
     ]
     client.close()
+
+
+def test_sandbox_job_routes(monkeypatch):
+    client = ShadowClient("https://example.com", "token")
+    requests = []
+
+    def record(method, path, **kwargs):
+        requests.append((method, path, kwargs))
+        return {"id": "job", "queueUntil": "2026-12-25T00:15:00Z", "artifactExpiresAt": None}
+
+    monkeypatch.setattr(client, "_request", record)
+    client.submit_sandbox_job(task="text-stats", input="hello", idempotency_key="unique")
+    receipt = client.get_sandbox_job("job")
+    assert receipt["queueUntil"] and receipt["artifactExpiresAt"] is None
+    client.cancel_sandbox_job("job")
+    client.get_sandbox_job_artifact("job")
+    client.get_sandbox_job_logs("job")
+    client.submit_sandbox_job(task="python", input="", idempotency_key="code", files=[], outputs=["a"])
+    assert requests[-1][2]["json"]["outputs"] == ["a"]
+    base = "/api/cloud/sandbox-jobs"
+    assert [(method, path) for method, path, _ in requests] == [
+        ("POST", base),
+        ("GET", base + "/job"),
+        ("POST", base + "/job/cancel"),
+        ("GET", base + "/job/artifact"),
+        ("GET", base + "/job/logs"),
+        ("POST", base),
+    ]
+    assert requests[0][2]["headers"]["Idempotency-Key"] == "unique"
+    assert requests[0][2]["json"] == {"task": "text-stats", "input": "hello", "timeoutSeconds": 30}
+
+
+def test_sandbox_workspace_revisions(monkeypatch):
+    client = ShadowClient("https://example.com", "token")
+    calls = []
+
+    def record(method, path, **options):
+        calls.append((method, path, options))
+        return {"items": [], "next": None}
+
+    monkeypatch.setattr(client, "_request", record)
+    workspace = {"workspaceId": "ws", "revision": 1, "writeBack": True}
+    client.create_sandbox_workspace("test")
+    client.list_sandbox_workspaces()
+    client.get_sandbox_workspace("ws", 1)
+    client.replace_sandbox_workspace("ws", 1, [])
+    client.submit_sandbox_job(task="node", input="", outputs=["a"], idempotency_key="key", workspace=workspace)
+    base = "/api/cloud/sandbox-workspaces"
+    assert calls[1][2]['params'] == {'limit': 100}
+    assert [(m, p) for m, p, _ in calls[:4]] == [
+        ("POST", base), ("GET", base), ("GET", base + "/ws"), ("PUT", base + "/ws")
+    ]
+    assert calls[2][2]["params"] == {"revision": 1}
+    assert calls[3][2]["json"] == {"revision": 1, "files": []}
+    assert calls[4][2]["json"]["workspace"] == workspace
+
+    client.list_sandbox_history("ws", 4)
+    client.restore_sandbox_workspace("ws", 4, 2)
+    assert calls[-2][2]["params"] == {"before": 4}
+    assert calls[-1][2]["json"] == {"revision": 4, "from": 2}
+
+
+def test_workspace_binary_transfers(monkeypatch):
+    from io import BytesIO
+    import httpx
+
+    client = ShadowClient("https://example.com", "token")
+    data = bytes(range(256)) * 512
+
+    def respond(request):
+        if request.url.path.endswith("/quota/usage"):
+            return httpx.Response(200, json={"bytes": len(data)})
+        assert request.url.params["path"] == "a/目录/input.bin"
+        if request.method == "PUT":
+            assert request.read() == data
+        if request.method == "GET":
+            return httpx.Response(200, content=data)
+        return httpx.Response(200, json={"revision": 2})
+
+    with httpx.Client(base_url="https://example.com", transport=httpx.MockTransport(respond)) as http:
+        monkeypatch.setattr(client, "_http", http)
+        path = "a/目录/input.bin"
+        client.upload_sandbox_file("ws", 1, path, BytesIO(data))
+        assert b"".join(client.download_sandbox_file("ws", 2, path)) == data
+        assert client.get_sandbox_usage()["bytes"] == len(data)
+        client.delete_sandbox_file("ws", 2, path)
+
+
+def test_hosting_revisions(monkeypatch):
+    calls = []
+    client = ShadowClient("https://example.com", "token")
+
+    def record(method, url, **kwargs):
+        calls.append((method, url, kwargs))
+        return {"computers": [], "revisions": [], "next": None}
+
+    monkeypatch.setattr(client, "_request", record)
+    client.list_harness_releases()
+    client.create_hosting("demo", "probe", "create")
+    client.publish_hosting_revision("host", 1, "second", "publish")
+    client.control_hosting("host", 2, "rollback", "rollback", revision=1)
+    client.get_hosting("host")
+    client.get_computer_control()
+    client.create_managed_computer("key", workspace_id="w")
+    client.provision_computer_hosting("a/b", 1, "release")
+    client.control_managed_computer("a/b", 3, "sleep")
+    client.create_computer_access("a/b", "port", port=8080)
+    client.publish_computer_app("a/b", 0, 1, "server.js")
+    client.unpublish_computer_app("a/b", 1)
+    client.get_computer_app_logs("a/b")
+    client.rollback_computer_app("a/b", 4, 1)
+    client.bind_computer_domain("a/b", 5, "site.test")
+    client.verify_computer_domain("a/b", 5, "site.test")
+    client.remove_computer_domain("a/b", 5, "site.test")
+    assert calls[4][2]['params'] == calls[5][2]['params'] == {'limit': 100}
+    assert [c[0] for c in calls[14:17]] == ["PUT", "POST", "DELETE"]
+    assert calls[14][1] == "/api/cloud/computers/a%2Fb/app/domain"
+    client.publish_computer_app("a/b", 5, 2, env={"API_TOKEN": None})
+    assert calls[-1][2]["json"]["env"] == {"API_TOKEN": None}
+    client.create_managed_computer("new", name="Static", template="static", launch=True)
+    client.provision_computer_runtime("a/b")
+    client.control_computer_agent("a/b", 2, "start")
+    client.enable_project_agent("a/b", 4)
+    client.send_project_turn("a/b", "turn", "draft", 4)
+    client.list_project_turns("a/b", "previous")
+    client.cancel_project_turn("a/b", "t/x")
+    client.list_project_rooms()
+    client.list_project_triggers("a/b")
+    client.create_project_trigger("a/b", {"kind": "webhook", "prompt": "draft"})
+    client.change_project_trigger("a/b", "t/x", 2, "pause")
+    client.delegate_project_message("a/b", "t/x", "m", "test")
+    client.fire_project_webhook("t/x", "fixture", "evt")
+    client.list_application_grants("a/b")
+    client.approve_application_grant("a/b", "challenge")
+    client.get_application_session("proof")
+    client.send_application_turn("proof", "receipt", "draft", 3)
+    client.cancel_application_turn("proof", "t/x")
+    client.disconnect_application("proof")
+    client.revoke_application_grant("a/b", "g/h")
+    assert calls[33][2]["headers"]["Authorization"] == "Bearer application_proof"
+    assert calls[35][1].endswith("/applications/turns/t%2Fx/cancel")
+    assert calls[37][1].endswith("/a%2Fb/applications/g%2Fh")
+    assert calls[28][1].endswith("/triggers/t%2Fx")
+    assert calls[29][1].endswith("/triggers/t%2Fx/messages")
+    assert calls[30][2]["headers"] == {"Idempotency-Key": "evt", "Authorization": "Bearer fixture"}
+    assert calls[21][:2] == ("PUT", "/api/cloud/computers/a%2Fb/agent")
+    assert calls[22][2]["json"] == {"revision": 4, "text": "draft", "clientId": "turn"}
+    assert calls[23][2]["params"] == {"before": "previous"}
+    assert calls[24][1] == "/api/cloud/computers/a%2Fb/turns/t%2Fx/cancel"
+    assert calls[18][2]["json"] == {"name": "Static", "template": "static", "launch": True}
+    assert calls[19][:2] == ("PUT", "/api/cloud/computers/a%2Fb/runtime")
+    assert calls[20][:2] == ("POST", "/api/cloud/computers/a%2Fb/agent/actions")
+    assert calls[12][:2] == ("GET", "/api/cloud/computers/a%2Fb/app/logs")
+    assert calls[13][2]["json"] == {"generation": 4, "rollbackTo": 1}
+    assert calls[10][:2] == ("PUT", "/api/cloud/computers/a%2Fb/app")
+    assert calls[11][:2] == ("DELETE", "/api/cloud/computers/a%2Fb/app")
+    assert calls[9][:2] == ("POST", "/api/cloud/computers/a%2Fb/access")
+    assert calls[9][2]["json"] == {"mode": "port", "port": 8080}
+    assert calls[8][:2] == ("POST", "/api/cloud/computers/a%2Fb/actions")
+    assert calls[8][2]["json"] == {"generation": 3, "action": "sleep"}
+    assert calls[5][1] == "/api/cloud/computers"
+    assert calls[6][2]["headers"]["Idempotency-Key"] == "key"
+    assert calls[7][:2] == ("PUT", "/api/cloud/computers/a%2Fb/hosting")
+    assert calls[0][1] == "/api/cloud/hostings/releases"
+    assert calls[2][2]["headers"]["Idempotency-Key"] == "publish"
+    assert calls[3][2]["json"] == {"generation": 2, "action": "rollback", "revision": 1}
+    assert calls[4][1] == "/api/cloud/hostings/host"
+
+
+def test_file_tokens_require_the_exact_origin(monkeypatch):
+    import httpx
+    seen = []
+
+    def download(url, **kwargs):
+        seen.append(kwargs["headers"])
+        return httpx.Response(200, content=b"x", request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx, "get", download)
+    with ShadowClient("https://files.test", "one") as client:
+        for url in ("https://files.test.example/image", "https://files.test:444/image", "http://files.test/image"):
+            client.download_file(url)
+        client.download_file("/image")
+    assert seen == [None, None, None, {"Authorization": "Bearer one"}]
+
+
+def test_account_errors_share_the_http_status_and_application_code():
+    import httpx
+    import pytest
+    from shadowob_sdk import ShadowPlatformClient, ShadowRequestError
+
+    def expired(request):
+        return httpx.Response(401, json={"code": "EXPIRED"})
+
+    with ShadowPlatformClient("https://account.test", transport=httpx.MockTransport(expired)) as client:
+        with pytest.raises(httpx.HTTPStatusError) as caught:
+            client.me()
+        assert isinstance(caught.value, ShadowRequestError)
+        assert (caught.value.status, caught.value.code) == (401, "EXPIRED")
+
+
+def test_account_rate_limit_is_surfaced_without_resending():
+    import httpx
+    import pytest
+    from shadowob_sdk import ShadowPlatformClient, ShadowRequestError
+
+    for header, expected in [("42", 42), ("-2", None), ("120seconds", None), ("9999999999", None)]:
+        calls = []
+
+        def throttled(request):
+            calls.append(request.method)
+            return httpx.Response(429, headers={"Retry-After": header}, json={"code": "RATE_LIMITED"})
+
+        with ShadowPlatformClient("https://account.test", transport=httpx.MockTransport(throttled)) as client:
+            with pytest.raises(ShadowRequestError) as caught:
+                client.business.get_wallet()
+            assert (caught.value.status, caught.value.code) == (429, "RATE_LIMITED")
+            assert caught.value.retry_after_seconds == expected
+            assert calls == ["GET"]

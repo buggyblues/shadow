@@ -1,0 +1,50 @@
+{
+    "test": "studio-picker",
+    "transport": "fastify.inject",
+    "identity": "fixture",
+    "studioDataHost": true,
+    "fullComposer": true,
+    "invalidHostHidden": true,
+    "liveCloud": true,
+    "nonEditorDenied": true,
+    "writeDenied": true,
+    "widths": [
+        {
+            "width": 320,
+            "firstListMs": 2427,
+            "hostCommand": true,
+            "automatic": true,
+            "manual": true,
+            "readOnlyTask": true,
+            "requiresExplicitAttachment": true,
+            "reopened": true,
+            "unbind": true,
+            "fits": true
+        },
+        {
+            "width": 412,
+            "firstListMs": 2173,
+            "hostCommand": true,
+            "automatic": true,
+            "manual": true,
+            "readOnlyTask": true,
+            "requiresExplicitAttachment": true,
+            "reopened": true,
+            "unbind": true,
+            "fits": true
+        },
+        {
+            "width": 920,
+            "firstListMs": 2374,
+            "hostCommand": true,
+            "automatic": true,
+            "manual": true,
+            "readOnlyTask": true,
+            "requiresExplicitAttachment": true,
+            "reopened": true,
+            "unbind": true,
+            "fits": true
+        }
+    ],
+    "bindOnly": true
+}

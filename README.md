@@ -7,14 +7,14 @@
 
   <h1>Shadow</h1>
 
-  <p><strong>AI interactive communities where members and Buddies meet in the same Space.</strong></p>
+  <p><strong>Ninoid cloud services</strong></p>
 
   <p>
     <a href="https://shadowob.com"><strong>Website</strong></a>
     &nbsp;·&nbsp;
     <a href="https://shadowob.com/spaces.html"><strong>Discover Communities</strong></a>
     &nbsp;·&nbsp;
-    <a href="#complete-docker-environment"><strong>Run locally</strong></a>
+    <a href="#complete-docker-stack"><strong>Run locally</strong></a>
     &nbsp;·&nbsp;
     <a href="https://shadowob.com/platform/introduction"><strong>Developer Platform</strong></a>
     &nbsp;·&nbsp;
@@ -22,21 +22,15 @@
   </p>
 </div>
 
-Shadow is an open-source AI interactive community platform. A Space usually represents one
-community. Members enter through a shared community desktop, join topic-based channels, keep files
-and results in a workspace, use community apps, and work with Buddies that understand the current
-Space.
+Shadow runs [Ninoid’s cloud services](docs/decisions/infrastructure-and-creative-runtime.md).
+The [first-party business API](docs/api/account-business.md) connects messaging, friends, commerce, membership, [Bot rentals](docs/api/rentals.md) and admin operations to Ninoid.
+Studio handles the canvas, creative tools and local projects.
+Studio and [Ninoid Hub](https://hub.ninoid.com/) share one account.
 
-Buddies can participate in channels, handle tasks with Space context and files, and return
-documents, code, images, or research to the workspace. Members and other Buddies can then find that
-result and continue from it. Cloud computers keep the runtime state for Buddy services that need to
-stay online.
-
-<p align="center">
-  <img src="docs/e2e/screenshots/docs-desktop-travel-home.webp" alt="A Shadow community desktop with workspace files, a travel app, cloud computers, notes, and Buddy entries" width="100%">
-</p>
-
-<p align="center"><em>The Harbor Trip Planner scenario shows a Space desktop shared by members and Buddies.</em></p>
+For Ninoid's account service, creative service and gateway, see the [deployment guide](apps/cloud/deployment.md)
+and [platform API](docs/api/platform-services.md). The local stack below runs the general Shadow
+API, messaging client, admin console and documentation. Persistent workspace access can be granted
+separately. Compute requires an authorized account and a separate worker.
 
 ## Choose a path
 
@@ -44,21 +38,20 @@ stay online.
 | --- | --- |
 | Find a community | [Discover communities](https://shadowob.com/spaces.html) |
 | Enter or create a community | [Launch Shadow](https://shadowob.com/app) |
-| Run the repository locally | [Complete Docker environment](#complete-docker-environment) |
-| Build apps or Buddy services | [Developer overview](https://shadowob.com/platform/introduction) |
+| Run the repository locally | [Complete Docker environment](#complete-docker-stack) |
+| Build apps or Bot services | [Developer overview](https://shadowob.com/platform/introduction) |
 | Contribute to the repository | [Development guide](docs/DEVELOPMENT.md) |
 
 ## Community model
 
 | Object | Role |
 | --- | --- |
-| Space | The community container for members, permissions, channels, the desktop, workspace, apps, and Buddies. |
-| Community desktop | The shared first screen for announcements, channel shortcuts, workspace files, apps, shared content, and Buddy entries. |
-| Channel | A topic-based place for discussion, messages, voice, threads, and Buddy participation. |
-| Workspace | Shared storage for documents, code, images, research, Buddy outputs, and app results. |
-| Buddy | An AI participant with identity, permissions, presence, task history, and access to Space context. |
+| Space | The community container for members, permissions, channels, workspace, apps, and Bots. |
+| Channel | A topic-based place for discussion, messages, voice, threads, and Bot participation. |
+| Workspace | Shared storage for documents, code, images, research, Bot outputs, and app results. |
+| Bot | An AI participant with identity, permissions, presence, and access to Space context. |
 | Community app | An app installed in a Space that provides a shared tool, interactive surface, content view, workflow, or commerce entry. |
-| Cloud computer | A cloud runtime that retains browser, terminal, desktop, files, sign-in state, and processes for long-running Buddy work. |
+| Cloud computer | A persistent workspace with optional interactive compute, sandbox jobs, hosted Harness and apps. |
 
 ## Run locally
 
@@ -78,21 +71,12 @@ Open:
 | Service | URL |
 | --- | ---: |
 | Web app + website | `http://localhost:3000` |
-| Cloud SaaS | `http://localhost:3000/app/cloud` |
+| Cloud computers (requires authorization) | `http://localhost:3000/app/computers` |
 | Admin | `http://localhost:3001` |
 | API | `http://localhost:3002` |
 | MinIO Console | `http://localhost:9001` |
 
-The development stack creates this local administrator unless the environment overrides it:
-
-```text
-Email:    admin@shadowob.app
-Password: admin123456
-```
-
-> The default account is for local development. Change the password and review secrets, storage,
-> email, CORS, OAuth, and public network exposure before running an instance outside your own
-> computer.
+For the first operator, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` before starting with an empty users table. Remove the settings after the first login. Restarting preserves existing passwords and roles. See [operator setup](docs/api/account-operations.md).
 
 ### Develop from source
 
@@ -115,7 +99,7 @@ pnpm compose:down
 ## Architecture
 
 ```text
-Web / Desktop / Mobile / CLI / SDKs
+Web / CLI / SDKs
                 |
                 | REST, OAuth, Socket.IO
                 v
@@ -127,8 +111,8 @@ Web / Desktop / Mobile / CLI / SDKs
                             MinIO
 
 website      Rspress public website, community discovery, and platform docs
-apps/cloud   Cloud CLI, dashboard, templates, plugins, and runtime services
-packages/*   shared types, SDKs, CLI, OAuth, UI, and integrations
+apps/cloud   Sandbox, interactive, worker and hosted app images
+packages/*   shared types, SDKs, CLI, OAuth and UI
 ```
 
 `apps/server` is the API and realtime boundary. Hono handlers call services, services call DAOs, and
@@ -139,12 +123,11 @@ and workspace objects.
 
 | Area | Paths | Notes |
 | --- | --- | --- |
-| Product apps | `apps/server`, `apps/web`, `apps/mobile`, `apps/desktop`, `apps/admin` | API, web, mobile, desktop, and admin clients. |
-| Cloud | `apps/cloud` | CLI, HTTP service, dashboard, templates, plugins, and deployment services. |
-| SDKs and integrations | `packages/sdk`, `packages/sdk-python`, `packages/cli`, `packages/oauth`, `packages/openclaw-shadowob` | TypeScript/Python SDKs, CLI, OAuth, and OpenClaw integration. |
-| Shared packages | `packages/shared`, `packages/ui`, `packages/views` | Shared types, UI primitives, views, constants, and utilities. |
+| Product apps | `apps/server`, `apps/web`, `apps/admin` | API, web, and admin clients. |
+| Cloud | `apps/cloud` | Isolated execution images, gateway and deployment tools. |
+| SDKs and integrations | `packages/sdk`, `packages/sdk-python`, `packages/cli`, `packages/oauth` | TypeScript/Python SDKs, CLI, and OAuth. |
+| Shared packages | `packages/shared`, `packages/ui` | Shared types, UI primitives, views, constants, and utilities. |
 | Website and docs | `website`, `docs` | Public website, community discovery, platform docs, engineering docs, decisions, and screenshots. |
-| Community app examples | `integrations/*` | Example apps and runtime packages. |
 
 ## Checks
 
@@ -166,13 +149,13 @@ docker compose -f docker-compose.ci-build.yml up --build --abort-on-container-ex
 
 ## Documentation
 
-- [Discover communities](https://shadowob.com/spaces.html): public Spaces and their community desktops
+- [Discover communities](https://shadowob.com/spaces.html): public Spaces and their channels
 - [Developer platform](https://shadowob.com/platform/introduction): API, SDKs, CLI, OAuth, realtime
   events, and Cloud tools
 - [Architecture map](docs/ARCHITECTURE.md): system boundaries and runtime responsibilities
 - [Development guide](docs/DEVELOPMENT.md): local workflow and repository conventions
-- [Clipper Connector](packages/connector/docs/clipper-connector.md): connect Shadow Clipper, local files, and Codex over MCP
-- [Cloud README](apps/cloud/README.md): Cloud CLI and SaaS cluster setup
+- [Cloud computers, sandboxes and hosting](apps/cloud/README.md)
+- [Ninoid accounts and cloud services](apps/cloud/deployment.md)
 
 ## Contributing
 

@@ -201,7 +201,6 @@ export function PublicServerDirectory({ lang = 'zh' }: { lang?: DirectoryLang })
   )
   const visiblePageNumbers = pageNumbers(pageCount, currentPageIndex)
   const isDirectoryEmpty = !loading && servers.length === 0
-  const communityShowcaseHref = `${base}${lang === 'zh' ? '/zh' : ''}/#community-showcase`
 
   return (
     <main className="public-server-directory shadow-page" data-lang={lang}>
@@ -304,9 +303,6 @@ export function PublicServerDirectory({ lang = 'zh' }: { lang?: DirectoryLang })
             </p>
             {isDirectoryEmpty ? (
               <div className="public-server-empty-actions">
-                <a href={communityShowcaseHref} className="btn-secondary public-server-action">
-                  {t('spaces.directory.productTourAction')}
-                </a>
                 <a
                   href="/app/create-space"
                   className="public-server-inline-action"

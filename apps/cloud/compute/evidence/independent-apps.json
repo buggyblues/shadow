@@ -1,0 +1,298 @@
+{
+  "date": "2026-12-27",
+  "scope": "RFC 0002 section 25.51 — one isolated development tenant on a shared VM, synthetic identities, no production traffic",
+  "host": {
+    "os": "Linux",
+    "vCPU": 2,
+    "ramMiB": 3660,
+    "existingContainers": 6,
+    "runtime": "runc",
+    "guest": [
+      "static",
+      "Node.js"
+    ],
+    "quota": {
+      "maxConcurrentUnits": 6,
+      "onlineApps": 5,
+      "spareForReplacement": 1
+    },
+    "cgroupPerApp": {
+      "cpuMax": "25000 100000",
+      "memoryMax": 134217728,
+      "pidsMax": 140
+    },
+    "checked": [
+      "1000:1000",
+      "no new privileges",
+      "cap drop ALL",
+      "network none",
+      "read only root",
+      "no writable bind mount"
+    ]
+  },
+  "lifecycle": {
+    "rustSnapshotPairMs": 942,
+    "accountConcurrentPublishMs": 1804,
+    "updateMs": 1073,
+    "failedCandidateOldVersionReads": 5,
+    "ok": [
+      "replay",
+      "stale request rejected",
+      "rollback creates new version",
+      "restart",
+      "delete after stop",
+      "new ID after name reuse",
+      "deleted origin unavailable",
+      "separate sources and credentials",
+      "survives source deletion in Compute API",
+      "private visit isolation",
+      "project member removed",
+      "account session revoked",
+      "unrelated actor denied",
+      "public then private",
+      "cross-origin write denied",
+      "environment rotation then removal",
+      "guest response cookie and CORS headers discarded",
+      "private logs withheld"
+    ]
+  },
+  "simultaneousUpdates": {
+    "initial": 2,
+    "concurrentCreates": 4,
+    "admitted": 3,
+    "rejected429": 1,
+    "updates": 3,
+    "elapsedMs": 28470,
+    "allFiveApps": {
+      "responses": 785,
+      "status200": 785
+    }
+  },
+  "crash": {
+    "recoveredMs": [
+      2376,
+      2967,
+      2893
+    ],
+    "fourthExitOfflineMs": 7146,
+    "otherApp": {
+      "responses": 78,
+      "status200": 78
+    },
+    "manualStart": true,
+    "oldVisitRejected": true,
+    "restoredConfigurationCheckedByDigest": true
+  },
+  "measurement": {
+    "source": "Server-local HTTP via Unix sockets, through real account and edge, PostgreSQL, TLS compute controller, node and containers. Excludes WAN and browser.",
+    "quantiles": "ms, nearest rank over successful responses within each round, in p50/p95/p99 order",
+    "baseline": "2 clients x 64 static GET, 45 ms after each response",
+    "load": "same static clients plus 14 clients x 2 Node GET, 90 ms between requests. 5 clients allocate 12 MiB and loop for 650 ms wall time per call, 9 wait 850 ms.",
+    "sampling": "100 ms cgroup v2. CPU is average usage over loaded window. Throttling counts controller periods, memory is maximum sample, not allocation limit.",
+    "nodeAdmissionPerRound": {
+      "200": 16,
+      "429": 12
+    },
+    "staticLoadedPerRound": {
+      "200": 128
+    },
+    "nodeMaxSampledTasks": 13,
+    "staticMaxSampledTasks": 7,
+    "nodeAndStaticOomKills": 0,
+    "staticThrottledPeriods": 0,
+    "followup": "First two rounds sampled immediately. Round 2 had a 503 after load, recovered before recheck. No recovery duration known. For rounds 3-7 followupPairMs includes a static request then a Node request, both 200 on first attempt. Both cgroup IDs were compared in these five rounds only.",
+    "earlierBuilds": "Miss-count based liveness restarted a busy service. Replaced by monotonic last-success time plus a distinct readiness check. Earlier build results excluded."
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "staticBaselineMs": [
+        19.2,
+        25.9,
+        30.4
+      ],
+      "staticLoadedMs": [
+        19.7,
+        39.5,
+        238.5
+      ],
+      "nodeLoadedMs": [
+        3388.6,
+        4958.4,
+        4958.4
+      ],
+      "nodeMilliCpu": 217.59,
+      "nodePeakMiB": 90.8,
+      "nodeThrottled": 70,
+      "staticMilliCpu": 6.87,
+      "staticPeakMiB": 1.7,
+      "followupNodeStatus": 200,
+      "followupPairMs": null,
+      "cgroupsUnchanged": null
+    },
+    {
+      "round": 2,
+      "staticBaselineMs": [
+        22.3,
+        42.4,
+        68.6
+      ],
+      "staticLoadedMs": [
+        21.8,
+        42.9,
+        102.4
+      ],
+      "nodeLoadedMs": [
+        3407.4,
+        4953.7,
+        4953.7
+      ],
+      "nodeMilliCpu": 220.06,
+      "nodePeakMiB": 103.2,
+      "nodeThrottled": 70,
+      "staticMilliCpu": 6.75,
+      "staticPeakMiB": 1.7,
+      "followupNodeStatus": 503,
+      "followupPairMs": null,
+      "cgroupsUnchanged": null
+    },
+    {
+      "round": 3,
+      "staticBaselineMs": [
+        20.7,
+        38.8,
+        59.5
+      ],
+      "staticLoadedMs": [
+        21.6,
+        46.4,
+        70.7
+      ],
+      "nodeLoadedMs": [
+        3399.4,
+        4927.5,
+        4927.5
+      ],
+      "nodeMilliCpu": 220.01,
+      "nodePeakMiB": 115.8,
+      "nodeThrottled": 70,
+      "staticMilliCpu": 6.98,
+      "staticPeakMiB": 1.7,
+      "followupNodeStatus": 200,
+      "followupPairMs": 38,
+      "cgroupsUnchanged": true
+    },
+    {
+      "round": 4,
+      "staticBaselineMs": [
+        20.1,
+        30.8,
+        48.5
+      ],
+      "staticLoadedMs": [
+        23.1,
+        55.4,
+        66.6
+      ],
+      "nodeLoadedMs": [
+        3409.5,
+        4943.2,
+        4943.2
+      ],
+      "nodeMilliCpu": 219.47,
+      "nodePeakMiB": 116.1,
+      "nodeThrottled": 70,
+      "staticMilliCpu": 8.07,
+      "staticPeakMiB": 1.7,
+      "followupNodeStatus": 200,
+      "followupPairMs": 34,
+      "cgroupsUnchanged": true
+    },
+    {
+      "round": 5,
+      "staticBaselineMs": [
+        19.2,
+        30.2,
+        40.1
+      ],
+      "staticLoadedMs": [
+        18.6,
+        35,
+        84.1
+      ],
+      "nodeLoadedMs": [
+        3402.3,
+        4971.4,
+        4971.4
+      ],
+      "nodeMilliCpu": 217.21,
+      "nodePeakMiB": 104.1,
+      "nodeThrottled": 70,
+      "staticMilliCpu": 7.45,
+      "staticPeakMiB": 1.7,
+      "followupNodeStatus": 200,
+      "followupPairMs": 44,
+      "cgroupsUnchanged": true
+    },
+    {
+      "round": 6,
+      "staticBaselineMs": [
+        19.9,
+        27.8,
+        42.4
+      ],
+      "staticLoadedMs": [
+        18.3,
+        38.6,
+        72.5
+      ],
+      "nodeLoadedMs": [
+        2706.5,
+        4177.7,
+        4177.7
+      ],
+      "nodeMilliCpu": 213.4,
+      "nodePeakMiB": 103.9,
+      "nodeThrottled": 55,
+      "staticMilliCpu": 8.85,
+      "staticPeakMiB": 1.9,
+      "followupNodeStatus": 200,
+      "followupPairMs": 30,
+      "cgroupsUnchanged": true
+    },
+    {
+      "round": 7,
+      "staticBaselineMs": [
+        18.7,
+        32.4,
+        43.1
+      ],
+      "staticLoadedMs": [
+        20,
+        37.4,
+        95.8
+      ],
+      "nodeLoadedMs": [
+        3413.2,
+        4232.2,
+        4232.2
+      ],
+      "nodeMilliCpu": 220.63,
+      "nodePeakMiB": 103.9,
+      "nodeThrottled": 70,
+      "staticMilliCpu": 6.99,
+      "staticPeakMiB": 1.7,
+      "followupNodeStatus": 200,
+      "followupPairMs": 54,
+      "cgroupsUnchanged": true
+    }
+  ],
+  "exclusions": [
+    "multi-host failover",
+    "gVisor on this host",
+    "external DNS and HTTPS termination",
+    "public-network performance",
+    "capacity beyond the configured quota",
+    "production account login"
+  ]
+}

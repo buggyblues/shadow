@@ -1,3 +1,4 @@
+import { checkoutInput, checkoutOptions, type PurchaseOptions } from '../utils/checkout.js'
 import { Command } from 'commander'
 import { getClient } from '../utils/client.js'
 import { output, outputError } from '../utils/output.js'
@@ -110,9 +111,9 @@ export function createShopCommand(): Command {
   products
     .command('list')
     .description('List products')
-    .argument('<server-id>', 'Server ID')
+    .argument('<shop-id>', 'Shop ID')
     .option('--category-id <id>', 'Filter by category')
-    .option('--status <status>', 'Filter by status')
+    .option('--status <status>', 'Filter by active, draft, archived or all')
     .option('--keyword <keyword>', 'Search keyword')
     .option('--limit <n>', 'Maximum products')
     .option('--offset <n>', 'Offset')
@@ -120,7 +121,7 @@ export function createShopCommand(): Command {
     .option('--json', 'Output as JSON')
     .action(
       async (
-        serverId: string,
+        shopId: string,
         options: {
           categoryId?: string
           status?: string
@@ -133,7 +134,7 @@ export function createShopCommand(): Command {
       ) => {
         try {
           const client = await getClient(options.profile)
-          const products = await client.listProducts(serverId, {
+          const products = await client.listProducts(shopId, {
             categoryId: options.categoryId,
             status: options.status,
             keyword: options.keyword,
@@ -151,70 +152,26 @@ export function createShopCommand(): Command {
     )
 
   products
-    .command('list-by-shop')
-    .description('List products by shop ID')
-    .argument('<shop-id>', 'Shop ID')
-    .option('--keyword <keyword>', 'Search keyword')
-    .option('--limit <n>', 'Maximum products')
-    .option('--offset <n>', 'Offset')
-    .option('--profile <name>', 'Profile to use')
-    .option('--json', 'Output as JSON')
-    .action(
-      async (
-        shopId: string,
-        options: {
-          keyword?: string
-          limit?: string
-          offset?: string
-          profile?: string
-          json?: boolean
-        },
-      ) => {
-        try {
-          const client = await getClient(options.profile)
-          const result = await client.listShopProducts(shopId, {
-            keyword: options.keyword,
-            limit: parseOptionalNumber(options.limit, '--limit'),
-            offset: options.offset ? Number.parseInt(options.offset, 10) : undefined,
-          })
-          output(result, { json: options.json })
-        } catch (error) {
-          outputError(error instanceof Error ? error.message : String(error), {
-            json: options.json,
-          })
-          process.exit(1)
-        }
-      },
-    )
-
-  products
     .command('get')
     .description('Get product details')
-    .argument('<server-id>', 'Server ID')
     .argument('<product-id>', 'Product ID')
     .option('--profile <name>', 'Profile to use')
     .option('--json', 'Output as JSON')
-    .action(
-      async (
-        serverId: string,
-        productId: string,
-        options: { profile?: string; json?: boolean },
-      ) => {
-        try {
-          const client = await getClient(options.profile)
-          const product = await client.getProduct(serverId, productId)
-          output(product, { json: options.json })
-        } catch (error) {
-          outputError(error instanceof Error ? error.message : String(error), {
-            json: options.json,
-          })
-          process.exit(1)
-        }
-      },
-    )
+    .action(async (productId: string, options: { profile?: string; json?: boolean }) => {
+      try {
+        const client = await getClient(options.profile)
+        const product = await client.getProduct(productId)
+        output(product, { json: options.json })
+      } catch (error) {
+        outputError(error instanceof Error ? error.message : String(error), {
+          json: options.json,
+        })
+        process.exit(1)
+      }
+    })
 
   products
-    .command('create-by-shop')
+    .command('create')
     .description('Create a product by shop ID using a JSON payload')
     .argument('<shop-id>', 'Shop ID')
     .requiredOption('--data <json>', 'Product JSON payload')
@@ -223,7 +180,7 @@ export function createShopCommand(): Command {
     .action(async (shopId: string, options: { data: string; profile?: string; json?: boolean }) => {
       try {
         const client = await getClient(options.profile)
-        output(await client.createShopProduct(shopId, parseJsonObject(options.data, '--data')), {
+        output(await client.createProduct(shopId, parseJsonObject(options.data, '--data')), {
           json: options.json,
         })
       } catch (error) {
@@ -235,7 +192,7 @@ export function createShopCommand(): Command {
     })
 
   products
-    .command('update-by-shop')
+    .command('update')
     .description('Update a product by shop ID using a JSON payload')
     .argument('<shop-id>', 'Shop ID')
     .argument('<product-id>', 'Product ID')
@@ -251,11 +208,7 @@ export function createShopCommand(): Command {
         try {
           const client = await getClient(options.profile)
           output(
-            await client.updateShopProduct(
-              shopId,
-              productId,
-              parseJsonObject(options.data, '--data'),
-            ),
+            await client.updateProduct(shopId, productId, parseJsonObject(options.data, '--data')),
             { json: options.json },
           )
         } catch (error) {
@@ -267,30 +220,23 @@ export function createShopCommand(): Command {
       },
     )
 
-  products
-    .command('purchase')
+  checkoutOptions(products.command('purchase'))
     .description('Purchase a product by shop ID')
     .argument('<shop-id>', 'Shop ID')
     .argument('<product-id>', 'Product ID')
-    .option('--sku-id <id>', 'SKU ID')
-    .requiredOption('--idempotency-key <key>', 'Idempotency key')
     .option('--profile <name>', 'Profile to use')
     .option('--json', 'Output as JSON')
     .action(
       async (
         shopId: string,
         productId: string,
-        options: { skuId?: string; idempotencyKey: string; profile?: string; json?: boolean },
+        options: PurchaseOptions & { profile?: string; json?: boolean },
       ) => {
         try {
           const client = await getClient(options.profile)
-          output(
-            await client.purchaseShopProduct(shopId, productId, {
-              skuId: options.skuId,
-              idempotencyKey: options.idempotencyKey,
-            }),
-            { json: options.json },
-          )
+          output(await client.buyProduct(shopId, productId, checkoutInput(options)), {
+            json: options.json,
+          })
         } catch (error) {
           outputError(error instanceof Error ? error.message : String(error), {
             json: options.json,
@@ -340,7 +286,7 @@ export function createShopCommand(): Command {
     .requiredOption('--product-id <id>', 'Product ID')
     .option('--allowed-surfaces <list>', 'Comma-separated surfaces, e.g. channel,dm')
     .option('--price-override <amount>', 'Price override')
-    .option('--seller-buddy-user-id <id>', 'Seller Buddy user ID')
+    .option('--seller-bot-user-id <id>', 'Seller Bot user ID')
     .option('--status <status>', 'Offer status')
     .option('--metadata <json>', 'Metadata JSON object')
     .option('--profile <name>', 'Profile to use')
@@ -352,7 +298,7 @@ export function createShopCommand(): Command {
           productId: string
           allowedSurfaces?: string
           priceOverride?: string
-          sellerBuddyUserId?: string
+          sellerBotUserId?: string
           status?: 'draft' | 'active' | 'paused' | 'archived'
           metadata?: string
           profile?: string
@@ -370,7 +316,7 @@ export function createShopCommand(): Command {
                   >)
                 : undefined,
               priceOverride: options.priceOverride ? Number(options.priceOverride) : undefined,
-              sellerBuddyUserId: options.sellerBuddyUserId,
+              sellerBotUserId: options.sellerBotUserId,
               status: options.status,
               metadata: options.metadata
                 ? parseJsonObject(options.metadata, '--metadata')
@@ -397,7 +343,7 @@ export function createShopCommand(): Command {
     .requiredOption('--resource-id <id>', 'Resource ID')
     .option('--kind <kind>', 'Deliverable kind')
     .option('--resource-type <type>', 'Resource type')
-    .option('--sender-buddy-user-id <id>', 'Sender Buddy user ID')
+    .option('--sender-bot-user-id <id>', 'Sender Bot user ID')
     .option('--message-template-key <key>', 'Message template key')
     .option('--metadata <json>', 'Metadata JSON object')
     .option('--profile <name>', 'Profile to use')
@@ -416,7 +362,7 @@ export function createShopCommand(): Command {
             | 'community_asset'
             | 'currency'
           resourceType?: string
-          senderBuddyUserId?: string
+          senderBotUserId?: string
           messageTemplateKey?: string
           metadata?: string
           profile?: string
@@ -430,7 +376,7 @@ export function createShopCommand(): Command {
               resourceId: options.resourceId,
               kind: options.kind,
               resourceType: options.resourceType,
-              senderBuddyUserId: options.senderBuddyUserId,
+              senderBotUserId: options.senderBotUserId,
               messageTemplateKey: options.messageTemplateKey,
               metadata: options.metadata
                 ? parseJsonObject(options.metadata, '--metadata')
@@ -600,13 +546,15 @@ export function createShopCommand(): Command {
   orders
     .command('list')
     .description('List orders')
-    .argument('<server-id>', 'Server ID')
+    .option('--shop-id <id>', 'List sales for a shop you manage')
     .option('--profile <name>', 'Profile to use')
     .option('--json', 'Output as JSON')
-    .action(async (serverId: string, options: { profile?: string; json?: boolean }) => {
+    .action(async (options: { shopId?: string; profile?: string; json?: boolean }) => {
       try {
         const client = await getClient(options.profile)
-        const orders = await client.listOrders(serverId)
+        const orders = options.shopId
+          ? await client.listShopOrders(options.shopId)
+          : await client.listOrders()
         output(orders, { json: options.json })
       } catch (error) {
         outputError(error instanceof Error ? error.message : String(error), { json: options.json })
@@ -617,24 +565,21 @@ export function createShopCommand(): Command {
   orders
     .command('get')
     .description('Get order details')
-    .argument('<server-id>', 'Server ID')
     .argument('<order-id>', 'Order ID')
     .option('--profile <name>', 'Profile to use')
     .option('--json', 'Output as JSON')
-    .action(
-      async (serverId: string, orderId: string, options: { profile?: string; json?: boolean }) => {
-        try {
-          const client = await getClient(options.profile)
-          const order = await client.getOrder(serverId, orderId)
-          output(order, { json: options.json })
-        } catch (error) {
-          outputError(error instanceof Error ? error.message : String(error), {
-            json: options.json,
-          })
-          process.exit(1)
-        }
-      },
-    )
+    .action(async (orderId: string, options: { profile?: string; json?: boolean }) => {
+      try {
+        const client = await getClient(options.profile)
+        const order = await client.getOrder(orderId)
+        output(order, { json: options.json })
+      } catch (error) {
+        outputError(error instanceof Error ? error.message : String(error), {
+          json: options.json,
+        })
+        process.exit(1)
+      }
+    })
 
   // Wallet
   const wallet = shop.command('wallet').description('Wallet commands')

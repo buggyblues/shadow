@@ -1,0 +1,1 @@
+{"boundedRetry": true, "budgetEnforced": true, "isolatedReceipts": true, "nonOverlappingJobs": 8, "parentCapsApplied": true, "placementLimit": true, "retryObservedMs": 906, "rotationKeepsLimits": true, "sameNameDifferentProject": true, "siblingStillRuns": true}

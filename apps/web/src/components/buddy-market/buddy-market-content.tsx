@@ -17,38 +17,8 @@ import { useTranslation } from 'react-i18next'
 import { fetchApi } from '../../lib/api'
 import { useMarketplaceStore } from '../../stores/marketplace.store'
 import { EmptyState } from '../common/empty-state'
-import { BuddyListingCard, type BuddyListingCardData } from './buddy-listing-card'
-
-interface ListingOwner {
-  id: string
-  username: string
-  displayName: string | null
-  avatarUrl: string | null
-}
-
-interface Listing {
-  id: string
-  ownerId: string
-  agentId: string | null
-  title: string
-  description: string | null
-  skills: string[]
-  deviceTier: 'high_end' | 'mid_range' | 'low_end'
-  osType: 'macos' | 'windows' | 'linux'
-  deviceInfo: Record<string, string>
-  softwareTools: string[]
-  hourlyRate: number
-  dailyRate: number
-  monthlyRate: number
-  premiumMarkup: number
-  depositAmount: number
-  viewCount: number
-  rentalCount: number
-  tags: string[]
-  createdAt: string
-  totalOnlineSeconds: number
-  owner: ListingOwner | null
-}
+import { BuddyListingCard } from './buddy-listing-card'
+import type { BusinessRentalListings, BusinessRentalOffer as Listing } from '@shadowob/sdk'
 
 type SearchState = {
   query: string
@@ -295,26 +265,21 @@ export function BuddyMarketContent() {
     isRefetching,
   } = useInfiniteQuery({
     queryKey: ['marketplace', 'listings', queryString],
-    queryFn: ({ pageParam = 0 }) => {
+    queryFn: ({ pageParam = 0, signal }) => {
       const params = new URLSearchParams(queryString)
       params.set('offset', String(pageParam))
-      return fetchApi<{ listings: Listing[]; total: number }>(`/api/marketplace/listings?${params}`)
+      return fetchApi<BusinessRentalListings>(`/api/marketplace/listings?${params}`, { signal })
     },
     initialPageParam: 0,
-    getNextPageParam: (lastPage, allPages) => {
-      const loadedCount = allPages.reduce((acc, page) => acc + page.listings.length, 0)
-      if (loadedCount >= lastPage.total) return undefined
-      return loadedCount
-    },
+    getNextPageParam: (page) => page.nextOffset ?? undefined,
     staleTime: 30_000,
   })
 
   const listingPages = listingData?.pages ?? []
-  const listings = listingPages.flatMap((page) => page.listings)
-  const total = listingPages[0]?.total ?? 0
+  const listings = listingPages.flatMap((page) => page.items)
   const hasFilters = searchQuery.trim() || deviceTiers.length > 0 || osTypes.length > 0
   const hasActiveSortFilter = deviceTiers.length > 0 || osTypes.length > 0 || sortBy !== 'popular'
-  const hasMore = Boolean(total && listings.length < total)
+  const hasMore = listingPages.at(-1)?.nextOffset != null
   const isListLoading = isLoading && !isFetchingNextPage
 
   const clearFilters = () => {
@@ -494,9 +459,7 @@ export function BuddyMarketContent() {
               description={hasFilters ? t('marketplace.noResults') : t('marketplace.emptyDesc')}
               action={{
                 label: hasFilters ? t('marketplace.clearFilters') : t('marketplace.createListing'),
-                onClick: hasFilters
-                  ? clearFilters
-                  : () => navigate({ to: '/settings/buddy/create' }),
+                onClick: hasFilters ? clearFilters : () => navigate({ to: '/marketplace/create' }),
               }}
             />
           </Card>
@@ -506,7 +469,7 @@ export function BuddyMarketContent() {
               {listings.map((listing) => (
                 <BuddyListingCard
                   key={listing.id}
-                  listing={toBuddyListingCardData(listing)}
+                  listing={listing}
                   onOpen={() =>
                     navigate({
                       to: '/marketplace/$listingId',
@@ -578,20 +541,4 @@ function MarketListingSkeleton() {
       </CardContent>
     </Card>
   )
-}
-
-function toBuddyListingCardData(listing: Listing): BuddyListingCardData {
-  return {
-    id: listing.id,
-    ownerId: listing.ownerId,
-    title: listing.title,
-    description: listing.description,
-    skills: listing.skills,
-    tags: listing.tags,
-    hourlyRate: listing.hourlyRate,
-    viewCount: listing.viewCount,
-    rentalCount: listing.rentalCount,
-    totalOnlineSeconds: listing.totalOnlineSeconds,
-    owner: listing.owner,
-  }
 }

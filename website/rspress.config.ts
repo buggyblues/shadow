@@ -21,7 +21,7 @@ const SITE_URL = (
 const withSiteUrl = (pathName: string) => (SITE_URL ? `${SITE_URL}${pathName}` : pathName)
 const ABSOLUTE_SITE_IMAGE = withSiteUrl(SITE_IMAGE)
 const SITE_KEYWORDS =
-  'Shadow, AI community, community Space, community desktop, AI Buddy, Cloud computers, developer platform, community workspace'
+  'Shadow, AI community, community Space, group chat, AI Bot, Cloud computers, developer platform, community workspace'
 const THEME_BOOT_SCRIPT = `<script>(function(){try{window.RSPRESS_THEME='dark';window.MODERN_THEME='dark';localStorage.setItem('rspress-theme-appearance','dark');document.documentElement.classList.add('dark');document.documentElement.classList.remove('light');document.documentElement.style.colorScheme='dark';}catch(e){document.documentElement.classList.add('dark');document.documentElement.classList.remove('light');document.documentElement.style.colorScheme='dark';}})();</script>`
 const LANGUAGE_BOOT_SCRIPT = `<script>(function(){try{var base=${JSON.stringify(BASE)}.replace(/\\/$/,'');var root=base||'/';var path=window.location.pathname;var atRoot=path===root||path===(root==='/'?'/index.html':root+'/index.html');if(!atRoot)return;var stored=localStorage.getItem('shadow-lang');var preferred=stored||navigator.language||'';if(/^zh\\b|^zh-/i.test(preferred)){window.location.replace((base||'')+'/zh/');}}catch(e){}})();</script>`
 
@@ -60,11 +60,11 @@ const DEFAULT_SEO: Record<'en' | 'zh', SeoMeta> = {
   en: {
     title: 'Shadow - AI Interactive Community Platform',
     description:
-      'Discover AI communities where members, shared work, apps, and Buddies meet in one Space.',
+      'Discover AI communities where members, shared work, apps, and Bots meet in one Space.',
   },
   zh: {
     title: '虾豆 - AI 互动社区平台',
-    description: '发现 AI 互动社区，在同一个 Space 里认识成员、参与频道并和 Buddy 一起活动。',
+    description: '发现 AI 互动社区，在同一个 Space 里认识成员、参与频道并和 Bot 一起活动。',
   },
 }
 
@@ -74,12 +74,11 @@ const ROUTE_SEO: Record<'en' | 'zh', Record<string, SeoMeta>> = {
     '/spaces': {
       title: 'Public Communities - Shadow',
       description:
-        'Browse public Shadow communities, enter their shared desktops, and explore announcements, apps, shared content, and Buddy services.',
+        'Browse public Shadow communities, join their channels, and explore announcements, apps, shared content, and Bot services.',
     },
     '/download': {
-      title: 'Download Shadow Desktop - Shadow',
-      description:
-        'Download the Shadow desktop app to run local Buddies, connect model providers, and link them to your community Spaces.',
+      title: 'Shadow Desktop transition',
+      description: 'Use your existing Shadow account to access messages and Spaces on the web.',
     },
     '/apps/zen/privacy': {
       title: 'Zen Privacy Policy - Shadow',
@@ -107,9 +106,9 @@ const ROUTE_SEO: Record<'en' | 'zh', Record<string, SeoMeta>> = {
         'Get help organizing tabs, collecting sources, searching the library, and protecting local data.',
     },
     '/platform/cloud': {
-      title: 'Cloud Docs - Templates, Plugins, CLI, and Deployments',
+      title: 'Cloud services',
       description:
-        'Build deployable Buddy services with Cloud templates, official plugins, standalone CLI workflows, and Kubernetes-backed deployments.',
+        'Choose a persistent workspace, sandbox job, interactive computer, hosted Harness or application release.',
     },
     '/platform/api': {
       title: 'Shadow Platform API',
@@ -119,48 +118,33 @@ const ROUTE_SEO: Record<'en' | 'zh', Record<string, SeoMeta>> = {
     '/platform/introduction': {
       title: 'Developer Overview - Shadow',
       description:
-        'Start building with the Shadow API, TypeScript and Python SDKs, CLI, OAuth, realtime events, and Cloud tools.',
+        'Start building with the Shadow API, TypeScript and Python SDKs, CLI, OAuth, realtime events, and cloud services.',
     },
     '/platform/cloud-computers': {
-      title: 'Cloud Computer API - AI',
+      title: 'Cloud computer API',
       description:
-        'AI APIs for managing cloud computers, files, terminals, browsers, desktops, workspace mounts, Cloud Buddies, backups, and recovery.',
+        'Manage compute resources and request access to terminals, files, remote desktops and previews.',
     },
-    '/platform/cloud-saas': {
-      title: 'Cloud SaaS Deployment Runtime - Pause, Resume, Backup, and Restore',
+    '/platform/cloud-api': {
+      title: 'Cloud API reference',
       description:
-        'Manage running Cloud deployments: pause idle agent-sandboxes, resume on demand, create VolumeSnapshot and object backups, and restore state from backup.',
-    },
-    '/platform/cloud-cli': {
-      title: 'Cloud CLI - Validate and Deploy Templates',
-      description:
-        'Use the standalone Cloud CLI to validate templates, manage secrets, deploy to Kubernetes, and inspect runtime health.',
-    },
-    '/platform/cloud-templates': {
-      title: 'Official Cloud Templates',
-      description:
-        'Browse the official Cloud template catalog and learn how each template maps Spaces, channels, Buddies, skills, and plugins.',
-    },
-    '/platform/cloud-plugins': {
-      title: 'Official Cloud Plugins',
-      description:
-        'Configure official Cloud plugins for model providers, Shadow provisioning, Git agent packs, Google Workspace, SEO, browser automation, and more.',
+        'Workspace revisions, sandbox jobs, Harness releases and hosted application endpoints.',
     },
     '/platform/space-apps': {
       title: 'Build Shadow Community Apps',
       description:
-        'Create third-party Space Apps with iframe UI, Buddy-callable commands, file uploads, realtime events, OAuth binding, and commerce support.',
+        'Create third-party Space Apps with iframe UI, Bot-callable commands, file uploads, realtime events, OAuth binding, and commerce support.',
     },
   },
   zh: {
     '/': DEFAULT_SEO.zh,
     '/spaces': {
       title: '公开社区目录 - 虾豆',
-      description: '浏览公开虾豆社区，进入社区桌面查看公告、应用、共享内容和 Buddy 服务。',
+      description: '浏览公开虾豆社区，进入社区频道查看公告、应用、共享内容和 Bot 服务。',
     },
     '/download': {
-      title: '下载虾豆桌面端 - 虾豆',
-      description: '下载虾豆桌面端，在本机运行 Buddy、连接模型供应商，并关联到你的 Space。',
+      title: '虾豆桌面端迁移说明',
+      description: '用原账号登录网页版虾豆，继续访问消息和空间。',
     },
     '/apps/zen/privacy': {
       title: '禅心问佛隐私政策',
@@ -183,8 +167,8 @@ const ROUTE_SEO: Record<'en' | 'zh', Record<string, SeoMeta>> = {
       description: '查看整理标签页、持续采集、搜索资料库和保护本地数据的帮助信息。',
     },
     '/platform/cloud': {
-      title: '云文档 - 模版、插件、CLI 与部署',
-      description: '使用云模版、官方插件、独立 CLI 和 Kubernetes 部署，构建可运行的 Buddy 服务。',
+      title: '云端服务',
+      description: '了解持久工作区、沙盒任务、交互式云电脑、Harness 托管和应用发布的边界。',
     },
     '/platform/api': {
       title: '虾豆开放平台 API',
@@ -192,34 +176,20 @@ const ROUTE_SEO: Record<'en' | 'zh', Record<string, SeoMeta>> = {
     },
     '/platform/introduction': {
       title: '开发者概览 - 虾豆',
-      description: '从虾豆 API、TypeScript/Python SDK、CLI、OAuth、实时事件和 Cloud 工具开始开发。',
+      description: '从虾豆 API、TypeScript/Python SDK、CLI、OAuth、实时事件和云端服务开始开发。',
     },
     '/platform/cloud-computers': {
-      title: '云电脑 API - AI',
-      description: 'AI 分类中的云电脑 API：文件、终端、浏览器、桌面、Buddy、挂载、备份和恢复。',
+      title: '云电脑 API',
+      description: '创建云电脑、管理运行规格和生命周期，获取终端、文件、桌面和预览的访问票据。',
     },
-    '/platform/cloud-saas': {
-      title: '云 SaaS 部署运行时 - 暂停、恢复、备份和还原',
-      description:
-        '管理运行中的 Cloud 部署：暂停空闲 agent-sandbox、按需恢复、创建 VolumeSnapshot 和对象备份、从备份还原状态。',
-    },
-    '/platform/cloud-cli': {
-      title: '云 CLI - 校验和部署模版',
-      description: '使用独立 Cloud CLI 校验模版、管理密钥、部署到 Kubernetes，并查看运行状态。',
-    },
-    '/platform/cloud-templates': {
-      title: '云官方模版',
-      description: '浏览云官方模版目录，了解每个模版对应的 Space、频道、Buddy、技能和插件。',
-    },
-    '/platform/cloud-plugins': {
-      title: '云官方插件',
-      description:
-        '配置模型供应商、Shadow 资源编排、Git agent packs、Google Workspace、SEO、浏览器自动化等官方插件。',
+    '/platform/cloud-api': {
+      title: '云端 API 参考',
+      description: '工作区版本、沙盒任务、Harness 发行版和应用托管接口。',
     },
     '/platform/space-apps': {
       title: '开发虾豆社区应用',
       description:
-        '创建第三方 Space 应用，支持 iframe UI、Buddy 命令、文件上传、实时事件、OAuth 绑定和商业化。',
+        '创建第三方 Space 应用，支持 iframe UI、Bot 命令、文件上传、实时事件、OAuth 绑定和商业化。',
     },
   },
 }
@@ -392,8 +362,7 @@ export default defineConfig({
             {
               text: 'AI',
               items: [
-                { text: 'Agents', link: '/platform/agents' },
-                { text: 'Cloud Computers', link: '/platform/cloud-computers' },
+                { text: 'Bots', link: '/platform/bots' },
                 { text: 'Official Model Proxy', link: '/platform/model-proxy' },
               ],
             },
@@ -426,11 +395,8 @@ export default defineConfig({
               text: 'Cloud',
               items: [
                 { text: 'Cloud Overview', link: '/platform/cloud' },
+                { text: 'Cloud Computers', link: '/platform/cloud-computers' },
                 { text: 'Cloud API Reference', link: '/platform/cloud-api' },
-                { text: 'Cloud SaaS Runtime', link: '/platform/cloud-saas' },
-                { text: 'Cloud CLI', link: '/platform/cloud-cli' },
-                { text: 'Templates', link: '/platform/cloud-templates' },
-                { text: 'Plugins', link: '/platform/cloud-plugins' },
               ],
             },
           ],
@@ -479,8 +445,7 @@ export default defineConfig({
             {
               text: 'AI',
               items: [
-                { text: 'Agent', link: '/zh/platform/agents' },
-                { text: '云电脑', link: '/zh/platform/cloud-computers' },
+                { text: 'Bot', link: '/zh/platform/bots' },
                 { text: '官方模型代理', link: '/zh/platform/model-proxy' },
               ],
             },
@@ -513,11 +478,8 @@ export default defineConfig({
               text: '云',
               items: [
                 { text: '云概览', link: '/zh/platform/cloud' },
-                { text: 'Cloud API 参考', link: '/zh/platform/cloud-api' },
-                { text: 'Cloud SaaS 运行时', link: '/zh/platform/cloud-saas' },
-                { text: 'Cloud CLI', link: '/zh/platform/cloud-cli' },
-                { text: '模版', link: '/zh/platform/cloud-templates' },
-                { text: '插件', link: '/zh/platform/cloud-plugins' },
+                { text: '云电脑', link: '/zh/platform/cloud-computers' },
+                { text: '云端 API 参考', link: '/zh/platform/cloud-api' },
               ],
             },
           ],

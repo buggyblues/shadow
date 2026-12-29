@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AuthService } from '../src/services/auth.service'
+import { AuthService } from '../src/modules/identity/services/auth.service'
 
 const nodemailerMock = vi.hoisted(() => {
   const sendMail = vi.fn()
@@ -36,12 +36,23 @@ vi.mock('../src/lib/jwt', () => ({
   verifyToken: vi.fn(),
 }))
 
-vi.mock('../src/lib/redis', () => ({
+vi.mock('../src/infrastructure/redis', () => ({
   getRedisClient: vi.fn().mockResolvedValue(null),
 }))
 
 function createAuthService() {
   return new AuthService({
+    passwordRecovery: { issue: vi.fn(), discard: vi.fn(), reset: vi.fn(), change: vi.fn() },
+    mailboxService: {
+      issue: async (_purpose, _address, send) => {
+        await send('516432')
+        return { ok: true, expiresIn: 600, retryAfter: 60 }
+      },
+      consume: vi.fn(),
+      recordLogin: vi.fn(),
+    },
+    userSessionDao: {} as never,
+    safeHttpClient: {} as never,
     userDao: {} as never,
     inviteCodeDao: {} as never,
     agentDao: {} as never,

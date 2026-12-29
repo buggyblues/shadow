@@ -5,11 +5,7 @@ import { useCallback, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { OnlineRank } from './online-rank'
-import {
-  normalizeBuddyAgentPresenceStatus,
-  PresenceAvatar,
-  type PresenceAvatarStatus,
-} from './presence-avatar'
+import { normalizeBotPresence, PresenceAvatar, type PresenceAvatarStatus } from './presence-avatar'
 import { UserProfileCard } from './user-profile-card'
 
 export interface BuddyListItemData {
@@ -339,7 +335,7 @@ export function memberToBuddyItem(
       status: 'online' | 'idle' | 'dnd' | 'offline'
       isBot: boolean
     } | null
-    agent?: {
+    bot?: {
       status?: string | null
       lastHeartbeat?: string | null
     } | null
@@ -362,11 +358,11 @@ export function memberToBuddyItem(
     displayName: member.user.displayName,
     avatarUrl: member.user.avatarUrl,
     status:
-      member.user.isBot && member.agent
-        ? normalizeBuddyAgentPresenceStatus({
+      member.user.isBot && member.bot
+        ? normalizeBotPresence({
             userStatus: member.user.status,
-            agentStatus: member.agent.status,
-            lastHeartbeat: member.agent.lastHeartbeat,
+            botStatus: member.bot.status,
+            lastHeartbeat: member.bot.lastHeartbeat,
           })
         : member.user.status,
     isBot: member.user.isBot,
@@ -413,8 +409,8 @@ export function agentToBuddyItem(agent: {
     username: agent.botUser.username,
     displayName: agent.botUser.displayName || agent.botUser.username,
     avatarUrl: agent.botUser.avatarUrl,
-    status: normalizeBuddyAgentPresenceStatus({
-      agentStatus: agent.status,
+    status: normalizeBotPresence({
+      botStatus: agent.status,
       lastHeartbeat: agent.lastHeartbeat,
     }),
     isBot: true,

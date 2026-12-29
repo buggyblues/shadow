@@ -14,8 +14,6 @@ export const packageChecks = [
       'dist/index.js',
       'dist/types/index.js',
       'dist/constants/index.js',
-      'dist/desktop-ipc/index.js',
-      'dist/play-catalog/index.js',
       'dist/utils/index.js',
       'dist/node/device-identity.js',
     ],
@@ -23,10 +21,17 @@ export const packageChecks = [
   {
     name: '@shadowob/sdk',
     dir: 'packages/sdk',
-    srcEntries: ['src', 'package.json', 'tsup.config.ts', 'tsconfig.json'],
+    srcEntries: [
+      'src',
+      'package.json',
+      'tsup.config.ts',
+      'tsup.platform.config.ts',
+      'tsconfig.json',
+    ],
     outputEntries: [
       'dist/index.js',
       'dist/bridge.js',
+      'dist/platform-browser.js',
       'dist/space-app.js',
       'dist/space-app-node.js',
     ],
@@ -38,35 +43,10 @@ export const packageChecks = [
     outputEntries: ['dist/index.js'],
   },
   {
-    name: '@shadowob/openclaw-shadowob',
-    dir: 'packages/openclaw-shadowob',
-    srcEntries: [
-      'src',
-      'package.json',
-      'index.ts',
-      'setup-entry.ts',
-      'tsup.config.ts',
-      'tsconfig.json',
-    ],
-    outputEntries: ['dist/index.js', 'dist/setup-entry.js'],
-  },
-  {
     name: '@shadowob/cli',
     dir: 'packages/cli',
     srcEntries: ['src', 'package.json', 'tsconfig.json'],
     outputEntries: ['dist/index.js'],
-  },
-  {
-    name: '@shadowob/connector',
-    dir: 'packages/connector',
-    srcEntries: ['src', 'package.json', 'tsup.config.ts', 'tsconfig.json'],
-    outputEntries: ['dist/index.js', 'dist/browser.js', 'dist/runtime-sessions.js', 'dist/cli.js'],
-  },
-  {
-    name: '@shadowob/cloud',
-    dir: 'apps/cloud',
-    srcEntries: ['src', 'package.json', 'tsup.config.ts', 'tsconfig.json'],
-    outputEntries: ['dist/index.js', 'dist/cli.js'],
   },
 ]
 

@@ -13,20 +13,18 @@ const reportPath = reportPathArg ? reportPathArg.slice('--report='.length) : nul
 const SOURCE_ROOTS = ['apps/server/src']
 const EXCLUDED_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', '.next'])
 const ALLOW = {
-  directFetch: ['apps/server/src/gateways/safe-http-client.ts', 'apps/server/src/lib/ssrf.ts'],
-  k8sRuntime: [
-    'apps/server/src/gateways/kubernetes-ops.gateway.ts',
-    'apps/server/src/lib/cloud-deployment-processor.ts',
-    'apps/server/src/lib/cloud-deployment-backup-runtime.ts',
+  directFetch: [
+    'apps/server/src/infrastructure/safe-http-client.ts',
+    'apps/server/src/lib/ssrf.ts',
   ],
   objectStream: [
-    'apps/server/src/gateways/media-access.gateway.ts',
-    'apps/server/src/services/media.service.ts',
-    'apps/server/src/handlers/media.handler.ts',
+    'apps/server/src/modules/storage/access/media-access.gateway.ts',
+    'apps/server/src/modules/storage/services/media.service.ts',
+    'apps/server/src/modules/storage/routes/media.handler.ts',
   ],
   walletDirect: [
-    'apps/server/src/services/wallet.service.ts',
-    'apps/server/src/services/ledger.service.ts',
+    'apps/server/src/modules/billing/services/wallet.service.ts',
+    'apps/server/src/modules/billing/services/ledger.service.ts',
   ],
 }
 
@@ -64,9 +62,9 @@ function scanFile(file) {
   const text = fs.readFileSync(file, 'utf8')
   const findings = []
   const relative = rel(file)
-  const isHandler = relative.includes('/handlers/')
+  const isHandler = relative.includes('/routes/')
   const isService = relative.includes('/services/')
-  const isDao = relative.includes('/dao/')
+  const isDao = relative.includes('/data/')
 
   for (const { line, number } of linesOf(text)) {
     if (/(^|[^\w$.])fetch\s*\(/.test(line) && !isAllowed(ALLOW.directFetch, file)) {
@@ -82,7 +80,7 @@ function scanFile(file) {
       )
     }
 
-    if (isHandler && /from ['"]\.\.\/dao\//.test(line)) {
+    if (isHandler && /from ['"](?:\.{1,2}\/)+(?:[^'"]+\/)?(?:dao|data)\//.test(line)) {
       findings.push(
         finding(
           'handler-must-not-import-dao',
@@ -111,8 +109,7 @@ function scanFile(file) {
     if (
       /\b(deleteNamespace|spawnPodLogStream|readPodLogsAsync|listPodsAsync|restorePvcFromVolumeSnapshot)\b/.test(
         line,
-      ) &&
-      !isAllowed(ALLOW.k8sRuntime, file)
+      )
     ) {
       findings.push(
         finding(
@@ -120,7 +117,7 @@ function scanFile(file) {
           'error',
           file,
           number,
-          'Kubernetes namespace/log/restore operations must go through KubernetesOpsGateway.',
+          'Do not mount cluster credentials or manage Kubernetes workloads from the API.',
           line,
         ),
       )
@@ -179,7 +176,7 @@ function scanFile(file) {
 
 function scanRouteScopeHeuristics(file, text) {
   const relative = rel(file)
-  if (!relative.includes('/handlers/')) return []
+  if (!relative.includes('/routes/')) return []
   const findings = []
   const routeRegex =
     /h\.(?:get|post|put|patch|delete|all)\(\s*['"]([^'"]+)['"][\s\S]*?\n\s*\}\s*,?\n\s*\)/g

@@ -98,7 +98,7 @@ await bridge.authorizeOAuth({ authorizeUrl }, { timeoutMs: 10 * 60 * 1000 })
 - callback 不返回纯文本错误页，不返回弹窗完成 HTML，不依赖 `window.opener`。
 - `return_to` 只能是 Space App 内部路径。不要允许任意外部 URL。
 - `state` 必须签名、短期有效，并绑定 `return_to`、Shadow server context、client id 和 redirect URI。
-- token exchange、refresh token、Space App session 都只在 Space App 后端保存。不要把 client secret、refresh token、完整 Shadow user token 暴露给 iframe、localStorage、Buddy runtime 或第三方 worker。
+- token exchange、refresh token、Space App session 都只在 Space App 后端保存。不要把 client secret、refresh token、完整 Shadow user token 暴露给 iframe、localStorage、Bot runtime 或第三方 worker。
 
 Cookie 注意事项：
 
@@ -130,26 +130,11 @@ Host 不应该：
 
 Bridge OAuth 只解决授权 UI 承载位置，不改变 OAuth 和 Space App 权限模型。
 
-- Shadow OAuth scope 只表示 token 能调用哪些 Shadow API，不等于用户对某个 server、channel、Buddy 或 Space App 资源有访问权。
+- Shadow OAuth scope 只表示 token 能调用哪些 Shadow API，不等于用户对某个 server、channel、Bot 或 Space App 资源有访问权。
 - Space App 后端的敏感操作仍要检查 Space App session、Shadow 资源权限和 Space App 自有业务权限。
-- Buddy、worker、cloud runtime 不应拿到完整用户 OAuth token。需要回写 Space App 数据时，使用 task-scoped token、Shadow task claim 或 Space App 后端可 introspect 的短期凭证。
-- Space App 的长期 UI 数据应保存 Space App-owned snapshot。头像、服务器图标、Buddy 头像等身份图片使用 Shadow 返回的稳定公开 URL；附件、工作区文件等私有媒体才使用短期媒体 URL，且不要持久化短期 URL。
+- Bot、worker、cloud runtime 不应拿到完整用户 OAuth token。需要回写 Space App 数据时，使用 task-scoped token、Shadow task claim 或 Space App 后端可 introspect 的短期凭证。
+- Space App 的长期 UI 数据应保存 Space App-owned snapshot。头像、服务器图标、Bot 头像等身份图片使用 Shadow 返回的稳定公开 URL；附件、工作区文件等私有媒体才使用短期媒体 URL，且不要持久化短期 URL。
 - OAuth 回调和 webhook 入口要做输入限制、签名/状态校验、重放保护和审计。
-
-## 迁移清单
-
-改造现有 Space App 时逐项检查：
-
-1. 删除 `window.open(authorizeUrl)`、popup close polling、`opener.postMessage` 和 popup completion HTML。
-2. `/api/oauth/session` 不再接受或生成 `popup=1` 模式。
-3. 客户端统一通过 host bridge 调用 `authorizeOAuth({ authorizeUrl })`。
-4. 嵌入 Shadow 时自动启动授权一次，拒绝后停止自动重试，保留手动重试入口。
-5. Bridge 不可用时，只在独立访问模式用当前页面跳转作为 fallback。
-6. `/shadow/oauth/callback` 成功和失败都 redirect 回 Space App 内部 `return_to`，不输出纯文本中间页。
-7. i18n 文案移除“弹出的窗口中完成 OAuth”这类描述，改为“连接 Shadow”或“授权应用”。
-8. Web 和 mobile 都验证 `oauth.authorize` capability，确保同一 Space App 行为一致。
-9. 覆盖同意、拒绝、关闭授权层、刷新页面、HTTPS、path-mounted iframe、mobile WebView 等路径。
-10. 保留 Space App 后端 OAuth session 和业务权限测试，不把 Bridge 测试当作鉴权测试的替代品。
 
 ## 验收标准
 
@@ -160,4 +145,4 @@ Bridge OAuth 只解决授权 UI 承载位置，不改变 OAuth 和 Space App 权
 - 同意后不会露出只有文字的 callback 页面，最终回到 Space App 的原目标路径。
 - 拒绝后不离开 Space App，不出现 `Authorization denied: access_denied` 页面，可手动重试。
 - 在独立浏览器直接打开 Space App 时，仍然可以完成标准 OAuth redirect flow。
-- Space App API、数据写入、Buddy dispatch、media snapshot 等业务路径不依赖 Bridge。
+- Space App API、数据写入、Bot dispatch、media snapshot 等业务路径不依赖 Bridge。

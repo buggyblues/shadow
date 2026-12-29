@@ -1,0 +1,1 @@
+{"test":"studio-agent","transport":"Rust stdio MCP + WSS","identity":"fixture","realCloud":true,"restrictedTools":true,"firstTaskMs":2720,"deduplicated":true,"sharedBinding":true,"branchIsolation":true,"manualPin":true,"ownerBlocksAgent":true,"resumed":true,"revokedOnOpenConnection":true}

@@ -1,0 +1,1 @@
+{"revokedOnSameConnection": true, "expiredOnSameConnection": true, "ttlSeconds": 60, "observedExpiryMs": 59835, "cancelledBeforeDispatch": true}

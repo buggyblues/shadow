@@ -13,7 +13,7 @@ POST /api/channels/:channelId/messages
 | `replyToId` | string | No | Message ID being replied to |
 | `attachments[]` | array | No | Pre-uploaded attachments. Voice attachments use `kind`, `durationMs`, `waveformPeaks`, and optional transcript fields. |
 | `metadata.interactive` | object | No | Interactive block rendered by clients (`form`, `buttons`, `select`, or `approval`) |
-| `metadata.commerceCards` | array | No | Commerce cards. Trusted Buddy tools may send a minimal Offer reference such as `{ "kind": "offer", "offerId": "..." }`; the service rebuilds the product, price, shop, delivery promise, and entitlement snapshot before storing the message. |
+| `metadata.cards` | array | No | Up to three commerce cards. Each takes `{ "kind": "offer", "offerId": "..." }` and an optional `skuId`. The service checks the conversation scope and builds the snapshot. |
 
 :::code-group
 
@@ -205,11 +205,11 @@ PUT /api/channels/:channelId/pins/:messageId
 :::code-group
 
 ```ts [TypeScript]
-await client.pinMessage('message-id')
+await client.pinMessage('channel-id','message-id')
 ```
 
 ```python [Python]
-client.pin_message("message-id")
+client.pin_message("channel-id", "message-id")
 ```
 
 :::
@@ -225,11 +225,11 @@ DELETE /api/channels/:channelId/pins/:messageId
 :::code-group
 
 ```ts [TypeScript]
-await client.unpinMessage('message-id')
+await client.unpinMessage('channel-id','message-id')
 ```
 
 ```python [Python]
-client.unpin_message("message-id")
+client.unpin_message("channel-id", "message-id")
 ```
 
 :::
@@ -355,7 +355,3 @@ block_state = client.get_interactive_state("message-id", blockId="block-id")
 ```
 
 :::
-
-## Auto-resume for paused Cloud deployments
-
-When a user @mentions a Buddy whose Cloud deployment is paused, the platform triggers an automatic resume so the Buddy can receive and respond to the message. See [Cloud SaaS Deployment Runtime](./cloud-saas) for details.

@@ -16,11 +16,10 @@ import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createApp } from '../src/app'
-import { type AppContainer, createAppContainer } from '../src/container'
+import { createApp } from '../src/bootstrap/application'
+import { type AppContainer, createAppContainer } from '../src/bootstrap/services'
 import type { Database } from '../src/db'
 import * as schema from '../src/db/schema'
-import { signAccessToken } from '../src/lib/jwt'
 
 /* ═══════════════════════════════════════════════════════
    Setup — real Postgres + in-process HTTP server
@@ -53,7 +52,7 @@ const REDIRECT_URI = 'https://demo-app.shadowob.com/callback'
 
 // Extended scopes for open platform tests
 const ALL_SCOPES =
-  'user:read user:email servers:read servers:write channels:read channels:write messages:read messages:write attachments:read attachments:write workspaces:read workspaces:write buddies:create buddies:manage'
+  'user:read user:email servers:read servers:write channels:read channels:write messages:read messages:write attachments:read attachments:write workspaces:read workspaces:write bots:create bots:manage'
 
 beforeAll(async () => {
   sql = postgres(TEST_DB_URL, { max: 5 })
@@ -101,7 +100,7 @@ beforeAll(async () => {
   })
   userId = dev!.id
   await db.update(schema.users).set({ isAdmin: true }).where(eq(schema.users.id, userId))
-  userToken = signAccessToken({ userId, email: userEmail, username: userName })
+  userToken = (await container.resolve('accountCredentials').createSessionTokens(dev!)).accessToken
 
   const endUserEmail = `oauth-user-${ts}@test.local`
   const endUserName = `oauthuser_${ts}`
@@ -112,11 +111,8 @@ beforeAll(async () => {
   })
   endUserId = end!.id
   await db.update(schema.users).set({ isAdmin: true }).where(eq(schema.users.id, endUserId))
-  endUserToken = signAccessToken({
-    userId: endUserId,
-    email: endUserEmail,
-    username: endUserName,
-  })
+  endUserToken = (await container.resolve('accountCredentials').createSessionTokens(end!))
+    .accessToken
 }, 30_000)
 
 afterAll(async () => {
@@ -654,8 +650,8 @@ describe('OAuth Open Platform — Extended Scopes', () => {
   // ─── Scope enforcement tests ───────────────────────
 
   it('rejects servers:read with only user:read scope', async () => {
-    // Create a limited-scope token
-    const approveRes = await api('POST', '/api/oauth/authorize', {
+    // Request a subset of the existing consent without replacing the user's decision.
+    const approveRes = await api('POST', '/api/oauth/authorize/silent', {
       token: endUserToken,
       body: {
         clientId: platformClientId,
@@ -682,91 +678,80 @@ describe('OAuth Open Platform — Extended Scopes', () => {
     expect(json.error).toBe('insufficient_scope')
   })
 
-  // ─── Buddies API ───────────────────────────────────
+  // ─── Bots API ───────────────────────────────────
 
-  let buddyId: string
+  let botId: string
 
-  it('creates a Buddy via OAuth API', async () => {
-    const { status, json } = await api('POST', '/api/oauth/buddies', {
+  it('creates a Bot via OAuth API', async () => {
+    const { status, json } = await api('POST', '/api/oauth/bots', {
       token: oauthAccessToken,
-      body: { name: 'E2E Buddy Bot' },
+      body: { name: 'E2E Bot' },
     })
     expect(status).toBe(201)
     expect(json.id).toBeDefined()
     expect(json.userId).toBeDefined()
-    expect(json.agentId).toBeDefined()
-    buddyId = json.id
+    expect(Object.keys(json).sort()).toEqual(['id', 'userId'])
+    botId = json.id
   })
 
-  it('lists a server Buddy and enqueues a task through OAuth', async () => {
-    const agentService = container.resolve('agentService')
-    const agent = await agentService.getById(buddyId)
+  it('sends a message as Bot via OAuth API', async () => {
+    const botService = container.resolve('botService')
+    const agent = await botService.getById(botId)
     expect(agent).toBeDefined()
 
-    await container.resolve('serverDao').addMember(createdServerId, agent!.userId, 'member')
+    const botUserId = agent!.userId
+    expect(agent!.botUser?.id).toBe(botUserId)
+    expect(agent!.ownerId).toBe(endUserId)
 
-    const inboxes = await api('GET', `/api/oauth/servers/${createdServerId}/inboxes`, {
-      token: oauthAccessToken,
-    })
-    expect(inboxes.status).toBe(200)
-    expect(inboxes.json).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          agentId: agent!.id,
-          displayName: expect.any(String),
-        }),
-      ]),
-    )
-
-    const task = await api(
+    const setup = async (method: string, path: string, body: object, status = 200) => {
+      const response = await api(method, path, { token: endUserToken, body })
+      expect(response.status, JSON.stringify(response.json)).toBe(status)
+      return response.json
+    }
+    await setup('PATCH', '/api/bots/' + botId, { allowedServerIds: [createdServerId] })
+    expect(
+      (await setup('POST', '/api/servers/' + createdServerId + '/bots', { botIds: [botId] })).added,
+    ).toEqual([botId])
+    const token = (await setup('POST', '/api/bots/' + botId + '/token', {})).token
+    const messages = '/api/channels/' + createdChannelId + '/messages'
+    expect((await api('GET', messages, { token })).status).toBe(403)
+    expect(
+      (
+        await api('POST', '/api/channels/' + createdChannelId + '/join-requests', {
+          token,
+          body: {},
+        })
+      ).status,
+    ).toBe(403)
+    await setup(
       'POST',
-      `/api/oauth/servers/${createdServerId}/inboxes/${agent!.id}/tasks`,
-      {
-        token: oauthAccessToken,
-        body: {
-          title: '整理本周收藏',
-          body: '把这些资料整理成一份可以分享的清单。',
-          idempotencyKey: `oauth-e2e:${createdServerId}:clipper`,
-          privacy: { dataClass: 'server-private' },
-          data: {
-            clipperBundle: {
-              protocol: 'shadow.clipper-bundle/1',
-              items: [{ title: '示例资料', sourceUrl: 'https://example.com/source' }],
-            },
-          },
-        },
-      },
+      '/api/channels/' + createdChannelId + '/members',
+      { userId: botUserId },
+      201,
     )
-    expect(task.status).toBe(201)
-    expect(task.json.id).toBeDefined()
-    expect(task.json.channelId).toBeDefined()
-    expect(task.json.metadata.cards[0]).toMatchObject({
-      kind: 'task',
-      status: 'queued',
-      assignee: { agentId: agent!.id },
-    })
-  })
 
-  it('sends a message as Buddy via OAuth API', async () => {
-    // First add the buddy user to the channel
-    const agentService = container.resolve('agentService')
-    const agent = await agentService.getById(buddyId)
-    expect(agent).toBeDefined()
-
-    const oauthAppDao = container.resolve('oauthAppDao')
-    const buddyUserId = await oauthAppDao.getBuddyUserId(buddyId)
-    expect(buddyUserId).toBeDefined()
-
-    // Add buddy to server and channel
-    const channelService = container.resolve('channelService')
-    await channelService.addMember(createdChannelId, buddyUserId!)
-
-    const { status, json } = await api('POST', `/api/oauth/buddies/${buddyId}/messages`, {
+    const { status, json } = await api('POST', `/api/oauth/bots/${botId}/messages`, {
       token: oauthAccessToken,
-      body: { channelId: createdChannelId, content: 'Hello from Buddy!' },
+      body: { channelId: createdChannelId, content: 'Hello from Bot!' },
     })
     expect(status).toBe(201)
-    expect(json.content).toBe('Hello from Buddy!')
+    expect(json.content).toBe('Hello from Bot!')
+    expect(json.authorId).toBe(botUserId)
+    expect((await api('GET', messages, { token })).status).toBe(200)
+    await setup('PATCH', '/api/bots/' + botId, { enabled: false })
+    expect((await api('GET', messages, { token })).status).toBe(401)
+    expect(
+      (
+        await api('POST', `/api/oauth/bots/${botId}/messages`, {
+          token: oauthAccessToken,
+          body: { channelId: createdChannelId, content: 'disabled' },
+        })
+      ).status,
+    ).toBe(404)
+    await setup('PATCH', '/api/bots/' + botId, { enabled: true })
+    expect((await api('GET', messages, { token })).status).toBe(200)
+    await setup('PATCH', '/api/bots/' + botId, { allowedServerIds: [] })
+    expect((await api('GET', messages, { token })).status).toBe(403)
   })
 
   // ─── Cleanup ───────────────────────────────────────

@@ -56,5 +56,5 @@ GET /api/channels/:id/messages
 POST /api/channels/:id/messages
 ```
 
-私信频道 id 可以用于任何普通 Shadow channel id 参数，包括 OpenClaw 目标
+私信频道 id 可以用于任何普通 Shadow channel id 参数，包括 Sandbox 目标
 `shadowob:channel:<channel-id>`。

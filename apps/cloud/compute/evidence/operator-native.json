@@ -1,0 +1,1 @@
+{"changes": 4, "concurrentWinnerCount": 1, "credentialFreeTenant": true, "dryRunUnchanged": true, "noSecrets": true, "projectDenied": true, "queueRechecked": true, "reservationSwap": true, "restoredPolicy": true, "scopesPreserved": true, "staleBaseDenied": true, "tamperDenied": true, "wrongClusterDenied": true}

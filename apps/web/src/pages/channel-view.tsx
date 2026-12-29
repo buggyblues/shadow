@@ -2,7 +2,7 @@ import { Button, GlassPanel } from '@shadowob/ui'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
 import { Clock, Lock, Send } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   type ChannelSwitcherOption,
@@ -13,36 +13,13 @@ import type { Attachment } from '../components/chat/message-bubble/types'
 import { MemberList, type MemberListInitialMember } from '../components/member/member-list'
 import { ServerLandingPanel } from '../components/server/server-landing'
 import { VoiceChannelPanel } from '../components/voice/voice-channel-panel'
-import { useSocketEvent } from '../hooks/use-socket'
 import { fetchApi } from '../lib/api'
 import { invalidateServerChannelState, serverChannelCacheKeys } from '../lib/channel-cache'
 import { setLastChannelId } from '../lib/last-channel'
-import { scheduleIdleAfterDelay, scheduleIdleAfterNextPaint } from '../lib/schedule'
+import { scheduleIdleAfterNextPaint } from '../lib/schedule'
 import { joinChannel, leaveChannel } from '../lib/socket'
 import { useChatStore } from '../stores/chat.store'
 import { useUIStore } from '../stores/ui.store'
-
-interface NotificationEvent {
-  referenceId?: string | null
-  referenceType?: string | null
-  scopeChannelId?: string | null
-  metadata?: Record<string, unknown> | null
-}
-
-function metaString(event: NotificationEvent, key: string) {
-  const value = event.metadata?.[key]
-  return typeof value === 'string' && value.trim() ? value.trim() : null
-}
-
-function getNotificationChannelId(event: NotificationEvent) {
-  return (
-    event.scopeChannelId ??
-    metaString(event, 'channelId') ??
-    (event.referenceType === 'channel' || event.referenceType === 'channel_invite'
-      ? event.referenceId
-      : null)
-  )
-}
 
 interface ChannelAccessState {
   canAccess: boolean
@@ -105,8 +82,6 @@ export function ChannelView({
   const activeServerId = useChatStore((s) => s.activeServerId)
   const setMobileView = useUIStore((s) => s.setMobileView)
   const queryClient = useQueryClient()
-  const readScopeCooldownRef = useRef<Map<string, number>>(new Map())
-  const readScopeInFlightRef = useRef<Set<string>>(new Set())
   const {
     data: fetchedAccess,
     isLoading: isAccessLoading,
@@ -144,8 +119,6 @@ export function ChannelView({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['channel-access', channelId] })
       invalidateServerChannelState(queryClient, serverChannelCacheKeys(serverSlug, activeServerId))
-      queryClient.invalidateQueries({ queryKey: ['notifications'] })
-      queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] })
     },
   })
 
@@ -182,34 +155,8 @@ export function ChannelView({
       queryClient.invalidateQueries({ queryKey: ['server-access', serverSlug] })
       queryClient.invalidateQueries({ queryKey: ['channel-access', channelId] })
       invalidateServerChannelState(queryClient, serverChannelCacheKeys(serverSlug, activeServerId))
-      queryClient.invalidateQueries({ queryKey: ['notifications'] })
-      queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] })
     },
   })
-
-  const markChannelScopeRead = useCallback(
-    async (options: { force?: boolean } = {}) => {
-      if (!channelId) return
-      const key = `channel:${channelId}`
-      const now = Date.now()
-      const last = readScopeCooldownRef.current.get(key) ?? 0
-      if (!options.force && (now - last < 1200 || readScopeInFlightRef.current.has(key))) return
-      readScopeCooldownRef.current.set(key, now)
-      readScopeInFlightRef.current.add(key)
-      try {
-        await fetchApi('/api/notifications/read-scope', {
-          method: 'POST',
-          body: JSON.stringify({ channelId }),
-        })
-        queryClient.invalidateQueries({ queryKey: ['notifications'] })
-        queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] })
-        queryClient.invalidateQueries({ queryKey: ['notification-scoped-unread'] })
-      } finally {
-        readScopeInFlightRef.current.delete(key)
-      }
-    },
-    [channelId, queryClient],
-  )
 
   // Sync channel ID from URL → store before paint
   useLayoutEffect(() => {
@@ -223,25 +170,11 @@ export function ChannelView({
     const cancelDeferredJoin = scheduleIdleAfterNextPaint(() => {
       joinChannel(channelId)
     })
-    const cancelDeferredRead = scheduleIdleAfterDelay(() => {
-      void markChannelScopeRead()
-    }, 1600)
-
     return () => {
       cancelDeferredJoin()
-      cancelDeferredRead()
       leaveChannel(channelId)
     }
-  }, [canAccessChannel, channelId, markChannelScopeRead])
-
-  useSocketEvent<NotificationEvent>('notification:new', (event) => {
-    queryClient.invalidateQueries({ queryKey: ['notification-scoped-unread'] })
-    queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] })
-    const notificationChannelId = getNotificationChannelId(event)
-    if (notificationChannelId === channelId) {
-      void markChannelScopeRead({ force: true })
-    }
-  })
+  }, [canAccessChannel, channelId])
 
   useEffect(() => {
     if (activeServerId && channel?.serverId === activeServerId) {
@@ -358,7 +291,6 @@ export function ChannelView({
     )
   }
 
-  const isInboxChannel = channel?.topic?.startsWith('shadow:buddy-inbox:') ?? false
   const routeServerId = access.channel.serverId ?? activeServerId
 
   return (
@@ -368,11 +300,11 @@ export function ChannelView({
         channelId={channelId}
         serverId={routeServerId}
         initialMessages={initialMessages}
-        showMemberToggle={!isInboxChannel}
+        showMemberToggle
         onPreviewFile={onPreviewFile}
         onOpenMembers={onOpenMembers}
       />
-      {!isInboxChannel && !onOpenMembers && (
+      {!onOpenMembers && (
         <MemberList
           channelId={channelId}
           serverId={routeServerId}

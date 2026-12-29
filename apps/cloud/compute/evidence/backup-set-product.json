@@ -1,0 +1,23 @@
+{
+  "contentVerified": true,
+  "credentialsDisabled": true,
+  "credentialsRotated": true,
+  "databasesCleaned": true,
+  "dbBytes": 9294,
+  "diskArchiveBytes": 134253568,
+  "disksCleaned": true,
+  "executableVerified": true,
+  "homes": 1,
+  "incompleteBackupRefused": true,
+  "mismatchRejectedBeforeBootstrap": true,
+  "offlineBackupMs": 3170,
+  "offlineRestoreMs": 6477,
+  "payloadMiB": 128,
+  "projectTreeVerified": true,
+  "restorePaused": true,
+  "restoreThroughVerificationAndCleanupMs": 12338,
+  "separateIdentities": true,
+  "sqliteVerified": true,
+  "test": "backup-set",
+  "venvSymlinksVerified": true
+}

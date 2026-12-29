@@ -1,6 +1,6 @@
 {
   "name": "@shadowob/sdk",
-  "version": "1.1.74",
+  "version": "5.0.0",
   "description": "Shadow SDK — typed REST client and real-time Socket.IO event listener for Shadow servers",
   "license": "MIT",
   "type": "module",
@@ -33,6 +33,22 @@
       "require": "./dist/space-app.cjs",
       "default": "./dist/space-app.js"
     },
+    "./platform": {
+      "types": "./dist/platform-browser.d.ts",
+      "development": "./src/platform-browser.ts",
+      "import": "./dist/platform-browser.js",
+      "default": "./dist/platform-browser.js"
+    },
+    "./computer-browser": {
+      "types": "./dist/computer-browser.d.ts",
+      "development": "./src/computer-browser.ts",
+      "import": "./dist/computer-browser.js",
+      "default": "./dist/computer-browser.js"
+    },
+    "./computer-browser.css": {
+      "development": "./src/computer-browser.css",
+      "default": "./dist/computer-browser.css"
+    },
     "./bridge": {
       "types": "./dist/bridge.d.ts",
       "development": "./src/bridge.ts",
@@ -47,7 +63,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && tsup --config tsup.platform.config.ts",
     "dev": "tsup --watch",
     "prepack": "pnpm build",
     "typecheck": "tsc --noEmit",
@@ -67,7 +83,10 @@
     }
   },
   "devDependencies": {
+    "@novnc/novnc": "^1.7.0",
     "@types/node": "^25.5.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
     "agora-rtc-sdk-ng": "^4.24.3",
     "tsup": "^8.5.0",
     "typescript": "^5.9.3"

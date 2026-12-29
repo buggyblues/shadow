@@ -1,4 +1,4 @@
-import { LoginView, type LoginViewText } from '@shadowob/views/login'
+import { LoginView, type LoginViewText } from '@shadowob/ui/views/login'
 import { useNavigate } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'

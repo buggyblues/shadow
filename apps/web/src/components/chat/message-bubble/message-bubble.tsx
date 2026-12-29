@@ -1,4 +1,3 @@
-import { parseBuddyInboxTaskResultMetadata } from '@shadowob/shared'
 import { ClickableCard, type ClickableCardPressEvent, cn } from '@shadowob/ui'
 import { useQueryClient } from '@tanstack/react-query'
 import { format, formatDistanceToNow } from 'date-fns'
@@ -16,7 +15,6 @@ import { useMessageRendering } from './message-rendering'
 import { useRetryFailedMessage } from './message-retry'
 import { SelectionControl } from './pure'
 import { useSlashCommandSender } from './slash-command-actions'
-import { isTaskCard } from './task-card'
 import type { MessageBubbleProps } from './types'
 import { useMessageEditing } from './use-message-editing'
 import { useMessageFloatingActions } from './use-message-floating-actions'
@@ -55,15 +53,6 @@ function MessageBubbleInner({
   const [showTipModal, setShowTipModal] = useState(false)
   const author = message.author
   const isOwn = message.authorId === currentUserId
-  const isTaskCardMessage = useMemo(
-    () => (message.metadata?.cards ?? []).some((card) => isTaskCard(card)),
-    [message.metadata?.cards],
-  )
-  const taskResult = useMemo(
-    () => parseBuddyInboxTaskResultMetadata(message.metadata),
-    [message.metadata],
-  )
-  const renderGrouped = isGrouped && !isTaskCardMessage && !taskResult
   const canSelectRangeTo = Boolean(
     selectionMode && onSelectRangeTo && selectionAnchorId !== message.id,
   )
@@ -114,8 +103,6 @@ function MessageBubbleInner({
   const rendering = useMessageRendering({
     enableSlashCommandActions,
     isOwn,
-    isTaskCardMessage,
-    isTaskResultMessage: Boolean(taskResult),
     message,
     renderMentions,
   })
@@ -162,7 +149,7 @@ function MessageBubbleInner({
       className={cn(
         'group relative mx-1 flex items-start gap-3 px-3 sm:gap-4 sm:px-4',
         [
-          renderGrouped ? 'py-px pl-[64px] sm:pl-[72px]' : 'py-1.5',
+          isGrouped ? 'py-px pl-[64px] sm:pl-[72px]' : 'py-1.5',
           'message-row hover:bg-bg-tertiary/20',
         ],
         highlight ? 'bg-primary/10 animate-pulse' : 'mt-[2px]',
@@ -177,7 +164,7 @@ function MessageBubbleInner({
       onTouchMove={floatingActions.clearLongPress}
     >
       {selectionMode && <SelectionControl isSelected={isSelected} />}
-      {!renderGrouped && (
+      {!isGrouped && (
         <MessageAvatarButton
           author={author}
           avatarRef={avatarState.avatarRef}
@@ -212,12 +199,11 @@ function MessageBubbleInner({
         onSendSlashCommand={slashCommand.sendSlashCommand}
         renderMentions={renderMentions}
         reactionUserLabels={reactionUserLabels}
-        renderGrouped={renderGrouped}
+        renderGrouped={isGrouped}
         replyToMessage={replyToMessage}
         sendingSlashCommand={slashCommand.sendingSlashCommand}
         slashCommandActions={rendering.slashCommandActions}
         submittedInteractiveResponse={submittedInteractiveResponse}
-        taskResult={taskResult}
         thread={thread}
         time={time}
         walletRecharge={rendering.walletRecharge}

@@ -1,10 +1,10 @@
 # Introduction
 
-Shadow is an AI interactive community platform for conversation, sharing, and collaboration. A Space hosts a community; its shared desktop shows announcements, interactive widgets, shared content, community apps, channel shortcuts, workspace entries, and Buddy entry points. Channels, workspaces, community apps, and Buddy services make up the rest of the community experience. The Shadow API lets you build integrations and applications on top of the platform.
+Shadow runs Ninoid’s cloud services for accounts, projects, collaboration, community and compute. Ninoid is integrating Shadow’s existing messaging, friends, marketplace, membership and admin console. Members can chat privately or join Space channels with other members and Bots.
 
 ## Base URL
 
-All API requests are made to your Shadow instance:
+The examples below use a full Shadow deployment. Studio and Hub use same-origin routes for first-party services. Check the [API guide](./api) for the credentials and routes supported by your deployment.
 
 ```
 https://shadowob.com
@@ -14,11 +14,12 @@ https://shadowob.com
 
 - **Authentication** — JWT-based auth with OAuth provider support
 - **Spaces & Channels** — Create and manage communities with text and voice channels
-- **Community Desktop** — Show announcements, interactive widgets, shared content, apps, channel shortcuts, workspace shortcuts, and Buddy services on a shared desktop
 - **Messaging** — Send, edit, delete messages with reactions, threads, and pins
 - **Direct Messages** — Private 1-on-1 conversations
-- **Buddies** — Create and manage 24/7 AI companions that serve communities
-- **Cloud Computers** — Manage Buddy cloud runtimes for files, terminals, browsers, desktops, and long-running task state
+- **Friends** — [Send and respond to friend requests](./friendships) independently of project access
+- **Membership and administration** — Membership determines account capabilities. The admin console requires separate administrator access.
+- **Bots** — Create and manage 24/7 AI companions that serve communities
+- **Cloud Computers** — [Cloud services](./cloud) include persistent workspaces, sandbox jobs, terminals, remote desktops and hosted applications
 - **Shop** — Products, orders, and wallets for shared community content and services
 - **Real-time** — Socket.IO events for live updates
 - **OAuth** — Build third-party applications with OAuth 2.0

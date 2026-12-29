@@ -1,5 +1,4 @@
 import './lib/i18n'
-import type { AppNavigationTarget } from '@shadowob/cloud-ui/lib/app-navigation'
 import { spaceAppPathFromSearch } from '@shadowob/shared'
 import { QueryClientProvider } from '@tanstack/react-query'
 import {
@@ -8,15 +7,11 @@ import {
   createRouter,
   RouterProvider,
   redirect,
-  useNavigate,
 } from '@tanstack/react-router'
-import { Loader2 } from 'lucide-react'
-import React, { Suspense } from 'react'
+import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { useTranslation } from 'react-i18next'
 import { InviteCodeGateProvider } from './components/auth/invite-code-gate'
 import { AppLayout } from './components/layout/app-layout'
-import { OsAppLayout } from './components/layout/os-app-layout'
 import { RootLayout } from './components/layout/root-layout'
 import { fetchApi } from './lib/api'
 import {
@@ -30,8 +25,8 @@ import {
   installDesktopCommunityAuthStateListener,
   isAuthSessionUnavailableError,
 } from './lib/auth-session'
-import { CloudSaasApp } from './lib/cloud-saas-app'
 import { queryClient } from './lib/query-client'
+import { spaceDestination } from './lib/space-navigation'
 import { AuthModalPage } from './pages/auth-modal'
 import { AuthStatusPage } from './pages/auth-status'
 import { ChannelView } from './pages/channel-view'
@@ -41,20 +36,17 @@ import {
   ProductDetailPage,
   PurchaseOrderDetailPage,
 } from './pages/commerce'
+import { ComputersPage } from './pages/computers'
 import { ContractDetailPage } from './pages/contract-detail'
 import { CreateListingPage } from './pages/create-listing'
 import { CreateSpacePage } from './pages/create-space'
-import { DevelopersCloudPage } from './pages/developers-cloud'
 import { DiscoverPage } from './pages/discover'
-import { DiyCloudPage } from './pages/diy-cloud'
 import { DirectChatPage } from './pages/dm-chat'
 import { InvitePage } from './pages/invite'
 import { LoginPage } from './pages/login'
 import { MarketplaceDetailPage } from './pages/marketplace-detail'
 import { OAuthAuthorizePage } from './pages/oauth-authorize'
 import { OAuthCallbackPage } from './pages/oauth-callback'
-import { OsDesktopPage } from './pages/os-experiment'
-import { PlayLaunchPage } from './pages/play-launch'
 import { RegisterPage } from './pages/register'
 import { ResetPasswordPage } from './pages/reset-password'
 import { ServerLayout } from './pages/server'
@@ -71,42 +63,6 @@ import { WorkspacePageRoute } from './pages/workspace'
 import './styles/globals.css'
 
 installDesktopCommunityAuthStateListener()
-
-function CloudRouteFallback() {
-  const { t } = useTranslation()
-
-  return (
-    <div className="flex h-full min-h-0 flex-1 items-center justify-center rounded-[24px] border border-border-subtle bg-bg-primary text-text-muted">
-      <div className="inline-flex items-center gap-2 text-sm font-semibold">
-        <Loader2 size={16} className="animate-spin" />
-        {t('common.loading')}
-      </div>
-    </div>
-  )
-}
-
-function CloudSaasRoute() {
-  const navigate = useNavigate()
-  const appNavigate = React.useCallback(
-    (target: AppNavigationTarget) => {
-      if (target.kind === 'settings-wallet') {
-        navigate({ to: '/settings/wallet' })
-        return
-      }
-      navigate({
-        to: '/servers/$serverSlug',
-        params: { serverSlug: target.serverSlug },
-      })
-    },
-    [navigate],
-  )
-
-  return (
-    <Suspense fallback={<CloudRouteFallback />}>
-      <CloudSaasApp appNavigate={appNavigate} />
-    </Suspense>
-  )
-}
 
 // Routes
 const rootRoute = createRootRoute({
@@ -142,7 +98,12 @@ async function redirectIfAuthenticatedRoute() {
 }
 
 function marketplaceSearch(search: Record<string, unknown>) {
+  const section = search.section
   return {
+    section:
+      section === 'myRented' || section === 'myListings' || section === 'outContracts'
+        ? section
+        : undefined,
     q: (search.q as string) || undefined,
     device: (search.device as string) || undefined,
     os: (search.os as string) || undefined,
@@ -163,64 +124,10 @@ function spaceAppRouteSearch(search: Record<string, unknown>) {
   }
 }
 
-function safeDesktopCallbackRedirect(value: string | null): string {
-  if (!value || !value.startsWith('/') || value.startsWith('//') || /[\r\n\\]/.test(value)) {
-    return '/app/discover'
-  }
-  if (value === '/app') return '/app'
-  return value.startsWith('/app/') ? value : `/app${value === '/' ? '' : value}`
-}
-
-function DesktopAuthCallbackPage() {
-  const { t } = useTranslation()
-  const navigate = useNavigate()
-  React.useEffect(() => {
-    let cancelled = false
-    void (async () => {
-      const params = new URLSearchParams(window.location.search)
-      const redirect = safeDesktopCallbackRedirect(params.get('redirect'))
-      let accessToken = window.localStorage.getItem('accessToken') ?? ''
-      let refreshToken = window.localStorage.getItem('refreshToken') ?? ''
-      if ((!accessToken || !refreshToken) && (refreshToken || isDesktopRuntime())) {
-        await ensureAuthenticatedSession().catch((error) => {
-          if (isAuthSessionUnavailableError(error)) return null
-          throw error
-        })
-        accessToken = window.localStorage.getItem('accessToken') ?? ''
-        refreshToken = window.localStorage.getItem('refreshToken') ?? ''
-      }
-      if (cancelled) return
-      if (!accessToken || !refreshToken) {
-        const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
-        navigate({
-          to: '/login',
-          search: { redirect: current },
-          replace: true,
-        })
-        return
-      }
-      const callbackUrl = new URL('shadow://oauth-callback')
-      callbackUrl.searchParams.set('access_token', accessToken)
-      callbackUrl.searchParams.set('refresh_token', refreshToken)
-      callbackUrl.searchParams.set('redirect', redirect)
-      window.location.replace(callbackUrl.toString())
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [navigate])
-
-  return (
-    <div className="grid min-h-[100dvh] place-items-center bg-bg-deep px-6 text-center text-text-primary">
-      <p className="text-sm font-semibold text-text-secondary">{t('auth.authenticating')}</p>
-    </div>
-  )
-}
-
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const SERVER_ROUTE_STALE_MS = 5 * 60 * 1000
 const SERVER_ROUTE_GC_MS = 30 * 60 * 1000
-const LAST_OS_SPACE_STORAGE_KEY = 'shadow:last-os-space'
+const LAST_SPACE_STORAGE_KEY = 'shadow:last-im-space'
 
 type ServerRouteSummary = {
   id: string
@@ -231,20 +138,18 @@ type SpaceRouteServerEntry = {
   server: ServerRouteSummary
 }
 
-type OsRouteSearch = {
+type SpaceLinkSearch = {
   app?: string
   appPath?: string
   builtin?: string
   channel?: string
   dm?: string
   server?: string
-  tour?: 'space-setup'
 }
 
 type ServerRouteBeforeLoadContext = {
   params: {
     serverSlug?: string
-    serverIdOrSlug?: string
   }
   location: {
     pathname: string
@@ -252,7 +157,7 @@ type ServerRouteBeforeLoadContext = {
   }
 }
 
-function osRouteSearch(search: Record<string, unknown>): OsRouteSearch {
+function spaceLinkSearch(search: Record<string, unknown>): SpaceLinkSearch {
   return {
     app: typeof search.app === 'string' ? search.app : undefined,
     appPath: spaceAppPathFromSearch(search) ?? undefined,
@@ -260,18 +165,6 @@ function osRouteSearch(search: Record<string, unknown>): OsRouteSearch {
     channel: typeof search.channel === 'string' ? search.channel : undefined,
     dm: typeof search.dm === 'string' ? search.dm : undefined,
     server: typeof search.server === 'string' ? search.server : undefined,
-    tour: search.tour === 'space-setup' ? 'space-setup' : undefined,
-  }
-}
-
-function osContextSearch(search: OsRouteSearch) {
-  return {
-    ...(search.app ? { app: search.app } : {}),
-    ...(search.app && search.appPath ? { appPath: search.appPath } : {}),
-    ...(search.builtin ? { builtin: search.builtin } : {}),
-    ...(search.channel ? { channel: search.channel } : {}),
-    ...(search.dm ? { dm: search.dm } : {}),
-    ...(search.tour ? { tour: search.tour } : {}),
   }
 }
 
@@ -279,10 +172,10 @@ function spaceRouteKey(server?: ServerRouteSummary | null) {
   return server?.slug ?? server?.id ?? ''
 }
 
-function readLastOsSpaceRouteKey() {
+function readLastSpaceRouteKey() {
   if (typeof window === 'undefined') return null
   try {
-    return window.localStorage.getItem(LAST_OS_SPACE_STORAGE_KEY)
+    return window.localStorage.getItem(LAST_SPACE_STORAGE_KEY)
   } catch {
     return null
   }
@@ -297,7 +190,7 @@ async function resolvePreferredSpaceRouteKey() {
   })
   if (servers.length === 0) return null
 
-  const lastRouteKey = readLastOsSpaceRouteKey()
+  const lastRouteKey = readLastSpaceRouteKey()
   const lastServer = lastRouteKey
     ? servers.find(
         (entry) =>
@@ -309,16 +202,10 @@ async function resolvePreferredSpaceRouteKey() {
   return spaceRouteKey(lastServer?.server ?? servers[0]?.server)
 }
 
-async function redirectToPreferredSpace(search: OsRouteSearch = {}) {
+async function redirectToPreferredSpace(search: SpaceLinkSearch = {}) {
   const routeKey = search.server?.trim() || (await resolvePreferredSpaceRouteKey())
-  if (!routeKey) {
-    throw redirect({ to: '/discover/browse' })
-  }
-  throw redirect({
-    to: '/spaces/$serverIdOrSlug',
-    params: { serverIdOrSlug: routeKey },
-    search: osContextSearch(search),
-  })
+  if (!routeKey) throw redirect({ to: '/settings/dm', replace: true })
+  throw redirect({ ...spaceDestination(routeKey, search), replace: true })
 }
 
 function serverChildPathFromLocation(pathname: string, serverSlug: string) {
@@ -407,25 +294,6 @@ async function canonicalizeServerRoute({ params, location }: ServerRouteBeforeLo
   })
 }
 
-async function canonicalizeSpaceRoute({ params, location }: ServerRouteBeforeLoadContext) {
-  const serverIdOrSlug = params.serverIdOrSlug
-  if (!serverIdOrSlug || !UUID_RE.test(serverIdOrSlug)) return
-  const server = await queryClient.fetchQuery({
-    queryKey: ['server', serverIdOrSlug],
-    queryFn: () =>
-      fetchApi<ServerRouteSummary>(`/api/servers/${encodeURIComponent(serverIdOrSlug)}`),
-    staleTime: SERVER_ROUTE_STALE_MS,
-    gcTime: SERVER_ROUTE_GC_MS,
-  })
-  if (!server.slug || server.slug === serverIdOrSlug) return
-
-  throw redirect({
-    to: '/spaces/$serverIdOrSlug',
-    params: { serverIdOrSlug: server.slug },
-    search: location.search,
-  })
-}
-
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
@@ -496,32 +364,6 @@ const oauthCallbackRoute = createRoute({
   component: OAuthCallbackPage,
 })
 
-const desktopAuthCallbackRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/desktop-auth-callback',
-  component: DesktopAuthCallbackPage,
-})
-
-function DesktopDownloadRedirect() {
-  React.useEffect(() => {
-    const target = window.location.pathname.replace(/^\/app(?=\/|$)/, '') + window.location.search
-    window.location.replace(target)
-  }, [])
-  return null
-}
-
-const desktopDownloadRedirectRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/desktop/download/$platform',
-  component: DesktopDownloadRedirect,
-})
-
-const desktopReleaseRedirectRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/desktop/releases/latest',
-  component: DesktopDownloadRedirect,
-})
-
 const oauthAuthorizeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/oauth/authorize',
@@ -545,54 +387,60 @@ const appRoute = createRoute({
   beforeLoad: requireAuthenticatedRoute,
 })
 
-const osAppRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  id: 'authenticated-os',
-  component: OsAppLayout,
-  beforeLoad: requireAuthenticatedRoute,
-})
-
-const playLaunchRoute = createRoute({
+const computersRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: '/play/launch',
-  component: PlayLaunchPage,
+  path: '/computers',
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { project?: string; tab?: 'agent'; studio?: string } => ({
+    ...(typeof s.application === 'string' && /^[0-9a-f]{64}$/.test(s.application)
+      ? { studio: s.application }
+      : typeof s.studio === 'string' && /^[0-9a-f]{64}$/.test(s.studio)
+      ? { studio: s.studio }
+      : {}),
+    ...(typeof s.project === 'string' ? { project: s.project } : {}),
+    ...(s.tab === 'agent' ? { tab: 'agent' as const } : {}),
+  }),
+  component: () => <ComputersPage />,
 })
 
-const osSpaceRoute = createRoute({
-  getParentRoute: () => osAppRoute,
+const legacySpaceLink = createRoute({
+  getParentRoute: () => appRoute,
   path: '/spaces/$serverIdOrSlug',
-  beforeLoad: canonicalizeSpaceRoute,
-  validateSearch: osRouteSearch,
-  component: OsDesktopPage,
+  beforeLoad: ({ params, search }) => {
+    throw redirect({ ...spaceDestination(params.serverIdOrSlug, search), replace: true })
+  },
+  validateSearch: spaceLinkSearch,
+  component: EmptyRoute,
 })
 
 const createSpaceRoute = createRoute({
-  getParentRoute: () => osAppRoute,
+  getParentRoute: () => appRoute,
   path: '/create-space',
   component: CreateSpacePage,
 })
 
 const spaceFallbackRoute = createRoute({
-  getParentRoute: () => osAppRoute,
+  getParentRoute: () => appRoute,
   path: '/space',
-  validateSearch: osRouteSearch,
-  beforeLoad: ({ search }) => redirectToPreferredSpace(search as OsRouteSearch),
+  validateSearch: spaceLinkSearch,
+  beforeLoad: ({ search }) => redirectToPreferredSpace(search as SpaceLinkSearch),
   component: EmptyRoute,
 })
 
 const spacesFallbackRoute = createRoute({
-  getParentRoute: () => osAppRoute,
+  getParentRoute: () => appRoute,
   path: '/spaces',
-  validateSearch: osRouteSearch,
-  beforeLoad: ({ search }) => redirectToPreferredSpace(search as OsRouteSearch),
+  validateSearch: spaceLinkSearch,
+  beforeLoad: ({ search }) => redirectToPreferredSpace(search as SpaceLinkSearch),
   component: EmptyRoute,
 })
 
-const osLegacyRoute = createRoute({
-  getParentRoute: () => osAppRoute,
+const legacyDesktopLink = createRoute({
+  getParentRoute: () => appRoute,
   path: '/os',
-  validateSearch: osRouteSearch,
-  beforeLoad: ({ search }) => redirectToPreferredSpace(search as OsRouteSearch),
+  validateSearch: spaceLinkSearch,
+  beforeLoad: ({ search }) => redirectToPreferredSpace(search as SpaceLinkSearch),
   component: EmptyRoute,
 })
 
@@ -657,27 +505,27 @@ const spaceAppDetailRoute = createRoute({
   validateSearch: spaceAppRouteSearch,
 })
 
+function settingsSearch(search: Record<string, unknown>) {
+  return {
+    request: typeof search.request === 'string' ? search.request : undefined,
+    focus: typeof search.focus === 'string' ? search.focus : undefined,
+    dm: typeof search.dm === 'string' ? search.dm : undefined,
+    tab: typeof search.tab === 'string' ? search.tab : undefined,
+  }
+}
+
 const settingsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/settings',
   beforeLoad: ({ search }: { search: Record<string, unknown> }) => {
     const legacyTab = search.tab as string | undefined
-    if (
-      legacyTab &&
-      ['developer', 'profile', 'account', 'appearance', 'notification'].includes(legacyTab)
-    ) {
+    if (legacyTab && ['developer', 'profile', 'account', 'appearance'].includes(legacyTab)) {
       throw redirect({ to: '/settings/buddy', search: { tab: legacyTab } })
     }
     throw redirect({ to: '/settings/buddy' })
   },
   component: SettingsPage,
-  validateSearch: (search: Record<string, unknown>) => ({
-    dm: (search.dm as string) || undefined,
-    view: (search.view as string) || undefined,
-    agent: (search.agent as string) || undefined,
-    agentId: (search.agentId as string) || undefined,
-    tab: (search.tab as string) || undefined,
-  }),
+  validateSearch: settingsSearch,
 })
 
 const settingsSubRoutes = [
@@ -695,20 +543,13 @@ const settingsSubRoutes = [
   { path: '/settings/shop' },
   { path: '/settings/shop/orders' },
   { path: '/settings/appearance' },
-  { path: '/settings/notification' },
   { path: '/settings/friends' },
 ].map(({ path }) =>
   createRoute({
     getParentRoute: () => appRoute,
     path: path as '/settings/quickstart',
     component: SettingsPage,
-    validateSearch: (search: Record<string, unknown>) => ({
-      dm: (search.dm as string) || undefined,
-      view: (search.view as string) || undefined,
-      agent: (search.agent as string) || undefined,
-      agentId: (search.agentId as string) || undefined,
-      tab: (search.tab as string) || undefined,
-    }),
+    validateSearch: settingsSearch,
   }),
 )
 
@@ -716,12 +557,7 @@ const settingsDmRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/settings/dm',
   component: SettingsPage,
-  validateSearch: (search: Record<string, unknown>) => ({
-    dm: (search.dm as string) || undefined,
-    view: (search.view as string) || undefined,
-    agent: (search.agent as string) || undefined,
-    agentId: (search.agentId as string) || undefined,
-  }),
+  validateSearch: settingsSearch,
 })
 
 // Buddy settings aliases as first-class routes (to keep state in pathname)
@@ -729,59 +565,17 @@ const settingsBuddyRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/settings/buddy',
   component: SettingsPage,
-  validateSearch: (search: Record<string, unknown>) => ({
-    dm: (search.dm as string) || undefined,
-    view: (search.view as string) || undefined,
-    agent: (search.agent as string) || undefined,
-    agentId: (search.agentId as string) || undefined,
-  }),
+  validateSearch: settingsSearch,
 })
 
 const settingsBuddyMarketRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/settings/buddy/market',
   component: SettingsPage,
-  beforeLoad: ({ search }) => {
-    const staleSectionState = search.view || search.agent || search.agentId
-    if (staleSectionState) {
-      throw redirect({
-        to: '/settings/buddy/market',
-        search: marketplaceSearch(search as Record<string, unknown>),
-      })
-    }
-  },
-  validateSearch: (search: Record<string, unknown>) => ({
-    dm: (search.dm as string) || undefined,
-    view: (search.view as string) || undefined,
-    agent: (search.agent as string) || undefined,
-    agentId: (search.agentId as string) || undefined,
-    ...marketplaceSearch(search),
-  }),
+  validateSearch: marketplaceSearch,
 })
 
-const settingsBuddyCreateRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: '/settings/buddy/create',
-  component: SettingsPage,
-  validateSearch: (search: Record<string, unknown>) => ({
-    dm: (search.dm as string) || undefined,
-    agent: (search.agent as string) || undefined,
-    agentId: (search.agentId as string) || undefined,
-  }),
-})
-
-const settingsBuddyDetailRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: '/settings/buddy/detail',
-  component: SettingsPage,
-  validateSearch: (search: Record<string, unknown>) => ({
-    dm: (search.dm as string) || undefined,
-    agent: (search.agent as string) || undefined,
-    agentId: (search.agentId as string) || undefined,
-  }),
-})
-
-const buddyMgmtRoute = createRoute({
+const buddyContactsAlias = createRoute({
   getParentRoute: () => appRoute,
   path: '/buddies',
   beforeLoad: () => {
@@ -826,12 +620,6 @@ const discoverAppDetailRoute = createRoute({
   component: SpaceAppDirectoryDetailPage,
 })
 
-const discoverCloudRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: '/discover/cloud',
-  component: DiscoverPage,
-})
-
 const marketplaceRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/marketplace',
@@ -858,7 +646,7 @@ const myRentalsRoute = createRoute({
   beforeLoad: () => {
     throw redirect({
       to: '/settings/buddy/market',
-      search: {},
+      search: { section: 'myRented' },
     })
   },
   component: () => null,
@@ -940,47 +728,18 @@ const purchaseOrderDetailRoute = createRoute({
   }),
 })
 
-const cloudRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: '/cloud',
-  component: CloudSaasRoute,
-})
-
-const diyCloudRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: '/cloud/diy',
-  component: DiyCloudPage,
-})
-
-const cloudSplatRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: '/cloud/$',
-  component: CloudSaasRoute,
-})
-
-const cloudStoreRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: '/cloud/store',
-  component: CloudSaasRoute,
-})
-
-const cloudStoreDetailRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: '/cloud/store/$name',
-  component: CloudSaasRoute,
-})
-
-const cloudStoreDeployRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: '/cloud/store/$name/deploy',
-  component: CloudSaasRoute,
-})
-
-const developersCloudRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: '/developers/cloud',
-  component: DevelopersCloudPage,
-})
+// Keep bookmarked console links pointed at the current project control surface.
+const computerAliases = (
+  ['/cloud', '/cloud/$', '/discover/cloud', '/developers/cloud'] as const
+).map((path) =>
+  createRoute({
+    getParentRoute: () => appRoute,
+    path,
+    beforeLoad: () => {
+      throw redirect({ to: '/computers' })
+    },
+  }),
+)
 
 // Router
 const routeTree = rootRoute.addChildren([
@@ -992,19 +751,15 @@ const routeTree = rootRoute.addChildren([
   resetPasswordRoute,
   inviteRoute,
   oauthCallbackRoute,
-  desktopAuthCallbackRoute,
-  desktopDownloadRedirectRoute,
-  desktopReleaseRedirectRoute,
   oauthAuthorizeRoute,
   spaceAppShareRoute,
-  osAppRoute.addChildren([
+  appRoute.addChildren([
+    computersRoute,
     createSpaceRoute,
-    osSpaceRoute,
+    legacySpaceLink,
     spaceFallbackRoute,
     spacesFallbackRoute,
-    osLegacyRoute,
-  ]),
-  appRoute.addChildren([
+    legacyDesktopLink,
     serverLayoutRoute.addChildren([
       serverIndexRoute,
       channelRoute,
@@ -1017,20 +772,16 @@ const routeTree = rootRoute.addChildren([
     ]),
     settingsRoute,
     ...settingsSubRoutes,
-    playLaunchRoute,
     settingsBuddyRoute,
     settingsBuddyMarketRoute,
-    settingsBuddyCreateRoute,
-    settingsBuddyDetailRoute,
     settingsDmRoute,
-    buddyMgmtRoute,
+    buddyContactsAlias,
     discoverRoute,
     discoverBrowseRoute,
     discoverExploreRoute,
     discoverMarketRoute,
     discoverAppsRoute,
     discoverAppDetailRoute,
-    discoverCloudRoute,
     marketplaceRoute,
     myRentalsRoute,
     contractDetailRoute,
@@ -1045,24 +796,11 @@ const routeTree = rootRoute.addChildren([
     shopTagRoute,
     assetHomeRoute,
     purchaseOrderDetailRoute,
-    cloudRoute,
-    cloudStoreRoute,
-    cloudStoreDetailRoute,
-    cloudStoreDeployRoute,
-    diyCloudRoute,
-    cloudSplatRoute,
-    developersCloudRoute,
+    ...computerAliases,
   ]),
 ])
 
 const router = createRouter({ routeTree, basepath: '/app' })
-
-function isDesktopRuntime(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    Boolean((window as Window & { desktopAPI?: { isDesktop?: boolean } }).desktopAPI?.isDesktop)
-  )
-}
 
 // Render
 const root = document.getElementById('root')
@@ -1074,7 +812,5 @@ if (root) {
       </InviteCodeGateProvider>
     </QueryClientProvider>
   )
-  ReactDOM.createRoot(root).render(
-    isDesktopRuntime() ? appTree : <React.StrictMode>{appTree}</React.StrictMode>,
-  )
+  ReactDOM.createRoot(root).render(<React.StrictMode>{appTree}</React.StrictMode>)
 }

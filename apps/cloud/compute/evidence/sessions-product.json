@@ -1,0 +1,1 @@
+{"checkpointed": true, "concurrentWriterDenied": true, "firstRectangleMs": 7077, "height": 800, "invalidTreePreserved": true, "originGate": true, "persistedAfterSleep": true, "processSurvivesDisconnect": true, "regionBytes": 66832, "releaseFenced": true, "replayDenied": true, "terminalReadyMs": 4946, "test": "sessions", "width": 1280}

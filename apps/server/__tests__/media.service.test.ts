@@ -1,10 +1,10 @@
 import { Readable } from 'node:stream'
 import type { Logger } from 'pino'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MessageDao } from '../src/dao/message.dao'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { MessageDao } from '../src/modules/messaging/data/message.dao'
 import type { Database } from '../src/db'
-import { MediaService } from '../src/services/media.service'
-import type { PolicyService } from '../src/services/policy.service'
+import { MediaService } from '../src/modules/storage/services/media.service'
+import type { PolicyService } from '../src/modules/identity/services/policy.service'
 
 function createMediaService(
   overrides: Partial<ConstructorParameters<typeof MediaService>[0]> = {},
@@ -20,35 +20,38 @@ function createMediaService(
   })
 }
 
-function createIdentityAvatarDb(userRows: unknown[] = [], serverRows: unknown[] = []) {
-  const results = [userRows, serverRows]
+const aliasId = '01115712-6e39-4790-a2dc-6ca50e310465'
+function createIdentityAvatarDb(ref: string, source: string | null = null) {
   return {
-    select: vi.fn(() => ({
-      from: vi.fn(() => ({
-        where: vi.fn(() => ({
-          limit: vi.fn().mockResolvedValue(results.shift() ?? []),
-        })),
-      })),
-    })),
+    select: () => ({ from: () => ({ where: () => ({ limit: async () => [{ ref, source }] }) }) }),
   } as unknown as Database
 }
 
 describe('MediaService signed variants', () => {
   beforeEach(() => {
+    vi.stubEnv('MINIO_BUCKET', 'shadow')
     vi.stubEnv('MEDIA_SIGNING_SECRET', 'test-media-secret')
   })
 
-  it('resolves avatar content refs to stable public avatar URLs', () => {
+  afterEach(() => vi.unstubAllEnvs())
+  it('preserves stable API avatar paths without treating api as a bucket', () => {
+    const service = createMediaService()
+    const alias = '/api/avatars/01115712-6e39-4790-a2dc-6ca50e310465'
+    expect(service.resolveAvatarUrl(alias)).toBe(alias)
+    expect(service.resolveMediaUrl(alias)).toBe(alias)
+  })
+
+  it('never advertises a raw object as an identity image', () => {
     const service = createMediaService()
 
     expect(
       service.resolveMediaUrl('/shadow/avatars/avatar.png', 'image/png', {
         variant: 'avatar',
       }),
-    ).toBe('/api/media/avatar/shadow/avatars/avatar.png')
+    ).toBeNull()
   })
 
-  it('normalizes legacy signed avatar URLs back to public avatar URLs', () => {
+  it('does not convert short-lived attachment access into public access', () => {
     const service = createMediaService()
     const signed = service.createSignedUrl({
       contentRef: '/shadow/uploads/avatar.png',
@@ -58,7 +61,7 @@ describe('MediaService signed variants', () => {
       variant: 'avatar',
     })
 
-    expect(service.resolveAvatarUrl(signed.url)).toBe('/api/media/avatar/shadow/uploads/avatar.png')
+    expect(service.resolveAvatarUrl(signed.url)).toBeNull()
   })
 
   it('embeds avatar variants for transformable inline images', () => {
@@ -201,16 +204,15 @@ describe('MediaService signed variants', () => {
   })
 
   it('serves public avatar objects with public cross-origin cache headers', async () => {
-    const service = createMediaService()
+    const service = createMediaService({
+      db: createIdentityAvatarDb('/shadow/avatars/variants/avatar/avatar.webp'),
+    })
     service.minioClient = {
       statObject: vi.fn().mockResolvedValue({ size: 2 }),
       getObject: vi.fn().mockResolvedValue(Readable.from([Buffer.from('ok')])),
     } as unknown as typeof service.minioClient
 
-    const response = await service.getPublicAvatarResponse(
-      'shadow',
-      'avatars/variants/avatar/avatar.webp',
-    )
+    const response = await service.readAvatar(aliasId)
 
     expect(response.status).toBe(200)
     expect(response.headers['Access-Control-Allow-Origin']).toBe('*')
@@ -220,7 +222,7 @@ describe('MediaService signed variants', () => {
 
   it('serves legacy identity avatar uploads with historical readable filenames', async () => {
     const service = createMediaService({
-      db: createIdentityAvatarDb([{ id: 'user-1' }], []),
+      db: createIdentityAvatarDb('/shadow/uploads/example-avatar-示例文件 (1).png', 'user'),
     })
     const statObject = vi.fn().mockResolvedValue({ size: 2 })
     const getObject = vi.fn().mockResolvedValue(Readable.from([Buffer.from('ok')]))
@@ -229,10 +231,7 @@ describe('MediaService signed variants', () => {
       getObject,
     } as unknown as typeof service.minioClient
 
-    const response = await service.getPublicAvatarResponse(
-      'shadow',
-      'uploads/example-avatar-示例文件 (1).png',
-    )
+    const response = await service.readAvatar(aliasId)
 
     expect(response.status).toBe(200)
     expect(response.headers['Access-Control-Allow-Origin']).toBe('*')
@@ -243,16 +242,14 @@ describe('MediaService signed variants', () => {
   })
 
   it('does not expose ordinary uploads through the public avatar route', async () => {
-    const service = createMediaService()
+    const service = createMediaService({ db: createIdentityAvatarDb('/shadow/uploads/photo.png') })
     const statObject = vi.fn()
     service.minioClient = {
       statObject,
       getObject: vi.fn(),
     } as unknown as typeof service.minioClient
 
-    await expect(
-      service.getPublicAvatarResponse('shadow', 'uploads/photo.png'),
-    ).rejects.toMatchObject({
+    await expect(service.readAvatar(aliasId)).rejects.toMatchObject({
       status: 404,
     })
     expect(statObject).not.toHaveBeenCalled()

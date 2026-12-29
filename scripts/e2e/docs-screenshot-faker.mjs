@@ -22,27 +22,13 @@ const AGENT_PROFILES = [
   ['Pixel Curator', 'pixel-curator', 'Organizes visual references and creative assets.'],
 ]
 
-const DESKTOP_ICON_GRID = {
-  left: 24,
-  top: 56,
-  slotWidth: 104,
-  slotHeight: 112,
-}
-
-function iconPoint(col, row) {
-  return [
-    DESKTOP_ICON_GRID.left + col * DESKTOP_ICON_GRID.slotWidth,
-    DESKTOP_ICON_GRID.top + row * DESKTOP_ICON_GRID.slotHeight,
-  ]
-}
-
 const DOCS_SCREENSHOT_SCENARIOS = [
   {
     key: 'travel',
     label: 'Travel',
     name: 'Harbor Trip Planner',
     slug: 'harbor-trip',
-    tagline: 'A weekend travel desktop for routes, bookings, maps, and shared decisions.',
+    tagline: 'A weekend travel workspace for routes, bookings, maps, and shared decisions.',
     domain: 'weekend travel',
     accent: '#0ea5e9',
     channelNames: ['trip-plan', 'booking-desk'],
@@ -54,7 +40,7 @@ const DOCS_SCREENSHOT_SCENARIOS = [
 
 ## Plan
 
-Keep the route, hotel options, train times, and food list in one Desktop Mode workspace.
+Keep the route, hotel options, train times, and food list in one workspace.
 
 ## People
 
@@ -66,7 +52,7 @@ Keep the route, hotel options, train times, and food list in one Desktop Mode wo
 
 - Compare the two harbor hotels.
 - Pin the train and museum times.
-- Ask Buddy to summarize the latest booking changes.
+- Ask Bot to summarize the latest booking changes.
 `,
       },
       {
@@ -94,64 +80,12 @@ Theme: ${scenario.domain}
       },
     ],
     messages: [
-      'I moved the latest train options and hotel shortlist onto the desktop so we can decide without opening five tabs.',
-      'Buddy can turn the pinned itinerary into a day-by-day checklist after we lock the ferry time.',
+      'I moved the latest train options and hotel shortlist onto the workspace so we can decide without opening five tabs.',
+      'Bot can turn the pinned itinerary into a day-by-day checklist after we lock the ferry time.',
     ],
-    inboxTask: {
-      title: 'Prepare weekend booking handoff',
-      body: 'Check the itinerary, booking checklist, and food notes before the group confirms the trip.',
-      tags: ['travel', 'desktop-mode'],
-    },
-    desktop: {
-      screenshot: 'docs-desktop-travel-home.png',
-      capture: { kind: 'home', websiteAsset: 'travel-home.webp' },
-      builtins: [
-        ['workspace', 'Workspace', ...iconPoint(0, 1)],
-        ['cloud-computers', 'Cloud Computers', ...iconPoint(0, 2)],
-        ['app-store', 'App Center', ...iconPoint(0, 3)],
-        ['shop', 'Shop', ...iconPoint(0, 4)],
-      ],
-      files: [iconPoint(1, 1), iconPoint(1, 2), iconPoint(1, 3)],
-      apps: [iconPoint(2, 1)],
-      buddyInboxes: [
-        [0, ...iconPoint(1, 4)],
-        [1, ...iconPoint(2, 4)],
-      ],
-      widgets: {
-        brief: {
-          x: 520,
-          y: 86,
-          widthCells: 6,
-          heightCells: 4,
-          rotation: -2,
-          content:
-            '## Trip board\n\n- Pick hotel\n- Check train times\n- Share the harbor food map',
-        },
-        typewriter: {
-          x: 1010,
-          y: 94,
-          widthCells: 6,
-          heightCells: 4,
-          content: 'Weekend plan\nRoutes + bookings + notes',
-          fontSize: 30,
-        },
-        photo: {
-          x: 1070,
-          y: 430,
-          widthCells: 5,
-          aspectRatio: 1.5,
-          rotation: 2,
-          title: 'Harbor reference',
-        },
-        chat: {
-          x: 520,
-          y: 690,
-          widthCells: 9,
-          heightCells: 2,
-          placeholder: 'Ask Buddy to compare the two hotels...',
-          completionItems: ['Summarize bookings', 'Draft day two plan', 'Check packing list'],
-        },
-      },
+    view: {
+      screenshot: 'docs-im-travel-home.png',
+      capture: { kind: 'home' },
     },
   },
   {
@@ -159,7 +93,7 @@ Theme: ${scenario.domain}
     label: 'Gaming',
     name: 'Night Raid Room',
     slug: 'night-raid',
-    tagline: 'A game community desktop for raid timing, voice prep, clips, and team notes.',
+    tagline: 'A game community workspace for raid timing, voice prep, clips, and team notes.',
     domain: 'game night',
     accent: '#8b5cf6',
     channelNames: ['raid-lobby', 'clip-review'],
@@ -175,7 +109,7 @@ Theme: ${scenario.domain}
 - ${people[1].name}: clip review
 - ${people[2].name}: loot notes
 
-Keep the party roster, strategy notes, and clip links visible on Desktop Mode.
+Keep the party roster, strategy notes, and clip links visible on the workspace.
 `,
       },
       {
@@ -202,63 +136,12 @@ Clips to review after the match:
       },
     ],
     messages: [
-      'Raid plan is pinned on the desktop. Keep the build notes beside chat while we queue.',
-      'I added the clip queue so Buddy can turn highlights into a recap after the session.',
+      'Raid plan is pinned on the workspace. Keep the build notes beside chat while we queue.',
+      'I added the clip queue so Bot can turn highlights into a recap after the session.',
     ],
-    inboxTask: {
-      title: 'Prepare raid recap handoff',
-      body: 'Review the raid plan, clip queue, and build notes before publishing the recap.',
-      tags: ['gaming', 'desktop-mode'],
-    },
-    desktop: {
-      screenshot: 'docs-desktop-gaming-channel.png',
-      capture: { kind: 'channel', websiteAsset: 'gaming-channel.webp' },
-      builtins: [
-        ['workspace', 'Workspace', ...iconPoint(10, 1)],
-        ['cloud-computers', 'Cloud Computers', ...iconPoint(11, 1)],
-        ['app-store', 'App Center', ...iconPoint(12, 1)],
-        ['shop', 'Shop', ...iconPoint(13, 1)],
-      ],
-      files: [iconPoint(10, 2), iconPoint(11, 2), iconPoint(12, 2)],
-      apps: [iconPoint(13, 2)],
-      buddyInboxes: [
-        [0, ...iconPoint(13, 3)],
-        [1, ...iconPoint(14, 3)],
-      ],
-      widgets: {
-        brief: {
-          x: 940,
-          y: 420,
-          widthCells: 6,
-          heightCells: 4,
-          rotation: 2,
-          content: '## Queue\n\n- Confirm roster\n- Keep phase notes open\n- Send clip recap',
-        },
-        typewriter: {
-          x: 640,
-          y: 92,
-          widthCells: 6,
-          heightCells: 4,
-          content: 'Raid night\nChat + files + clips',
-          fontSize: 30,
-        },
-        photo: {
-          x: 1280,
-          y: 548,
-          widthCells: 5,
-          aspectRatio: 1.5,
-          rotation: -3,
-          title: 'Setup reference',
-        },
-        chat: {
-          x: 830,
-          y: 720,
-          widthCells: 8,
-          heightCells: 2,
-          placeholder: 'Ask Buddy to prepare the raid recap...',
-          completionItems: ['Summarize clips', 'Draft raid recap', 'List next builds'],
-        },
-      },
+    view: {
+      screenshot: 'docs-im-gaming-channel.png',
+      capture: { kind: 'channel' },
     },
   },
   {
@@ -266,7 +149,7 @@ Clips to review after the match:
     label: 'Family',
     name: 'Family Home Board',
     slug: 'family-board',
-    tagline: 'A shared family desktop for chores, school papers, photos, and weekend plans.',
+    tagline: 'A shared family workspace for chores, school papers, photos, and weekend plans.',
     domain: 'family planning',
     accent: '#22c55e',
     channelNames: ['home-board', 'weekend-plan'],
@@ -282,7 +165,7 @@ Clips to review after the match:
 - ${people[1].name}: grocery list
 - ${people[2].name}: weekend route
 
-Use Desktop Mode as a calm home board for the week.
+Use the workspace as a calm home board for the week.
 `,
       },
       {
@@ -308,67 +191,14 @@ Use Desktop Mode as a calm home board for the week.
       },
     ],
     messages: [
-      'I put the grocery list and school forms on the desktop so the weekend plan stays visible.',
-      'Buddy can turn the family week note into reminders after we finish the checklist.',
+      'I put the grocery list and school forms on the workspace so the weekend plan stays visible.',
+      'Bot can turn the family week note into reminders after we finish the checklist.',
     ],
-    inboxTask: {
-      title: 'Prepare family week reminders',
-      body: 'Review school forms, grocery list, and weekend notes before creating reminders.',
-      tags: ['family', 'desktop-mode'],
-    },
-    desktop: {
-      screenshot: 'docs-desktop-family-file.png',
+    view: {
+      screenshot: 'docs-im-family-file.png',
       capture: {
         kind: 'file',
         fileName: 'Family week.md',
-        window: { x: 64, y: 92, width: 900, height: 690 },
-      },
-      builtins: [
-        ['workspace', 'Workspace', ...iconPoint(10, 1)],
-        ['cloud-computers', 'Cloud Computers', ...iconPoint(11, 1)],
-        ['app-store', 'App Center', ...iconPoint(12, 1)],
-        ['shop', 'Shop', ...iconPoint(13, 1)],
-      ],
-      files: [iconPoint(10, 2), iconPoint(11, 2), iconPoint(12, 2)],
-      apps: [iconPoint(13, 2)],
-      buddyInboxes: [
-        [0, ...iconPoint(13, 3)],
-        [1, ...iconPoint(14, 3)],
-      ],
-      widgets: {
-        brief: {
-          x: 1040,
-          y: 390,
-          widthCells: 6,
-          heightCells: 4,
-          rotation: -1,
-          content:
-            '## Home board\n\n- Forms by Thursday\n- Groceries before dinner\n- Picnic route on Saturday',
-        },
-        typewriter: {
-          x: 1040,
-          y: 650,
-          widthCells: 6,
-          heightCells: 3,
-          content: 'One family board\nEveryone sees the week',
-          fontSize: 26,
-        },
-        photo: {
-          x: 1370,
-          y: 548,
-          widthCells: 4,
-          aspectRatio: 1.35,
-          rotation: 2,
-          title: 'Weekend photo',
-        },
-        chat: {
-          x: 1040,
-          y: 790,
-          widthCells: 7,
-          heightCells: 2,
-          placeholder: 'Ask Buddy to make family reminders...',
-          completionItems: ['Create reminders', 'Summarize chores', 'Plan picnic'],
-        },
       },
     },
   },
@@ -377,7 +207,7 @@ Use Desktop Mode as a calm home board for the week.
     label: 'Art',
     name: 'Sketch Studio Desk',
     slug: 'sketch-studio',
-    tagline: 'A visual studio desktop for references, drafts, app tools, and cloud rendering.',
+    tagline: 'A visual studio workspace for references, drafts, app tools, and cloud rendering.',
     domain: 'drawing studio',
     accent: '#f97316',
     channelNames: ['studio-wall', 'review-table'],
@@ -393,7 +223,7 @@ Use Desktop Mode as a calm home board for the week.
 - ${people[1].name}: reference cleanup
 - ${people[2].name}: review notes
 
-Keep reference files, comments, and render tools on the same desktop.
+Keep reference files, comments, and render tools on the same workspace.
 `,
       },
       {
@@ -419,65 +249,13 @@ Keep reference files, comments, and render tools on the same desktop.
     ],
     messages: [
       'The reference board is pinned. Keep it next to the cloud computer while the render tool warms up.',
-      'Buddy can collect review notes from the channel and turn them into the next sketch pass.',
+      'Bot can collect review notes from the channel and turn them into the next sketch pass.',
     ],
-    inboxTask: {
-      title: 'Prepare sketch review handoff',
-      body: 'Read the reference board and review notes before creating the next art pass.',
-      tags: ['drawing', 'desktop-mode'],
-    },
-    desktop: {
-      screenshot: 'docs-desktop-art-cloud-computer.png',
+    view: {
+      screenshot: 'docs-im-art-cloud-computer.png',
       capture: {
         kind: 'builtin',
         builtinKey: 'cloud-computers',
-        window: { x: 56, y: 86, width: 920, height: 720 },
-      },
-      builtins: [
-        ['workspace', 'Workspace', ...iconPoint(10, 1)],
-        ['cloud-computers', 'Cloud Computers', ...iconPoint(11, 1)],
-        ['app-store', 'App Center', ...iconPoint(12, 1)],
-        ['shop', 'Shop', ...iconPoint(13, 1)],
-      ],
-      files: [iconPoint(10, 2), iconPoint(11, 2), iconPoint(12, 2)],
-      apps: [iconPoint(13, 2)],
-      buddyInboxes: [
-        [0, ...iconPoint(13, 0)],
-        [1, ...iconPoint(14, 0)],
-      ],
-      widgets: {
-        brief: {
-          x: 1030,
-          y: 388,
-          widthCells: 6,
-          heightCells: 4,
-          rotation: 3,
-          content: '## Studio\n\n- Compare references\n- Render in cloud\n- Collect review notes',
-        },
-        typewriter: {
-          x: 1030,
-          y: 650,
-          widthCells: 6,
-          heightCells: 3,
-          content: 'Sketch desk\nReferences + tools',
-          fontSize: 26,
-        },
-        photo: {
-          x: 1360,
-          y: 535,
-          widthCells: 4,
-          aspectRatio: 1.35,
-          rotation: -2,
-          title: 'Reference table',
-        },
-        chat: {
-          x: 1030,
-          y: 790,
-          widthCells: 7,
-          heightCells: 2,
-          placeholder: 'Ask Buddy to collect review notes...',
-          completionItems: ['Summarize review', 'Prepare render list', 'Draft art caption'],
-        },
       },
     },
   },
@@ -486,7 +264,7 @@ Keep reference files, comments, and render tools on the same desktop.
     label: 'Music',
     name: 'Band Practice Desk',
     slug: 'band-practice',
-    tagline: 'A music desktop for setlists, lyric notes, rehearsal tasks, and shared recordings.',
+    tagline: 'A music workspace for setlists, lyric notes, rehearsal tasks, and shared recordings.',
     domain: 'music rehearsal',
     accent: '#ec4899',
     channelNames: ['setlist', 'rehearsal'],
@@ -502,7 +280,7 @@ Keep reference files, comments, and render tools on the same desktop.
 - ${people[1].name}: recording notes
 - ${people[2].name}: lyric changes
 
-Keep setlist, lyrics, recordings, and Buddy task handoff on one desktop.
+Keep setlist, lyrics, recordings, and rehearsal notes on one workspace.
 `,
       },
       {
@@ -527,75 +305,14 @@ Keep setlist, lyrics, recordings, and Buddy task handoff on one desktop.
       },
     ],
     messages: [
-      'Setlist and lyric notes are pinned. Buddy can prepare the rehearsal recap when the take is uploaded.',
+      'Setlist and lyric notes are pinned. Bot can prepare the rehearsal recap when the take is uploaded.',
       'I kept the recording checklist visible so we do not lose the phone memo backup.',
     ],
-    inboxTask: {
-      title: 'Prepare rehearsal recap',
-      body: 'Review the setlist, lyric notes, and recording checklist before writing the band recap.',
-      tags: ['music', 'desktop-mode'],
-    },
-    desktop: {
-      screenshot: 'docs-desktop-music-buddy-inbox.png',
-      capture: { kind: 'inbox', websiteAsset: 'music-buddy-inbox.webp' },
-      builtins: [
-        ['workspace', 'Workspace', ...iconPoint(0, 1)],
-        ['cloud-computers', 'Cloud Computers', ...iconPoint(1, 1)],
-        ['app-store', 'App Center', ...iconPoint(2, 1)],
-        ['shop', 'Shop', ...iconPoint(3, 1)],
-      ],
-      files: [iconPoint(0, 2), iconPoint(1, 2), iconPoint(2, 2)],
-      apps: [iconPoint(3, 2)],
-      buddyInboxes: [
-        [0, ...iconPoint(0, 4)],
-        [1, ...iconPoint(1, 4)],
-      ],
-      widgets: {
-        brief: {
-          x: 520,
-          y: 86,
-          widthCells: 6,
-          heightCells: 4,
-          rotation: -3,
-          content:
-            '## Practice\n\n- Confirm setlist\n- Record final take\n- Send recap after rehearsal',
-        },
-        typewriter: {
-          x: 520,
-          y: 405,
-          widthCells: 6,
-          heightCells: 3,
-          content: 'Practice desk\nSetlist + lyrics + recap',
-          fontSize: 26,
-        },
-        photo: {
-          x: 800,
-          y: 500,
-          widthCells: 4,
-          aspectRatio: 1.35,
-          rotation: 2,
-          title: 'Rehearsal reference',
-        },
-        chat: {
-          x: 520,
-          y: 720,
-          widthCells: 8,
-          heightCells: 2,
-          placeholder: 'Ask Buddy to write the rehearsal recap...',
-          completionItems: ['Draft recap', 'List lyric changes', 'Prepare next practice'],
-        },
-      },
+    view: {
+      screenshot: 'docs-im-music-channel.png',
+      capture: { kind: 'channel' },
     },
   },
-]
-
-export const LEGACY_DOCS_SCREENSHOT_FILE_NAMES = [
-  'Launch brief.md',
-  'Cloud runbook.md',
-  'Interview notes.md',
-  'Desktop launch brief.md',
-  'Desktop cloud runbook.md',
-  'Desktop interview notes.md',
 ]
 
 function fnv1a(input) {
@@ -644,35 +361,30 @@ function slugify(value) {
 
 const WEBSITE_SCENARIO_ASSETS = {
   travel: {
-    wallpaper: 'animal-orchestra/wallpapers/travel-planning.png',
     workspacePhoto: 'animal-orchestra/photos/travel-planning.png',
     banner: 'home-sections/space-earth-horizon-2.png',
     serverIcon: 'animal-orchestra/server-icons/travel-map.png',
     appIcon: 'animal-orchestra/app-icons/travel-map.png',
   },
   gaming: {
-    wallpaper: 'animal-orchestra/wallpapers/game-night.png',
     workspacePhoto: 'animal-orchestra/photos/family-game-board.png',
     banner: 'home-sections/space-ringed-planet.png',
     serverIcon: 'animal-orchestra/server-icons/game-night.png',
     appIcon: 'animal-orchestra/app-icons/game-dice.png',
   },
   family: {
-    wallpaper: 'animal-orchestra/wallpapers/family-board.png',
     workspacePhoto: 'animal-orchestra/photos/community-shop.png',
     banner: 'home-sections/space-planet-left-2.png',
     serverIcon: 'animal-orchestra/server-icons/family-board.png',
     appIcon: 'animal-orchestra/app-icons/message-board.png',
   },
   art: {
-    wallpaper: 'animal-orchestra/wallpapers/art-studio.png',
     workspacePhoto: 'animal-orchestra/photos/art-workshop.png',
     banner: 'home-sections/space-planet-close.png',
     serverIcon: 'animal-orchestra/server-icons/art-studio.png',
     appIcon: 'animal-orchestra/app-icons/paint-palette.png',
   },
   music: {
-    wallpaper: 'animal-orchestra/wallpapers/music-rehearsal.png',
     workspacePhoto: 'animal-orchestra/photos/orchestra-rehearsal.png',
     banner: 'home-sections/space-ringed-planet.png',
     serverIcon: 'animal-orchestra/server-icons/music-rehearsal.png',
@@ -756,7 +468,7 @@ export function createDocsScreenshotFixture(seed = DEFAULT_SEED, scenarioInput) 
         name,
         username: `${username}-${scenario.key}-${hash.slice(0, 4)}`,
         description,
-        kernelType: 'openclaw',
+        kernelType: 'external',
         avatarUrl: null,
         avatarAsset: websiteAsset(avatarAsset),
         avatarAssetPublicPath: avatarAsset,
@@ -784,7 +496,7 @@ export function createDocsScreenshotFixture(seed = DEFAULT_SEED, scenarioInput) 
       key: 'handoff',
       name: scenario.channelNames[1],
       type: 'text',
-      topic: `${scenario.label} tasks, files, cloud computer notes, and Buddy coordination.`,
+      topic: `${scenario.label} tasks, files, cloud computer notes, and Bot coordination.`,
     },
   ]
 
@@ -841,7 +553,7 @@ export function createDocsScreenshotFixture(seed = DEFAULT_SEED, scenarioInput) 
           {
             name: 'handoff.prepare',
             title: 'Prepare handoff',
-            description: `Prepare a ${scenario.domain} handoff from the desktop context.`,
+            description: `Prepare a ${scenario.domain} handoff from the workspace context.`,
             ingress: { path: '/commands/handoff.prepare' },
             permission: `${scenario.key}.handoff:read`,
             action: 'read',
@@ -880,19 +592,12 @@ export function createDocsScreenshotFixture(seed = DEFAULT_SEED, scenarioInput) 
     channels,
     agents: agentProfiles,
     spaceApps,
-    cloudComputer: {
-      name: `${scenario.name} Cloud`,
-      description: `Always-on browser, terminal, and desktop runtime for ${scenario.domain}.`,
-    },
     files,
     media: {
-      wallpaperName: `docs-${scenario.key}-wallpaper-${hash}.png`,
-      wallpaperAsset: websiteAsset(scenarioAssets.wallpaper),
       workspacePhotoName: `docs-${scenario.key}-reference-${hash}.png`,
       workspacePhotoAsset: websiteAsset(scenarioAssets.workspacePhoto),
       workspacePhotoUrl: '',
       publicAssets: {
-        wallpaper: scenarioAssets.wallpaper,
         workspacePhoto: scenarioAssets.workspacePhoto,
         serverIcon: scenarioAssets.serverIcon,
         serverBanner: scenarioAssets.banner,
@@ -918,8 +623,7 @@ export function createDocsScreenshotFixture(seed = DEFAULT_SEED, scenarioInput) 
         content: `@${agentProfiles[0].name} please use the pinned files and keep the next handoff readable.`,
       },
     ],
-    inboxTask: scenario.inboxTask,
-    desktop: scenario.desktop,
+    view: scenario.view,
     shop: {
       category: {
         name: `${scenario.label} Kits`,
@@ -929,8 +633,8 @@ export function createDocsScreenshotFixture(seed = DEFAULT_SEED, scenarioInput) 
         {
           name: `${scenario.label} Desktop Kit`,
           slug: `${scenario.key}-desktop-kit-${hash.slice(0, 4)}`,
-          summary: `Templates for a ${scenario.domain} desktop.`,
-          description: `Includes pinned files, channel conventions, and Buddy handoff patterns for ${scenario.domain}.`,
+          summary: `Templates for a ${scenario.domain} workspace.`,
+          description: `Includes pinned files, channel conventions, and Bot handoff patterns for ${scenario.domain}.`,
           basePrice: 6900,
           status: 'active',
           tags: [scenario.key, 'desktop'],
@@ -946,163 +650,5 @@ export function createDocsScreenshotFixture(seed = DEFAULT_SEED, scenarioInput) 
         },
       ],
     },
-  }
-}
-
-function builtinItem([builtinKey, title, x, y]) {
-  return {
-    id: `docs-builtin-${builtinKey}`,
-    kind: 'builtin-app',
-    builtinKey,
-    title,
-    x,
-    y,
-  }
-}
-
-function visibleFileItem(file, [x, y]) {
-  return {
-    id: `docs-file-${file.id}`,
-    kind: 'workspace-node',
-    workspaceNodeId: file.id,
-    source: 'pinned',
-    x,
-    y,
-  }
-}
-
-function hiddenFileItem(file, index) {
-  return {
-    id: `docs-file-${file.id}`,
-    kind: 'workspace-node',
-    workspaceNodeId: file.id,
-    source: 'pinned',
-    hidden: true,
-    x: 40 + index * 24,
-    y: 900,
-  }
-}
-
-function spaceAppItem(app, [x, y]) {
-  return {
-    id: `docs-app-${app.appKey}`,
-    kind: 'space-app',
-    appKey: app.appKey,
-    appId: app.id,
-    title: app.name,
-    iconUrl: app.iconUrl,
-    x,
-    y,
-  }
-}
-
-function buddyInboxItem(agent, [x, y]) {
-  return {
-    id: `docs-buddy-inbox-${agent.id}`,
-    kind: 'buddy-inbox',
-    agentId: agent.id,
-    title: agent.botUser?.displayName ?? agent.name,
-    x,
-    y,
-  }
-}
-
-export function createDocsDesktopLayout({ fixture, files, agents, spaceApps = fixture.spaceApps }) {
-  const updatedAt = fixture.stableTimestamp
-  const fileByName = new Map(files.map((file) => [file.name, file]))
-  const visibleFiles = fixture.files
-    .map((file, index) => {
-      const record = fileByName.get(file.name)
-      const point = fixture.desktop.files[index]
-      return record && point ? visibleFileItem(record, point) : null
-    })
-    .filter(Boolean)
-  const hiddenFiles = files.filter(
-    (file) =>
-      file.name === 'Wallpapers' ||
-      file.name.startsWith('docs-') ||
-      file.name.startsWith('docs-wallpaper-') ||
-      file.name.startsWith('docs-os-sketch-') ||
-      LEGACY_DOCS_SCREENSHOT_FILE_NAMES.includes(file.name),
-  )
-  const visibleSpaceApps = (fixture.desktop.apps ?? [])
-    .map((point, index) => {
-      const app = spaceApps[index]
-      return app && point ? spaceAppItem(app, point) : null
-    })
-    .filter(Boolean)
-  const visibleBuddyInboxes = (fixture.desktop.buddyInboxes ?? [])
-    .map(([agentIndex, x, y]) => {
-      const agent = agents[agentIndex]
-      return agent ? buddyInboxItem(agent, [x, y]) : null
-    })
-    .filter(Boolean)
-  const workspacePhotoFile = fixture.media.workspacePhotoName
-    ? fileByName.get(fixture.media.workspacePhotoName)
-    : null
-  const photoSource = workspacePhotoFile
-    ? {
-        sourceType: 'workspace-file',
-        source: workspacePhotoFile.id,
-        workspaceFileName: workspacePhotoFile.name,
-      }
-    : {
-        sourceType: 'url',
-        source: fixture.media.workspacePhotoUrl,
-      }
-  const defaultAgentId = agents[0]?.id ?? null
-  const widgets = fixture.desktop.widgets
-
-  return {
-    version: 2,
-    items: [
-      ...fixture.desktop.builtins.map(builtinItem),
-      ...visibleFiles,
-      ...visibleSpaceApps,
-      ...visibleBuddyInboxes,
-      ...hiddenFiles.map(hiddenFileItem),
-    ],
-    widgets: [
-      {
-        id: 'docs-widget-brief',
-        kind: 'sticky-note',
-        zIndex: 20,
-        updatedAt,
-        ...widgets.brief,
-      },
-      {
-        id: 'docs-widget-typewriter',
-        kind: 'typewriter',
-        zIndex: 10,
-        speedMs: 15,
-        pauseMs: 8000,
-        loop: false,
-        cursor: false,
-        fontFamily: 'system',
-        color: '#f8fafc',
-        textShadow: 'soft',
-        textStrokeWidth: 0,
-        textStrokeColor: '#0f172a',
-        updatedAt,
-        ...widgets.typewriter,
-      },
-      {
-        id: 'docs-widget-photo',
-        kind: 'photo',
-        ...photoSource,
-        zIndex: 15,
-        updatedAt,
-        ...widgets.photo,
-      },
-      {
-        id: 'docs-widget-chat',
-        kind: 'chat-input',
-        zIndex: 30,
-        defaultAgentId,
-        inboxViewMode: 'chat',
-        updatedAt,
-        ...widgets.chat,
-      },
-    ],
   }
 }

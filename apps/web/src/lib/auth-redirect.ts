@@ -1,5 +1,5 @@
 const APP_BASE = '/app'
-const FALLBACK_ROUTER_PATH = '/space'
+const FALLBACK_ROUTER_PATH = '/discover'
 
 export function defaultAuthenticatedRouterPath(): string {
   return FALLBACK_ROUTER_PATH
@@ -63,14 +63,4 @@ export function webRedirectFromRouterPath(path?: string | null): string {
 export function authenticatedRouterPathFromRedirect(redirect?: string | null): string {
   const routerPath = routerPathFromRedirect(redirect)
   return isAuthRouterPath(routerPath) ? defaultAuthenticatedRouterPath() : routerPath
-}
-
-export function isDesktopAuthContinuationPath(path?: string | null): boolean {
-  if (!path) return false
-  const routerPath = routerPathFromRedirect(path)
-  return (
-    routerPath === '/desktop-auth-callback' ||
-    routerPath.startsWith('/desktop-auth-callback?') ||
-    routerPath.startsWith('/desktop-auth-callback#')
-  )
 }

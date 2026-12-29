@@ -1,6 +1,6 @@
 import { cn } from '@shadowob/ui'
 import { useQuery } from '@tanstack/react-query'
-import { useLocation, useNavigate } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { AppWindow, Hash, Home, Loader2, Search, ShoppingBag, Volume2 } from 'lucide-react'
 import {
   type ComponentType,
@@ -13,7 +13,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fetchApi } from '../../lib/api'
-import type { OsCommandDetail } from '../../pages/os-experiment/types'
+
 import { useChatStore } from '../../stores/chat.store'
 import { useUIStore } from '../../stores/ui.store'
 import { UserAvatar } from '../common/avatar'
@@ -105,8 +105,6 @@ function serverRouteKey(server: ServerEntry['server']) {
 export function CommandPalette() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const location = useLocation()
-  const isOsRoute = /^(?:\/app)?\/(?:os|space|spaces)(?:\/|$)/u.test(location.pathname)
   const activeServerId = useChatStore((state) => state.activeServerId)
   const activeChannelId = useChatStore((state) => state.activeChannelId)
   const setActiveServer = useChatStore((state) => state.setActiveServer)
@@ -206,67 +204,34 @@ export function CommandPalette() {
     setOpen(false)
   }, [])
 
-  const dispatchOsCommand = useCallback((detail: OsCommandDetail) => {
-    window.dispatchEvent(new CustomEvent<OsCommandDetail>('shadow:os-command', { detail }))
-  }, [])
-
   const openServer = useCallback(
     (server: ServerEntry['server']) => {
       setActiveServer(server.id)
-      if (isOsRoute) {
-        dispatchOsCommand({
-          action: 'open-server',
-          serverId: server.id,
-          serverSlug: serverRouteKey(server),
-        })
-        return
-      }
       setMobileView('channels')
       navigate({ to: '/servers/$serverSlug', params: { serverSlug: serverRouteKey(server) } })
     },
-    [dispatchOsCommand, isOsRoute, navigate, setActiveServer, setMobileView],
+    [navigate, setActiveServer, setMobileView],
   )
 
   const openChannel = useCallback(
     (channel: PaletteChannel) => {
       setActiveServer(channel.server.id)
-      if (isOsRoute) {
-        dispatchOsCommand({
-          action: 'open-channel',
-          serverId: channel.server.id,
-          serverSlug: serverRouteKey(channel.server),
-          channelId: channel.id,
-        })
-        return
-      }
       setMobileView('chat')
       navigate({
         to: '/servers/$serverSlug/channels/$channelId',
         params: { serverSlug: serverRouteKey(channel.server), channelId: channel.id },
       })
     },
-    [dispatchOsCommand, isOsRoute, navigate, setActiveServer, setMobileView],
+    [navigate, setActiveServer, setMobileView],
   )
 
   const openDirectChannel = useCallback(
     (channel: DirectChannelEntry) => {
-      if (isOsRoute && activeServer) {
-        dispatchOsCommand({
-          action: 'open-direct-message',
-          serverId: activeServer.id,
-          serverSlug: serverRouteKey(activeServer),
-          channelId: channel.id,
-          peerUserId: channel.otherUser?.id,
-          title: channel.otherUser?.displayName ?? channel.otherUser?.username,
-          iconUrl: channel.otherUser?.avatarUrl,
-        })
-        return
-      }
       setActiveServer(null)
       setMobileView('chat')
       navigate({ to: '/dm/$dmChannelId', params: { dmChannelId: channel.id } })
     },
-    [activeServer, dispatchOsCommand, isOsRoute, navigate, setActiveServer, setMobileView],
+    [navigate, setActiveServer, setMobileView],
   )
 
   const { prefix, keyword } = parsePaletteSearch(searchValue)
@@ -331,19 +296,9 @@ export function CommandPalette() {
             detail: activeServer.name,
             run: () => {
               setActiveServer(activeServer.id)
-              if (isOsRoute) {
-                dispatchOsCommand({
-                  action: 'open-builtin',
-                  serverId: activeServer.id,
-                  serverSlug: serverRouteKey(activeServer),
-                  builtinKey: 'app-store',
-                })
-                return
-              }
               navigate({
-                to: '/spaces/$serverIdOrSlug',
-                params: { serverIdOrSlug: serverRouteKey(activeServer) },
-                search: { builtin: 'app-store' },
+                to: '/servers/$serverSlug/space-apps',
+                params: { serverSlug: serverRouteKey(activeServer) },
               })
             },
           },
@@ -355,15 +310,6 @@ export function CommandPalette() {
             detail: activeServer.name,
             run: () => {
               setActiveServer(activeServer.id)
-              if (isOsRoute) {
-                dispatchOsCommand({
-                  action: 'open-builtin',
-                  serverId: activeServer.id,
-                  serverSlug: serverRouteKey(activeServer),
-                  builtinKey: 'shop',
-                })
-                return
-              }
               navigate({
                 to: '/servers/$serverSlug/shop',
                 params: { serverSlug: serverRouteKey(activeServer) },
@@ -453,8 +399,6 @@ export function CommandPalette() {
     canShowDirect,
     canShowServers,
     directChannels,
-    dispatchOsCommand,
-    isOsRoute,
     keyword,
     navigate,
     openChannel,

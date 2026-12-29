@@ -1,0 +1,20 @@
+{
+  "test": "development-console",
+  "widths": [
+    {
+      "width": 1320,
+      "development": true,
+      "terminal": true,
+      "usage": true,
+      "schedule": true
+    },
+    {
+      "width": 390,
+      "development": true,
+      "terminal": true,
+      "usage": true,
+      "schedule": true
+    }
+  ],
+  "approvedDestinations": true
+}

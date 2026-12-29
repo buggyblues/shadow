@@ -1,30 +1,26 @@
 # Space App 开发手册
 
-本文是新增或维护 Space App 的总入口。当前标准采用 [Space App Shadow Gateway 契约简化](../decisions/space-app-shadow-gateway-contract.zh-CN.md)：Space App 的 `/api/*` 只属于 Space App 自己；Shadow 平台 ingress 只使用 `/.shadow/*`；Buddy/CLI 只通过 Shadow gateway 调用 Space App。
+[平台接口](../api/space-apps.md)规定了应用和网关的职责。社区应用自己管理 `/api/*`，虾豆通过 `/.shadow/*` 分发经过验证的请求，Bot 和 CLI 通过虾豆网关调用应用。
 
 ## 文档地图
 
 | 问题 | 看这里 |
 | --- | --- |
 | Space App 平台 API、manifest、gateway、安全模型 | [Space App API Reference](../api/space-apps.md) |
-| Space App API 与平台 gateway 边界 | [Space App Shadow Gateway 契约简化](../decisions/space-app-shadow-gateway-contract.zh-CN.md) |
-| 为什么 Space App 是独立应用 | [Space App 独立运行契约](../decisions/space-app-independent-contract.zh-CN.md) |
-| 本地运行、组合 runtime、生产部署 | [integrations README](../../integrations/README.md) |
 | UI/UX、布局、导航、空状态、移动端体验 | [Space App UI/UX 设计规范](../design-system/space-app-ui-ux-guidelines.zh-CN.md) |
 | 嵌入 Shadow 时的 OAuth 授权体验 | [Bridge OAuth 最佳实践](./space-app-bridge-oauth-best-practices.zh-CN.md) |
-| Buddy Inbox 任务卡协议 | [Buddy Inbox API](../api/buddy-inbox.md) |
 | 桌面与移动端小组件注册、数据和安全边界 | [Widgets API](../api/widgets.md) |
 
 ## 架构边界
 
-Space App 是独立应用。Shadow 提供安装、server context、command gateway、权限、审批、Buddy grant、Inbox 投递和宿主 UI 能力；Space App 自己拥有业务数据、业务 API、页面、用户系统、session、持久化和领域权限。
+Space App 是独立应用。Shadow 提供安装、server context、command gateway、权限、审批、Bot grant 和宿主 UI 能力。Space App 自己拥有业务数据、业务 API、页面、用户系统、session、持久化和领域权限。
 
 默认分工：
 
 - Space App UI 调 Space App-owned `/api/*`。
 - Space App backend 维护自己的用户、session、RBAC 和业务 API。
 - Shadow OAuth 只用于账号关联、server context 或 Shadow REST 授权。
-- Buddy/CLI 调 Shadow `/api/servers/:serverId/space-apps/:appKey/commands/:commandName`。
+- Bot/CLI 调 Shadow `/api/servers/:serverId/space-apps/:appKey/commands/:commandName`。
 - Shadow 校验后转发到 Space App `/.shadow/commands/:commandName`。
 - iframe bridge 只做宿主体验增强，例如打开 OAuth、Copilot、Workspace、路由同步。
 
@@ -89,8 +85,7 @@ Manifest 是 Shadow 安装和 gateway 调用 Space App 的合同。新增 comman
 - Shadow OAuth scope：Space App backend 能调用哪些 Shadow API。
 - server membership/resource access：Shadow Actor 是否能访问目标 server 或资源。
 - command permission/default approval：Shadow gateway 是否允许执行 Space App command。
-- Buddy grant：某个 Buddy 是否允许使用该 Space App command 或接收 Space App 投递。
-- Inbox admission：目标 Inbox 是否接受该来源投递。
+- Bot grant：某个 Bot 是否允许使用该 Space App command 。
 
 ## Space App UI 和业务 API
 
@@ -107,13 +102,7 @@ Space App backend 按自己的模型鉴权：
 - Space App 自己的匿名/公开访问策略
 - Space App 自己的组织、项目、角色和资源权限
 
-如果业务操作需要触发 Buddy 工作，仍然先进入 Space App-owned API：
-
-```text
-POST /api/cards/:cardId/dispatch
-```
-
-该 route 由 Space App backend 校验本地权限，然后调用 Shadow REST 投递 Inbox task 或触发 Shadow command gateway。
+若需要调用已安装应用的命令，后端必须先确认当前用户具有业务操作权限，再通过虾豆命令网关提交请求。
 
 ## Shadow OAuth 和用户系统
 
@@ -166,9 +155,7 @@ Space App 在 manifest 的 `widgets` 中声明数据、选项、尺寸和安全�
 `divider` 和 `spacer`。需要任意 DOM/CSS/JS、路由、上传或复杂交互时，使用
 正常的 Space App UI，不要扩大小组件安全边界。
 
-完整协议见 [Widgets API](../api/widgets.md)，可运行示例见 Travel 的
-[`manifest.ts`](../../integrations/travel/server/src/lib/manifest.ts) 和
-[`commands.handler.ts`](../../integrations/travel/server/src/handlers/commands.handler.ts)。
+完整协议见 [Widgets API](../api/widgets.md)。
 
 ## Shadow Gateway Ingress
 
@@ -181,11 +168,11 @@ Authorization: Bearer <short-lived-shadow-command-token>
 
 Space App 必须通过 SDK 校验 Shadow command token。SDK 会调用 `POST /api/space-apps/commands/introspect`，取得权威的命令上下文；不要读取 `X-Shadow-*` 业务头，也不要信任请求体里的身份字段。
 
-`/.shadow/commands/*` 只处理 Shadow gateway 请求。浏览器、Buddy 和 CLI 都不直接打这个 URL。
+`/.shadow/commands/*` 只处理 Shadow gateway 请求。浏览器、Bot 和 CLI 都不直接打这个 URL。
 
-## Buddy / CLI 路径
+## Bot / CLI 路径
 
-Buddy 和 CLI 只调用 Shadow：
+Bot 和 CLI 只调用 Shadow：
 
 ```bash
 shadowob space-app call counter counter.increment \
@@ -200,33 +187,33 @@ Shadow 作为 gateway 负责：
 2. 校验 server membership。
 3. 校验 Space App 安装状态。
 4. 校验 command permission、action、dataClass。
-5. 处理审批和 Buddy grant。
+5. 处理审批和 Bot grant。
 6. 处理 task binding。
 7. 记录审计。
 8. 转发到 Space App `/.shadow/commands/*`。
 
-Buddy/CLI 不知道 Space App 私有 URL，不持有 Space App session，不绕过 Shadow 审计。
+Bot/CLI 不知道 Space App 私有 URL，不持有 Space App session，不绕过 Shadow 审计。
 
 ## 状态与备份
 
 Space App 的代码、构建产物、运行时缓存和业务状态必须分层：
 
 - 代码和构建产物放在 app source/release 目录。
-- 业务状态放在 manifest/publish request 明确声明的 app-owned path。
+- 业务状态保存在应用自己的持久存储中。
 - 上传文件、JSON store、SQLite、索引等影响用户可见数据的内容都纳入 state contract。
 - 不要把业务状态散落在 `/tmp`、随机工作目录或未声明路径。
-- 轻量 Space App 可以使用 JSON store；生产 Space App 仍要接入 Cloud backup/restore 机制。
+- 轻量应用可使用 JSON 存储。生产环境按应用的存储方案制定备份和恢复流程。
 
-Shadow 平台 backup/restore ingress 使用 `/.shadow/backup/*` 和 `/.shadow/restore/*`，不占用 Space App `/api/*`。
+安装清单只注册应用的 HTTPS 入口。若使用[云端应用托管](../api/workspace-apps.md)，请先发布快照并核对域名。运行中写入应用容器的文件不会回写工作区。
 
 ## 运行和部署
 
-基本命令：
+在独立应用仓库根目录运行项目提供的脚本，例如
 
 ```bash
-pnpm -C integrations/<app> typegen
-pnpm -C integrations/<app> typecheck
-pnpm -C integrations/<app> build
+pnpm typegen
+pnpm typecheck
+pnpm build
 ```
 
 安装：
@@ -254,7 +241,7 @@ shadowob space-app call <app-key> <command> \
 2. Shadow ingress 只存在于 `/.shadow/*`。
 3. Browser 代码不读取 manifest command ingress path。
 4. Space App 有自己的 session 或明确的匿名访问策略。
-5. Buddy/CLI 只通过 Shadow command gateway 调用 Space App。
+5. Bot/CLI 只通过 Shadow command gateway 调用 Space App。
 6. Space App command handler 输入类型来自 manifest typegen。
 7. command 声明了 `permission`、`action`、`dataClass` 和 `inputSchema`。
 8. 小组件只绑定同 manifest 的只读 command，不包含任意 HTML/CSS/JS 或自有布局手势。

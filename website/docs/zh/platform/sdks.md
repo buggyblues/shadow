@@ -43,7 +43,7 @@ const identity = await client.introspectSpaceAppToken(token)
 
 ### 商业自动化
 
-服务商 App、Buddy worker 或履约脚本需要拿到和买家页面一致的上下文时，使用商业 SDK 方法。
+服务商 App、Bot worker 或履约脚本需要拿到和买家页面一致的上下文时，使用商业 SDK 方法。
 
 :::code-group
 
@@ -52,9 +52,10 @@ const context = await client.getCommerceProductContext('product-id')
 console.log(context.shop.name, context.links.assetHome)
 
 const preview = await client.getCommerceOfferCheckoutPreview('offer-id')
-if (preview.nextAction === 'purchase') {
+if (preview.primaryAction === 'purchase' && preview.product.price === confirmedAmount) {
   await client.purchaseCommerceOffer('offer-id', {
-    idempotencyKey: 'checkout-20260518-001',
+    idempotencyKey: purchaseKey,
+    expectedAmount: confirmedAmount,
   })
 }
 
@@ -71,10 +72,11 @@ context = client.get_commerce_product_context("product-id")
 print(context["shop"]["name"], context["links"].get("assetHome"))
 
 preview = client.get_commerce_offer_checkout_preview("offer-id")
-if preview["nextAction"] == "purchase":
+if preview["primaryAction"] == "purchase" and preview["product"]["price"] == confirmed_amount:
     client.purchase_commerce_offer(
         "offer-id",
-        idempotency_key="checkout-20260518-001",
+        idempotency_key=purchase_key,
+        expected_amount=confirmed_amount,
     )
 
 entitlement = client.get_entitlement("entitlement-id")
@@ -163,8 +165,11 @@ socket.updatePresence('online')
 | `presence:change` | `{ userId, status }` | 用户状态变化 |
 | `reaction:add` | `{ messageId, userId, emoji }` | 添加反应 |
 | `reaction:remove` | `{ messageId, userId, emoji }` | 移除反应 |
-| `notification:new` | `ShadowNotification` | 新通知 |
 | `channel:created` | `{ id, name, type, serverId }` | 频道已创建 |
+
+### 账号会话更新
+
+浏览器登录后，使用 `@shadowob/sdk/platform` 的 `subscribePlatform`。收到 `notification:changed` 时回调参数为 `notification`，收到 `project:changed` 时为 `project`。两者均为无载荷信号，使用当前会话分别重新读取[通知中心](./notifications)和项目频道。关闭视图时调用订阅返回的清理函数。
 
 ---
 
@@ -249,104 +254,26 @@ Python 客户端支持上下文管理器用法：
 ```python
 with ShadowClient("https://shadowob.com", "token") as client:
     servers = client.list_servers()
-    for server in servers:
-        print(server["name"])
+    for entry in servers:
+        print(entry["server"]["name"])
 ```
 
-## Cloud 部署运行时
+## 工作区和云电脑
 
-两个 SDK 都提供了管理 Cloud 部署生命周期的方法：暂停、恢复、备份和还原。
-
-### 暂停与恢复
-
-暂停运行中的部署以释放计算资源，同时保留 PVC 状态：
+独立部署的 `ShadowClient` 可以查询工作区用量。已开通计算的账号还可以读取云电脑状态。
 
 :::code-group
 
 ```ts [TypeScript]
-// 暂停已部署的 agent-sandbox
-const result = await client.pauseCloudDeployment('deployment-id', { agentId: 'strategy-buddy' })
-console.log(result.status) // 'paused'
-
-// 恢复已暂停的部署
-const resumed = await client.resumeCloudDeployment('deployment-id', { agentId: 'strategy-buddy' })
-console.log(resumed.status) // 'deployed'
+const usage = await client.getSandboxUsage()
+const state = await client.getComputerControlPage({ limit: 30 })
 ```
 
 ```python [Python]
-# 暂停已部署的 agent-sandbox
-result = client.pause_cloud_deployment("deployment-id", agent_id="strategy-buddy")
-print(result["status"])  # 'paused'
-
-# 恢复已暂停的部署
-resumed = client.resume_cloud_deployment("deployment-id", agent_id="strategy-buddy")
-print(resumed["status"])  # 'deployed'
+usage = client.get_sandbox_usage()
+state = client.get_computer_control_page(limit=30)
 ```
 
 :::
 
-### 备份
-
-列出已有备份、创建新备份，以及从备份还原：
-
-:::code-group
-
-```ts [TypeScript]
-// 列出部署的备份
-const { backups } = await client.listCloudDeploymentBackups('deployment-id')
-
-// 创建 VolumeSnapshot 备份
-const created = await client.createCloudDeploymentBackup('deployment-id', {
-  agentId: 'strategy-buddy',
-  driver: 'volumeSnapshot',
-  retentionDays: 30,
-})
-console.log(created.backup.id)
-
-// 创建对象（restic）备份
-const objectBackup = await client.createCloudDeploymentBackup('deployment-id', {
-  agentId: 'strategy-buddy',
-  driver: 'restic',
-})
-
-// 从备份还原（暂停 → 恢复 PVC → 启动）
-const restored = await client.restoreCloudDeploymentBackup('deployment-id', {
-  agentId: 'strategy-buddy',
-  backupId: '<backup-id>',
-})
-console.log(restored.status) // 'resuming'
-```
-
-```python [Python]
-# 列出部署的备份
-result = client.list_cloud_deployment_backups("deployment-id")
-backups = result["backups"]
-
-# 创建 VolumeSnapshot 备份
-created = client.create_cloud_deployment_backup("deployment-id",
-    agent_id="strategy-buddy",
-    driver="volumeSnapshot",
-    retention_days=30,
-)
-print(created["backup"]["id"])
-
-# 创建对象（restic）备份
-object_backup = client.create_cloud_deployment_backup("deployment-id",
-    agent_id="strategy-buddy",
-    driver="restic",
-)
-
-# 从备份还原（暂停 → 恢复 PVC → 启动）
-restored = client.restore_cloud_deployment_backup("deployment-id",
-    agent_id="strategy-buddy",
-    backup_id="<backup-id>",
-)
-print(restored["status"])  # 'resuming'
-```
-
-:::
-
-### 相关类型
-
-- **TypeScript**: `ShadowCloudDeploymentStatus`、`ShadowCloudDeploymentRuntimeResponse`、`ShadowCloudDeploymentBackup`
-- **Python**: `ShadowCloudDeploymentBackup` (dataclass)
+仅有存储权限时，只调用示例的第一行。参阅[云端接口](./cloud-api)和[云电脑](./cloud-computers)。

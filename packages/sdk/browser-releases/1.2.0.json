@@ -1,0 +1,13 @@
+{
+  "version": "1.2.0",
+  "files": {
+    "computer-browser.js": "f79dbecef00208037961e51591d65c4d649427004b2f610f231f8bd9607669e2",
+    "computer-browser.d.ts": "d1ff74525318c8861b3c0cd6fd9ee32870d6ef59981bd0176a92f2962db7d9a8",
+    "computer-browser.css": "6fc6eff2e6e370a4a77ff7bd6b337b6049217b6add6117a92642651a445ac61a",
+    "computer-browser.LICENSE.txt": "b0088e148022a76c4a4ae6c58ea7bb55c99771b857c04b126e2825a77d2565f0",
+    "platform-browser.js": "1d260195aebec512bff49d004c7ea79718875be7d7ed3d1b772d40eab0243b1c",
+    "platform-browser.d.ts": "f92318fd5a263fc7abc4655c0504cfd25c31e76870c5d3749a3ff918becda244",
+    "socket.io-client-LICENSE.txt": "73cb68c437d59e066f9386ef97be57298df4db119fdbd7d7150817c6dbd9f189",
+    "account-api.json": "1f53e81ad97cf07d729387cf316376f369d0a9504164dd1588e75a6ec8ef637a"
+  }
+}

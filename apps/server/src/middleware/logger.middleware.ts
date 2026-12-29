@@ -1,13 +1,20 @@
 import type { Context, Next } from 'hono'
-import { logger } from '../lib/logger'
+import { logger } from '../infrastructure/logger'
+
+export function safeRequestPath(pathname: string) {
+  return pathname
+    .split(/[?#]/, 1)[0]!
+    .replace(
+      /^(\/api\/(?:media\/signed|auth\/federation\/launch|auth\/callback|auth\/oauth\/callback))\/[^/]+/,
+      '$1/[redacted]',
+    )
+}
 
 export async function loggerMiddleware(c: Context, next: Next): Promise<void> {
   const start = Date.now()
   const { method, url } = c.req
   const parsedUrl = new URL(url)
-  const path = parsedUrl.pathname
-  const safePath = path.replace(/^\/api\/media\/signed\/[^/]+$/, '/api/media/signed/[redacted]')
-  const safeUrl = `${parsedUrl.origin}${safePath}${parsedUrl.search}`
+  const safePath = safeRequestPath(parsedUrl.pathname)
   const requestContentLength = parseContentLength(c.req.header('content-length'))
   const requestUserAgent = c.req.header('user-agent')
   const requestOrigin = c.req.header('origin')
@@ -22,7 +29,7 @@ export async function loggerMiddleware(c: Context, next: Next): Promise<void> {
   logger.info(
     {
       method,
-      url: safeUrl,
+      url: parsedUrl.origin + safePath,
       status,
       duration: `${duration}ms`,
       ...(requestContentLength === null ? {} : { requestContentLength }),

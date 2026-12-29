@@ -1,24 +1,28 @@
 import { Hono } from 'hono'
 import { describe, expect, it, vi } from 'vitest'
-import { createAdminHandler } from '../src/handlers/admin.handler'
-
-vi.mock('../src/lib/jwt', () => ({
-  verifyToken: vi.fn().mockReturnValue({
-    userId: 'admin-user-1',
-    username: 'admin',
-    typ: 'access',
-    aud: 'shadow:access',
-    iss: 'shadow',
-    jti: 'jwt-admin-1',
-  }),
-}))
+import { createAdminHandler } from '../src/modules/admin/routes/admin.handler'
 
 function createTestApp(deps: Record<string, unknown>) {
   const app = new Hono()
+  app.use('*', async (c, next) => {
+    if (c.req.header('authorization') === 'Bearer access-token')
+      c.set('user', {
+        userId: 'admin-user-1',
+        username: 'admin',
+        typ: 'access',
+        tokenKind: 'jwt',
+        sessionId: 'device',
+      })
+    await next()
+  })
   app.route(
     '/api/admin',
     createAdminHandler({
       resolve: (name: string) => {
+        if (name === 'accessService')
+          return {
+            platformOperator: vi.fn().mockResolvedValue({ id: 'admin-user-1', isAdmin: true }),
+          }
         const value = deps[name]
         if (value) return value
         throw new Error(`Unexpected dependency: ${name}`)

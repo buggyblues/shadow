@@ -1,0 +1,694 @@
+{
+  "admission": [
+    {
+      "adminSlotsVerified": true,
+      "admit12Ms": 106,
+      "bytesAtInodeLimit": 98304,
+      "cleanReuse": true,
+      "createUntilInodeLimitMs": 337,
+      "deleteMs": 1020,
+      "filesystem": "ext4",
+      "granted": 2,
+      "limitBytes": 83886080,
+      "limitInodes": 4096,
+      "limited": 10,
+      "noLeftoverVolumes": true,
+      "otherDatabaseIntact": true,
+      "otherFsyncMs": 157,
+      "peakBytes": 83881984,
+      "peakInodes": 4096,
+      "sleepRetainedSlot": true,
+      "writeAndSyncMs": 318
+    },
+    {
+      "adminSlotsVerified": true,
+      "admit12Ms": 90,
+      "bytesAtInodeLimit": 155648,
+      "cleanReuse": true,
+      "createUntilInodeLimitMs": 278,
+      "deleteMs": 546,
+      "filesystem": "xfs",
+      "granted": 2,
+      "limitBytes": 83886080,
+      "limitInodes": 4096,
+      "limited": 10,
+      "noLeftoverVolumes": true,
+      "otherDatabaseIntact": true,
+      "otherFsyncMs": 258,
+      "peakBytes": 83828736,
+      "peakInodes": 4096,
+      "sleepRetainedSlot": true,
+      "writeAndSyncMs": 1385
+    }
+  ],
+  "arch": "aarch64",
+  "bothDirectionsRestored": true,
+  "bothLimitsReached": true,
+  "container": {
+    "cpuMillicores": 750,
+    "memoryMiB": 384,
+    "network": "none",
+    "runtime": "runc",
+    "uid": 1000
+  },
+  "docker": "29.5.2",
+  "host": "disposable-vm",
+  "kernel": "6.8.0-117-generic",
+  "loopMiB": 512,
+  "memoryMiB": 1536,
+  "mountLoss": {
+    "emptyMountpointUntouched": true,
+    "fileAndSqliteAfterRemount": true,
+    "filesystem": "ext4",
+    "nodeRefused": true,
+    "offline": true,
+    "sameVolumeList": true
+  },
+  "offline": [
+    {
+      "contentVerified": true,
+      "credentialsDisabled": true,
+      "credentialsRotated": true,
+      "databasesCleaned": true,
+      "dbBytes": 9917,
+      "diskArchiveBytes": 33590272,
+      "disksCleaned": true,
+      "executableVerified": true,
+      "homes": 1,
+      "incompleteBackupRefused": true,
+      "mismatchRejectedBeforeBootstrap": true,
+      "offlineBackupMs": 1999,
+      "offlineRestoreMs": 3020,
+      "payloadMiB": 32,
+      "projectTreeVerified": true,
+      "quotaDowngradeRefused": true,
+      "restorePaused": true,
+      "restoreThroughVerificationAndCleanupMs": 6937,
+      "samePoolRefused": true,
+      "separateIdentities": true,
+      "sourceFs": "ext4",
+      "sqliteVerified": true,
+      "targetFs": "xfs",
+      "test": "backup-set",
+      "venvSymlinksVerified": true
+    },
+    {
+      "contentVerified": true,
+      "credentialsDisabled": true,
+      "credentialsRotated": true,
+      "databasesCleaned": true,
+      "dbBytes": 9938,
+      "diskArchiveBytes": 33590272,
+      "disksCleaned": true,
+      "executableVerified": true,
+      "homes": 1,
+      "incompleteBackupRefused": true,
+      "mismatchRejectedBeforeBootstrap": true,
+      "offlineBackupMs": 2026,
+      "offlineRestoreMs": 3562,
+      "payloadMiB": 32,
+      "projectTreeVerified": true,
+      "quotaDowngradeRefused": true,
+      "restorePaused": true,
+      "restoreThroughVerificationAndCleanupMs": 8687,
+      "samePoolRefused": true,
+      "separateIdentities": true,
+      "sourceFs": "xfs",
+      "sqliteVerified": true,
+      "targetFs": "ext4",
+      "test": "backup-set",
+      "venvSymlinksVerified": true
+    }
+  ],
+  "replay": {
+    "executableVerified": true,
+    "oldProjectsDisabled": true,
+    "priorArchiveWithServiceTerms": true,
+    "restoredControllerTerm": 1,
+    "restoredPaused": true,
+    "restoredSchedulerTerm": 1,
+    "sqliteVerified": true
+  },
+  "sameMount": {
+    "ext4": {
+      "control": {
+        "git128Ms": 32.8,
+        "read32Ms": 22.75,
+        "sqliteWal40Ms": 234.88,
+        "venvExecMs": 38.53,
+        "write32SyncMs": 55.48
+      },
+      "limited": {
+        "git128Ms": 29.77,
+        "read32Ms": 21.2,
+        "sqliteWal40Ms": 242.85,
+        "venvExecMs": 40.71,
+        "write32SyncMs": 52.88
+      },
+      "pairs": [
+        {
+          "control": {
+            "git128Ms": 45.15,
+            "read32Ms": 32.17,
+            "sqliteWal40Ms": 513.44,
+            "venvExecMs": 51.0,
+            "write32SyncMs": 96.38
+          },
+          "limited": {
+            "git128Ms": 40.12,
+            "read32Ms": 20.54,
+            "sqliteWal40Ms": 347.12,
+            "venvExecMs": 37.62,
+            "write32SyncMs": 86.32
+          }
+        },
+        {
+          "control": {
+            "git128Ms": 32.98,
+            "read32Ms": 20.94,
+            "sqliteWal40Ms": 277.28,
+            "venvExecMs": 41.43,
+            "write32SyncMs": 48.57
+          },
+          "limited": {
+            "git128Ms": 65.74,
+            "read32Ms": 20.36,
+            "sqliteWal40Ms": 275.94,
+            "venvExecMs": 38.82,
+            "write32SyncMs": 52.15
+          }
+        },
+        {
+          "control": {
+            "git128Ms": 52.88,
+            "read32Ms": 21.45,
+            "sqliteWal40Ms": 239.52,
+            "venvExecMs": 35.63,
+            "write32SyncMs": 54.76
+          },
+          "limited": {
+            "git128Ms": 28.46,
+            "read32Ms": 22.54,
+            "sqliteWal40Ms": 233.07,
+            "venvExecMs": 32.72,
+            "write32SyncMs": 79.76
+          }
+        },
+        {
+          "control": {
+            "git128Ms": 23.48,
+            "read32Ms": 21.53,
+            "sqliteWal40Ms": 213.5,
+            "venvExecMs": 31.51,
+            "write32SyncMs": 39.24
+          },
+          "limited": {
+            "git128Ms": 24.51,
+            "read32Ms": 19.22,
+            "sqliteWal40Ms": 200.03,
+            "venvExecMs": 44.07,
+            "write32SyncMs": 35.48
+          }
+        },
+        {
+          "control": {
+            "git128Ms": 23.2,
+            "read32Ms": 20.96,
+            "sqliteWal40Ms": 230.24,
+            "venvExecMs": 29.15,
+            "write32SyncMs": 37.92
+          },
+          "limited": {
+            "git128Ms": 29.33,
+            "read32Ms": 20.17,
+            "sqliteWal40Ms": 173.89,
+            "venvExecMs": 30.64,
+            "write32SyncMs": 53.21
+          }
+        },
+        {
+          "control": {
+            "git128Ms": 26.3,
+            "read32Ms": 39.89,
+            "sqliteWal40Ms": 269.08,
+            "venvExecMs": 29.4,
+            "write32SyncMs": 76.97
+          },
+          "limited": {
+            "git128Ms": 26.99,
+            "read32Ms": 21.43,
+            "sqliteWal40Ms": 433.57,
+            "venvExecMs": 42.6,
+            "write32SyncMs": 58.77
+          }
+        },
+        {
+          "control": {
+            "git128Ms": 41.31,
+            "read32Ms": 34.93,
+            "sqliteWal40Ms": 222.34,
+            "venvExecMs": 67.63,
+            "write32SyncMs": 283.07
+          },
+          "limited": {
+            "git128Ms": 55.31,
+            "read32Ms": 55.48,
+            "sqliteWal40Ms": 252.64,
+            "venvExecMs": 44.51,
+            "write32SyncMs": 52.55
+          }
+        },
+        {
+          "control": {
+            "git128Ms": 32.62,
+            "read32Ms": 23.96,
+            "sqliteWal40Ms": 220.75,
+            "venvExecMs": 33.96,
+            "write32SyncMs": 56.21
+          },
+          "limited": {
+            "git128Ms": 30.21,
+            "read32Ms": 20.97,
+            "sqliteWal40Ms": 222.73,
+            "venvExecMs": 65.87,
+            "write32SyncMs": 48.84
+          }
+        },
+        {
+          "control": {
+            "git128Ms": 29.18,
+            "read32Ms": 31.15,
+            "sqliteWal40Ms": 239.7,
+            "venvExecMs": 58.9,
+            "write32SyncMs": 60.29
+          },
+          "limited": {
+            "git128Ms": 27.46,
+            "read32Ms": 30.6,
+            "sqliteWal40Ms": 218.3,
+            "venvExecMs": 33.62,
+            "write32SyncMs": 47.7
+          }
+        },
+        {
+          "control": {
+            "git128Ms": 34.78,
+            "read32Ms": 21.5,
+            "sqliteWal40Ms": 217.13,
+            "venvExecMs": 60.78,
+            "write32SyncMs": 44.11
+          },
+          "limited": {
+            "git128Ms": 104.56,
+            "read32Ms": 26.93,
+            "sqliteWal40Ms": 528.34,
+            "venvExecMs": 77.5,
+            "write32SyncMs": 81.01
+          }
+        }
+      ],
+      "warmupPairs": 1
+    },
+    "xfs": {
+      "control": {
+        "git128Ms": 28.61,
+        "read32Ms": 18.46,
+        "sqliteWal40Ms": 199.76,
+        "venvExecMs": 37.39,
+        "write32SyncMs": 48.8
+      },
+      "limited": {
+        "git128Ms": 27.7,
+        "read32Ms": 18.86,
+        "sqliteWal40Ms": 191.53,
+        "venvExecMs": 34.48,
+        "write32SyncMs": 39.33
+      },
+      "pairs": [
+        {
+          "control": {
+            "git128Ms": 25.96,
+            "read32Ms": 23.87,
+            "sqliteWal40Ms": 302.36,
+            "venvExecMs": 30.57,
+            "write32SyncMs": 78.89
+          },
+          "limited": {
+            "git128Ms": 27.56,
+            "read32Ms": 20.73,
+            "sqliteWal40Ms": 214.29,
+            "venvExecMs": 42.59,
+            "write32SyncMs": 124.86
+          }
+        },
+        {
+          "control": {
+            "git128Ms": 97.21,
+            "read32Ms": 38.46,
+            "sqliteWal40Ms": 386.37,
+            "venvExecMs": 499.15,
+            "write32SyncMs": 115.17
+          },
+          "limited": {
+            "git128Ms": 27.83,
+            "read32Ms": 21.78,
+            "sqliteWal40Ms": 221.15,
+            "venvExecMs": 33.31,
+            "write32SyncMs": 149.83
+          }
+        },
+        {
+          "control": {
+            "git128Ms": 37.09,
+            "read32Ms": 18.64,
+            "sqliteWal40Ms": 258.4,
+            "venvExecMs": 82.16,
+            "write32SyncMs": 77.83
+          },
+          "limited": {
+            "git128Ms": 164.63,
+            "read32Ms": 20.2,
+            "sqliteWal40Ms": 516.49,
+            "venvExecMs": 159.9,
+            "write32SyncMs": 86.54
+          }
+        },
+        {
+          "control": {
+            "git128Ms": 50.4,
+            "read32Ms": 20.22,
+            "sqliteWal40Ms": 185.18,
+            "venvExecMs": 39.11,
+            "write32SyncMs": 75.32
+          },
+          "limited": {
+            "git128Ms": 35.6,
+            "read32Ms": 20.17,
+            "sqliteWal40Ms": 324.99,
+            "venvExecMs": 38.16,
+            "write32SyncMs": 459.69
+          }
+        },
+        {
+          "control": {
+            "git128Ms": 36.72,
+            "read32Ms": 17.2,
+            "sqliteWal40Ms": 192.83,
+            "venvExecMs": 41.3,
+            "write32SyncMs": 43.59
+          },
+          "limited": {
+            "git128Ms": 24.74,
+            "read32Ms": 16.41,
+            "sqliteWal40Ms": 178.43,
+            "venvExecMs": 33.66,
+            "write32SyncMs": 32.67
+          }
+        },
+        {
+          "control": {
+            "git128Ms": 27.03,
+            "read32Ms": 73.07,
+            "sqliteWal40Ms": 388.73,
+            "venvExecMs": 34.68,
+            "write32SyncMs": 54.0
+          },
+          "limited": {
+            "git128Ms": 25.49,
+            "read32Ms": 17.23,
+            "sqliteWal40Ms": 197.01,
+            "venvExecMs": 34.86,
+            "write32SyncMs": 34.88
+          }
+        },
+        {
+          "control": {
+            "git128Ms": 25.77,
+            "read32Ms": 18.29,
+            "sqliteWal40Ms": 185.34,
+            "venvExecMs": 35.67,
+            "write32SyncMs": 35.91
+          },
+          "limited": {
+            "git128Ms": 26.7,
+            "read32Ms": 21.34,
+            "sqliteWal40Ms": 186.05,
+            "venvExecMs": 37.01,
+            "write32SyncMs": 33.63
+          }
+        },
+        {
+          "control": {
+            "git128Ms": 25.31,
+            "read32Ms": 16.7,
+            "sqliteWal40Ms": 206.69,
+            "venvExecMs": 40.67,
+            "write32SyncMs": 31.82
+          },
+          "limited": {
+            "git128Ms": 28.73,
+            "read32Ms": 16.91,
+            "sqliteWal40Ms": 175.21,
+            "venvExecMs": 31.47,
+            "write32SyncMs": 37.98
+          }
+        },
+        {
+          "control": {
+            "git128Ms": 26.03,
+            "read32Ms": 16.77,
+            "sqliteWal40Ms": 177.65,
+            "venvExecMs": 33.54,
+            "write32SyncMs": 32.9
+          },
+          "limited": {
+            "git128Ms": 21.28,
+            "read32Ms": 17.54,
+            "sqliteWal40Ms": 169.52,
+            "venvExecMs": 31.49,
+            "write32SyncMs": 40.69
+          }
+        },
+        {
+          "control": {
+            "git128Ms": 30.18,
+            "read32Ms": 16.53,
+            "sqliteWal40Ms": 167.63,
+            "venvExecMs": 35.19,
+            "write32SyncMs": 34.96
+          },
+          "limited": {
+            "git128Ms": 29.49,
+            "read32Ms": 16.76,
+            "sqliteWal40Ms": 176.11,
+            "venvExecMs": 34.11,
+            "write32SyncMs": 32.11
+          }
+        }
+      ],
+      "warmupPairs": 1
+    }
+  },
+  "sessions": [
+    {
+      "cpu": 750,
+      "deleteMs": 635,
+      "filesystem": "docker-local",
+      "median": {
+        "git128Ms": 52.41,
+        "read32Ms": 23.11,
+        "sqliteWal40Ms": 169.89,
+        "venvExecMs": 63.12,
+        "write32SyncMs": 42.4
+      },
+      "mem": 384,
+      "readyMs": 338,
+      "samples": [
+        {
+          "git128Ms": 56.02,
+          "read32Ms": 21.63,
+          "sqliteWal40Ms": 153.53,
+          "venvExecMs": 54.65,
+          "write32SyncMs": 37.08
+        },
+        {
+          "git128Ms": 28.2,
+          "read32Ms": 28.7,
+          "sqliteWal40Ms": 168.67,
+          "venvExecMs": 58.37,
+          "write32SyncMs": 38.81
+        },
+        {
+          "git128Ms": 52.41,
+          "read32Ms": 46.25,
+          "sqliteWal40Ms": 154.72,
+          "venvExecMs": 36.35,
+          "write32SyncMs": 45.79
+        },
+        {
+          "git128Ms": 92.4,
+          "read32Ms": 23.11,
+          "sqliteWal40Ms": 245.5,
+          "venvExecMs": 95.77,
+          "write32SyncMs": 119.68
+        },
+        {
+          "git128Ms": 39.09,
+          "read32Ms": 21.54,
+          "sqliteWal40Ms": 200.66,
+          "venvExecMs": 63.12,
+          "write32SyncMs": 42.4
+        },
+        {
+          "git128Ms": 74.66,
+          "read32Ms": 21.48,
+          "sqliteWal40Ms": 169.89,
+          "venvExecMs": 70.96,
+          "write32SyncMs": 29.9
+        },
+        {
+          "git128Ms": 40.06,
+          "read32Ms": 36.85,
+          "sqliteWal40Ms": 307.6,
+          "venvExecMs": 111.76,
+          "write32SyncMs": 114.39
+        }
+      ],
+      "warmup": 1
+    },
+    {
+      "cpu": 750,
+      "deleteMs": 1274,
+      "filesystem": "ext4",
+      "median": {
+        "git128Ms": 50.09,
+        "read32Ms": 19.25,
+        "sqliteWal40Ms": 300.33,
+        "venvExecMs": 65.77,
+        "write32SyncMs": 63.15
+      },
+      "mem": 384,
+      "readyMs": 272,
+      "samples": [
+        {
+          "git128Ms": 30.49,
+          "read32Ms": 18.88,
+          "sqliteWal40Ms": 300.33,
+          "venvExecMs": 52.16,
+          "write32SyncMs": 49.09
+        },
+        {
+          "git128Ms": 73.69,
+          "read32Ms": 19.97,
+          "sqliteWal40Ms": 505.38,
+          "venvExecMs": 82.24,
+          "write32SyncMs": 96.15
+        },
+        {
+          "git128Ms": 26.65,
+          "read32Ms": 19.25,
+          "sqliteWal40Ms": 279.02,
+          "venvExecMs": 65.77,
+          "write32SyncMs": 44.84
+        },
+        {
+          "git128Ms": 26.76,
+          "read32Ms": 19.62,
+          "sqliteWal40Ms": 299.15,
+          "venvExecMs": 33.56,
+          "write32SyncMs": 94.9
+        },
+        {
+          "git128Ms": 54.01,
+          "read32Ms": 18.27,
+          "sqliteWal40Ms": 381.8,
+          "venvExecMs": 53.08,
+          "write32SyncMs": 67.65
+        },
+        {
+          "git128Ms": 59.21,
+          "read32Ms": 18.95,
+          "sqliteWal40Ms": 234.45,
+          "venvExecMs": 67.63,
+          "write32SyncMs": 41.51
+        },
+        {
+          "git128Ms": 50.09,
+          "read32Ms": 20.05,
+          "sqliteWal40Ms": 316.31,
+          "venvExecMs": 76.55,
+          "write32SyncMs": 63.15
+        }
+      ],
+      "warmup": 1
+    },
+    {
+      "cpu": 750,
+      "deleteMs": 1920,
+      "filesystem": "xfs",
+      "median": {
+        "git128Ms": 45.43,
+        "read32Ms": 26.43,
+        "sqliteWal40Ms": 320.35,
+        "venvExecMs": 76.07,
+        "write32SyncMs": 93.48
+      },
+      "mem": 384,
+      "readyMs": 823,
+      "samples": [
+        {
+          "git128Ms": 34.34,
+          "read32Ms": 40.47,
+          "sqliteWal40Ms": 230.16,
+          "venvExecMs": 67.81,
+          "write32SyncMs": 114.47
+        },
+        {
+          "git128Ms": 44.37,
+          "read32Ms": 24.98,
+          "sqliteWal40Ms": 371.18,
+          "venvExecMs": 69.64,
+          "write32SyncMs": 153.21
+        },
+        {
+          "git128Ms": 69.58,
+          "read32Ms": 29.16,
+          "sqliteWal40Ms": 750.95,
+          "venvExecMs": 96.76,
+          "write32SyncMs": 100.64
+        },
+        {
+          "git128Ms": 87.86,
+          "read32Ms": 26.43,
+          "sqliteWal40Ms": 255.97,
+          "venvExecMs": 57.07,
+          "write32SyncMs": 80.69
+        },
+        {
+          "git128Ms": 93.56,
+          "read32Ms": 17.7,
+          "sqliteWal40Ms": 290.85,
+          "venvExecMs": 150.69,
+          "write32SyncMs": 49.91
+        },
+        {
+          "git128Ms": 29.64,
+          "read32Ms": 19.02,
+          "sqliteWal40Ms": 362.56,
+          "venvExecMs": 76.33,
+          "write32SyncMs": 48.91
+        },
+        {
+          "git128Ms": 45.43,
+          "read32Ms": 37.57,
+          "sqliteWal40Ms": 320.35,
+          "venvExecMs": 76.07,
+          "write32SyncMs": 93.48
+        }
+      ],
+      "warmup": 1
+    }
+  ],
+  "vCPU": 2,
+  "version": 1
+}

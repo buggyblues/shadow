@@ -23,7 +23,7 @@ export interface Message {
 
 export type MessageMentionKind =
   | 'user'
-  | 'buddy'
+  | 'bot'
   | 'space_app'
   | 'channel'
   | 'server'
@@ -78,7 +78,7 @@ export interface MessageCopilotContext {
   appName?: string | null
   serverId?: string | null
   serverSlug?: string | null
-  /** Channel or Inbox currently opened in the Copilot panel. */
+  /** Channel currently opened in the Copilot panel. */
   channelId?: string | null
   channelKind?: string | null
 }
@@ -160,10 +160,7 @@ export interface MessageMetadata {
   interactiveState?: Record<string, unknown>
   ccConnectDelivery?: Record<string, unknown>
   shadowDelivery?: Record<string, unknown>
-  custom?: {
-    buddyInboxTaskResult?: BuddyInboxTaskResultMetadata
-    [key: string]: unknown
-  }
+  custom?: Record<string, unknown>
   /** Unified card protocol. New card-like message surfaces must use this field. */
   cards?: MessageCard[]
   [key: string]: unknown
@@ -178,161 +175,8 @@ export type MessageCardStatus =
   | 'canceled'
   | 'transferred'
 
-export interface BuddyInboxTaskRefMetadata {
-  messageId: string
-  cardId: string
-  channelId: string
-  threadId: string | null
-  title?: string
-  assignee?: unknown
-  [key: string]: unknown
-}
-
-export interface TaskResultMessageCard {
-  id: string
-  kind: 'task_result'
-  version: number
-  title: string
-  body?: string
-  idempotencyKey?: string
-  taskMessageId: string
-  taskCardId: string
-  status: MessageCardStatus
-  delivery?: string
-  createdAt?: string
-  updatedAt?: string
-  sourceTask?: BuddyInboxTaskRefMetadata
-  parentTask?: BuddyInboxTaskRefMetadata
-  data?: Record<string, unknown>
-  [key: string]: unknown
-}
-
-/** @deprecated Use TaskResultMessageCard. Kept for legacy task-result renderers. */
-export type BuddyInboxTaskResultMetadata = TaskResultMessageCard
-
-function metadataRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
-function metadataString(value: unknown) {
-  return typeof value === 'string' && value.trim() ? value.trim() : null
-}
-
-function isMessageCardStatus(value: unknown): value is MessageCardStatus {
-  return (
-    value === 'queued' ||
-    value === 'claimed' ||
-    value === 'running' ||
-    value === 'completed' ||
-    value === 'failed' ||
-    value === 'canceled' ||
-    value === 'transferred'
-  )
-}
-
-function parseBuddyInboxTaskRef(value: unknown): BuddyInboxTaskRefMetadata | undefined {
-  const record = metadataRecord(value)
-  if (!record) return undefined
-  const messageId = metadataString(record.messageId)
-  const cardId = metadataString(record.cardId)
-  const channelId = metadataString(record.channelId)
-  const threadId = metadataString(record.threadId)
-  const title = metadataString(record.title)
-  if (!messageId || !cardId || !channelId) return undefined
-  const extra = { ...record }
-  delete extra.messageId
-  delete extra.cardId
-  delete extra.channelId
-  delete extra.threadId
-  delete extra.title
-  return {
-    ...extra,
-    messageId,
-    cardId,
-    channelId,
-    threadId,
-    ...(title ? { title } : {}),
-  }
-}
-
-function parseBuddyInboxTaskResultCard(value: unknown): TaskResultMessageCard | null {
-  const result = metadataRecord(value)
-  if (!result || result.kind !== 'task_result') return null
-  const taskMessageId = metadataString(result.taskMessageId)
-  const taskCardId = metadataString(result.taskCardId)
-  const status = result.status
-  if (!taskMessageId || !taskCardId || !isMessageCardStatus(status)) return null
-  const id = metadataString(result.id) ?? `task-result:${taskMessageId}:${taskCardId}:${status}`
-  const version =
-    typeof result.version === 'number' && Number.isFinite(result.version)
-      ? Math.max(1, Math.trunc(result.version))
-      : 1
-  const title =
-    metadataString(result.title) ??
-    metadataString(metadataRecord(result.sourceTask)?.title) ??
-    metadataString(metadataRecord(result.parentTask)?.title) ??
-    'Task result'
-  const body = metadataString(result.body)
-  const idempotencyKey = metadataString(result.idempotencyKey)
-  const delivery = metadataString(result.delivery)
-  const createdAt = metadataString(result.createdAt)
-  const updatedAt = metadataString(result.updatedAt)
-  const sourceTask = parseBuddyInboxTaskRef(result.sourceTask)
-  const parentTask = parseBuddyInboxTaskRef(result.parentTask)
-  const data = metadataRecord(result.data)
-  const extra = { ...result }
-  delete extra.id
-  delete extra.kind
-  delete extra.version
-  delete extra.title
-  delete extra.body
-  delete extra.idempotencyKey
-  delete extra.taskMessageId
-  delete extra.taskCardId
-  delete extra.status
-  delete extra.delivery
-  delete extra.createdAt
-  delete extra.updatedAt
-  delete extra.sourceTask
-  delete extra.parentTask
-  delete extra.data
-  return {
-    ...extra,
-    id,
-    kind: 'task_result',
-    version,
-    title,
-    taskMessageId,
-    taskCardId,
-    status,
-    ...(body ? { body } : {}),
-    ...(idempotencyKey ? { idempotencyKey } : {}),
-    ...(delivery ? { delivery } : {}),
-    ...(createdAt ? { createdAt } : {}),
-    ...(updatedAt ? { updatedAt } : {}),
-    ...(sourceTask ? { sourceTask } : {}),
-    ...(parentTask ? { parentTask } : {}),
-    ...(data ? { data } : {}),
-  }
-}
-
-export function parseBuddyInboxTaskResultMetadata(
-  metadata: unknown,
-): BuddyInboxTaskResultMetadata | null {
-  const record = metadataRecord(metadata)
-  const cards = Array.isArray(record?.cards) ? record.cards : []
-  for (const card of cards) {
-    const result = parseBuddyInboxTaskResultCard(card)
-    if (result) return result
-  }
-  const custom = metadataRecord(record?.custom)
-  return parseBuddyInboxTaskResultCard(custom?.buddyInboxTaskResult)
-}
-
 export interface MessageCardSource {
-  kind: 'user' | 'pat' | 'oauth' | 'agent' | 'system' | 'space_app' | 'buddy'
+  kind: 'user' | 'pat' | 'oauth' | 'bot' | 'system' | 'space_app'
   id?: string
   label?: string
   userId?: string
@@ -354,15 +198,6 @@ export interface MessageCardSource {
   [key: string]: unknown
 }
 
-export type TaskMessageCardTag =
-  | string
-  | {
-      id?: string
-      label: string
-      color?: string
-      [key: string]: unknown
-    }
-
 export interface MessageCardApp {
   id?: string
   appId?: string
@@ -374,195 +209,6 @@ export interface MessageCardApp {
   avatarUrl?: string | null
   imageUrl?: string | null
   url?: string | null
-  [key: string]: unknown
-}
-
-export interface TaskMessageCardReply {
-  id?: string
-  messageId?: string
-  cardId?: string
-  authorId?: string
-  authorLabel?: string
-  authorAvatarUrl?: string | null
-  content: string
-  createdAt: string
-  source?: MessageCardSource
-  [key: string]: unknown
-}
-
-export interface MessageCardClaim {
-  id: string
-  actor: MessageCardSource
-  claimedAt: string
-  expiresAt: string
-  renewedAt?: string
-  attempt?: number
-  fence?: number
-  revision?: number
-  runtime?: {
-    instanceId: string
-    type: string
-    version?: string
-  }
-}
-
-export interface MessageCardCapability {
-  kind: 'task'
-  scope: string[]
-  issuedAt: string
-  expiresAt: string
-  claimId?: string
-  binding?: {
-    messageId?: string
-    cardId: string
-    workspaceId?: string
-    runtimeInstanceId?: string
-    fence?: number
-    revision?: number
-  }
-}
-
-export interface TaskMessageRequirementSkill {
-  kind: 'runtime-skill'
-  package: string
-  version?: string
-  required?: boolean
-  [key: string]: unknown
-}
-
-export interface TaskMessageRequirementTool {
-  kind: string
-  name: string
-  required?: boolean
-  [key: string]: unknown
-}
-
-export interface TaskMessageRequirements {
-  capabilities?: string[]
-  skills?: TaskMessageRequirementSkill[]
-  tools?: TaskMessageRequirementTool[]
-  [key: string]: unknown
-}
-
-export interface TaskMessageExpectedArtifact {
-  kind: string
-  mimeTypes?: string[]
-  maxBytes?: number
-  required?: boolean
-  [key: string]: unknown
-}
-
-export interface TaskMessageSubmitCommand {
-  appKey: string
-  command: string
-  [key: string]: unknown
-}
-
-export interface TaskMessageOutputContract {
-  expectedArtifacts?: TaskMessageExpectedArtifact[]
-  submitCommand?: TaskMessageSubmitCommand
-  [key: string]: unknown
-}
-
-export type TaskMessagePrivacyDataClass =
-  | 'public'
-  | 'server-private'
-  | 'channel-private'
-  | 'financial'
-  | 'secret'
-  | 'cloud-secret'
-
-export interface TaskMessagePrivacy {
-  dataClass: TaskMessagePrivacyDataClass
-  redactionRequired?: boolean
-  [key: string]: unknown
-}
-
-export interface TaskContextPack {
-  snapshotAtMessageId: string | null
-  sourceSurface: 'channel' | 'thread' | 'task-thread' | 'space_app'
-  policy: 'auto_recent' | 'explicit_refs' | 'thread_context' | 'manual'
-  summary: string | null
-  items: Array<
-    | {
-        kind: 'message'
-        messageId: string
-        threadId?: string | null
-        authorId: string
-        createdAt: string
-        text: string
-      }
-    | {
-        kind: 'resource'
-        resourceType: string
-        resourceId: string
-        title?: string
-        summary?: string
-      }
-    | {
-        kind: 'task_result'
-        messageId: string
-        cardId: string
-        title: string
-        summary: string
-      }
-  >
-  omitted: Array<{
-    messageCount: number
-    reason: 'token_budget' | 'permission' | 'privacy' | 'not_relevant'
-  }>
-  tokenEstimate: number
-}
-
-export interface TaskMessageCard {
-  id: string
-  kind: 'task'
-  version: number
-  title: string
-  body?: string
-  status: MessageCardStatus
-  priority?: 'low' | 'normal' | 'medium' | 'high'
-  tags?: TaskMessageCardTag[]
-  app?: MessageCardApp
-  assignee?: {
-    agentId?: string
-    userId?: string
-    label?: string
-    [key: string]: unknown
-  }
-  source?: MessageCardSource
-  requirements?: TaskMessageRequirements
-  outputContract?: TaskMessageOutputContract
-  privacy?: TaskMessagePrivacy
-  claim?: MessageCardClaim
-  capability?: MessageCardCapability
-  progress?: Array<{
-    at: string
-    status: MessageCardStatus
-    note?: string
-    actor?: MessageCardSource
-    [key: string]: unknown
-  }>
-  replies?: TaskMessageCardReply[]
-  createdAt: string
-  updatedAt?: string
-  data?: Record<string, unknown> & {
-    task?: {
-      workspaceId?: string
-      threadId?: string
-      parentTask?: {
-        messageId: string
-        cardId: string
-        channelId: string
-        threadId: string
-        title?: string
-        [key: string]: unknown
-      }
-      revision?: number
-      contextPack?: TaskContextPack
-      [key: string]: unknown
-    }
-  }
   [key: string]: unknown
 }
 
@@ -616,18 +262,29 @@ export interface MessageReferenceCard {
     serverSlug?: string | null
     channelId: string
     messageId: string
-    taskCardId?: string | null
-    inboxAgentId?: string | null
-    kind?: 'channel_message' | 'inbox_message'
+    kind?: 'channel_message'
   }
   source?: MessageCardSource
   data?: Record<string, unknown>
   [key: string]: unknown
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
+export function isMessageReferenceCard(card: MessageCard): card is MessageReferenceCard {
+  return (
+    card?.kind === 'message_reference' &&
+    typeof card.title === 'string' &&
+    isRecord(card.target) &&
+    (card.target.kind === undefined || card.target.kind === 'channel_message') &&
+    typeof card.target.channelId === 'string' &&
+    typeof card.target.messageId === 'string'
+  )
+}
+
 export type MessageCard =
-  | TaskMessageCard
-  | TaskResultMessageCard
   | SpaceAppMessageCard
   | PollMessageCard
   | MessageReferenceCard

@@ -29,10 +29,6 @@ function getSocketOrigin(): string {
   return window.location.origin
 }
 
-function getDisconnectUrl(): string {
-  return '/api/auth/disconnect'
-}
-
 function rejoinRooms(s: Socket): void {
   for (const channelId of joinedChannels) {
     s.emit('channel:join', { channelId })
@@ -102,17 +98,7 @@ export function disconnectSocket(): void {
 }
 
 function handleBeforeUnload() {
-  if (socket?.connected) {
-    // Use sendBeacon as fallback for reliable disconnect signal
-    const token = localStorage.getItem('accessToken')
-    if (token) {
-      navigator.sendBeacon(
-        getDisconnectUrl(),
-        new Blob([JSON.stringify({ token })], { type: 'application/json' }),
-      )
-    }
-    socket.disconnect()
-  }
+  socket?.disconnect()
 }
 
 function clearHiddenDisconnectTimer() {

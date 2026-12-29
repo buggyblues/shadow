@@ -42,6 +42,7 @@ import {
   useSettlementLines,
   useUnlockCommunityAsset,
 } from '../../hooks/use-community-economy'
+import { walletHistory } from '../../lib/shop-api'
 import { fetchApi } from '../../lib/api'
 import { useRechargeStore } from '../../stores/recharge.store'
 import { EntitlementsPage } from '../commerce'
@@ -221,30 +222,13 @@ export function WalletSettings({
   const { data: communityAssetsSummary } = useCommunityAssets()
   const { data: settlementSummary } = useSettlementLines({ limit: 50, offset: 0 })
 
-  const { data: txCount } = useQuery({
-    queryKey: ['wallet-transactions-count', transactionDirection],
-    queryFn: () =>
-      fetchApi<{ count: number }>(
-        `/api/wallet/transactions/count?audience=consumer&direction=${transactionDirection}`,
-      ),
-  })
-
-  const { data: transactions = [], isLoading } = useQuery({
+  const { data: page, isLoading } = useQuery({
     queryKey: ['wallet-transactions', offset, transactionDirection],
-    queryFn: () => {
-      const params = new URLSearchParams({
-        audience: 'consumer',
-        direction: transactionDirection,
-        limit: String(PAGE_SIZE),
-        offset: String(offset),
-      })
-      return fetchApi<WalletTransaction[]>(`/api/wallet/transactions?${params}`)
-    },
+    queryFn: () => walletHistory<WalletTransaction>(transactionDirection, PAGE_SIZE, offset),
   })
-  const filteredTransactions = transactions
-
-  const totalCount = txCount?.count ?? 0
-  const hasMore = offset + PAGE_SIZE < totalCount
+  const filteredTransactions = page?.items ?? []
+  const totalCount = page?.total ?? 0
+  const hasMore = page?.nextOffset != null
   const activeEntitlementCount = entitlementSummary.filter(walletEntitlementActive).length
   const openableEntitlementCount = entitlementSummary.filter(walletEntitlementOpenable).length
   const activeAssets = (communityAssetsSummary?.assets ?? []).filter(
@@ -584,7 +568,7 @@ export function WalletSettings({
                     variant="ghost"
                     size="sm"
                     type="button"
-                    onClick={() => setOffset(offset + PAGE_SIZE)}
+                    onClick={() => setOffset(page?.nextOffset ?? offset)}
                   >
                     {t('wallet.loadMore')} →
                   </Button>

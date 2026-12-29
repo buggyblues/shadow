@@ -10,10 +10,10 @@ Search across messages in Spaces and channels the user has access to.
 
 | Param | Type | Required | Description |
 |-------|------|----------|-------------|
-| `query` | string | Yes | Search text |
+| `q` | string | Yes | Search text |
 | `serverId` | string | No | Limit to a specific Space |
 | `channelId` | string | No | Limit to a specific channel |
-| `from` | string | No | Filter by author user ID |
+| `authorId` | string | No | Filter by author user ID |
 | `hasAttachment` | boolean | No | Only messages with attachments |
 | `limit` | number | No | Max results |
 
@@ -21,7 +21,7 @@ Search across messages in Spaces and channels the user has access to.
 
 ```ts [TypeScript]
 const results = await client.searchMessages({
-  query: 'deployment',
+  q: 'deployment',
   serverId: 'server-id',
   limit: 20,
 })
@@ -29,10 +29,12 @@ const results = await client.searchMessages({
 
 ```python [Python]
 results = client.search_messages(
-    query="deployment",
+    q="deployment",
     server_id="server-id",
     limit=20,
 )
 ```
 
 :::
+
+Read `messages` and pass `nextOffset` as `offset` for the next page. A null offset ends the list. Search requires 2 to 256 characters. Results exclude archived channels and blocked conversations. Pinned messages use the same pagination.

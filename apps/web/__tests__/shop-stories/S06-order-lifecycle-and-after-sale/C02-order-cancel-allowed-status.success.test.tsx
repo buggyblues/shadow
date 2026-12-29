@@ -17,33 +17,36 @@ describe('S06/C02 order cancel allowed status success', () => {
 
   it('pending 订单可取消并提示成功', async () => {
     fetchApiMock.mockImplementation((path: string, options?: RequestInit) => {
-      if (String(path).includes('/shop/orders/o1/cancel') && options?.method === 'POST') {
+      if (String(path).includes('/api/orders/o1/cancel') && options?.method === 'POST') {
         return Promise.resolve({ ok: true })
       }
-      if (String(path).includes('/shop/orders/o1/reviews')) return Promise.resolve([])
-      if (String(path).includes('/shop/orders')) {
-        return Promise.resolve([
-          {
-            id: 'o1',
-            orderNo: 'NO2001',
-            shopId: 's1',
-            buyerId: 'u1',
-            status: 'pending',
-            totalAmount: 10,
-            currency: 'CNY',
-            createdAt: '2026-01-01T00:00:00.000Z',
-            items: [
-              {
-                id: 'i1',
-                productId: 'p1',
-                productName: '商品A',
-                specValues: [],
-                price: 10,
-                quantity: 1,
-              },
-            ],
-          },
-        ])
+      if (String(path).includes('/api/orders/o1/reviews')) return Promise.resolve([])
+      if (String(path).includes('/api/orders?shopId=s1')) {
+        return Promise.resolve({
+          items: [
+            {
+              id: 'o1',
+              orderNo: 'NO2001',
+              shopId: 's1',
+              buyerId: 'u1',
+              status: 'pending',
+              totalAmount: 10,
+              currency: 'CNY',
+              createdAt: '2026-01-01T00:00:00.000Z',
+              items: [
+                {
+                  id: 'i1',
+                  productId: 'p1',
+                  productName: '商品A',
+                  specValues: [],
+                  price: 10,
+                  quantity: 1,
+                },
+              ],
+            },
+          ],
+          nextOffset: null,
+        })
       }
       return Promise.resolve({})
     })
@@ -55,7 +58,7 @@ describe('S06/C02 order cancel allowed status success', () => {
 
     await waitFor(() => {
       const hasCancelCall = fetchApiMock.mock.calls.some(
-        (c) => String(c[0]).includes('/shop/orders/o1/cancel') && c[1]?.method === 'POST',
+        (c) => String(c[0]).includes('/api/orders/o1/cancel') && c[1]?.method === 'POST',
       )
       expect(hasCancelCall).toBe(true)
     })

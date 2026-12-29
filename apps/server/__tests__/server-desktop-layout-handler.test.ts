@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { describe, expect, it, vi } from 'vitest'
-import { createServerHandler } from '../src/handlers/server.handler'
+import { createServerHandler } from '../src/modules/community/routes/server.handler'
 
 vi.mock('../src/middleware/auth.middleware', () => ({
   authMiddleware: async (
@@ -26,15 +26,6 @@ const layout = {
       x: 24,
       y: 56,
     },
-    {
-      id: 'buddy-inbox:550e8400-e29b-41d4-a716-446655440001',
-      kind: 'buddy-inbox' as const,
-      agentId: '550e8400-e29b-41d4-a716-446655440001',
-      channelId: '550e8400-e29b-41d4-a716-446655440002',
-      title: 'Planner Buddy',
-      x: 128,
-      y: 56,
-    },
   ],
   widgets: [
     {
@@ -53,8 +44,7 @@ const layout = {
       y: 168,
       widthCells: 10,
       heightCells: 4,
-      defaultAgentId: '550e8400-e29b-41d4-a716-446655440001',
-      inboxViewMode: 'chat' as const,
+      defaultBotId: '550e8400-e29b-41d4-a716-446655440001',
     },
     {
       id: 'widget:docs',

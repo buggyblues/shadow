@@ -44,6 +44,11 @@ downloads without public object URLs.
 
 Cancels the current entitlement and returns the prorated refund amount when the entitlement has a
 finite validity window. Only the buyer who owns the entitlement can cancel it.
+For paid perpetual rights, cancellation returns 409 and preserves access.
+The buyer or authorized merchant can submit a reason to `POST /api/entitlements/:entitlementId/refund-requests`.
+Access pauses during review. Use `GET` on the same path to check progress. The original
+buyer and the submitter see the result without private evidence or internal notes.
+An independent operator approves a refund or restores the right.
 
 ```json
 { "reason": "buyer_requested_refund" }
@@ -66,7 +71,7 @@ actions instead of exposing raw lifecycle labels:
 
 | Condition | Buyer state | Primary action |
 | --- | --- | --- |
-| Manual service order is paid and not shipped | Waiting for fulfillment | Contact seller/Buddy or view timeline |
+| Manual service order is paid and not shipped | Waiting for fulfillment | Contact seller/Bot or view timeline |
 | Manual service order is delivered | Delivered | Confirm completion or request support |
 | Manual service order is completed | Completed | View delivery summary and review |
 | Paid file entitlement is active | Usable | Open or download protected content |
@@ -102,3 +107,7 @@ shadowob commerce entitlements get <entitlement-id> --json
 shadowob commerce paid-files open <file-id> --json
 shadowob commerce entitlements cancel-renewal <entitlement-id> --reason buyer_cancelled_auto_renewal --json
 ```
+
+A consumed external-app delivery requires merchant review before a monetary refund.
+Buyer cancellation returns `409 ORDER_REFUND_REVIEW_REQUIRED` in this case and leaves the grant
+unchanged. Stopping renewal is independent of the review. See [external redemptions](oauth-commerce-entitlements.md).

@@ -9,7 +9,7 @@
  * - No TODO/FIXME/HACK that should be tracked as issues
  */
 
-import { execSync } from 'node:child_process'
+import { testDirectives } from './test-directives.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -22,11 +22,9 @@ const errors = []
 function checkTestOnlyDirectives() {
   const testDirs = [
     'apps/server/__tests__',
-    'apps/desktop/__tests__',
     'apps/web/__tests__',
     'packages/shared/__tests__',
-    'packages/openclaw-shadowob/__tests__',
-    'apps/desktop/e2e',
+    'apps/web/e2e',
   ]
 
   for (const dir of testDirs) {
@@ -38,12 +36,8 @@ function checkTestOnlyDirectives() {
       const content = fs.readFileSync(file, 'utf8')
       const relPath = path.relative(ROOT, file)
 
-      // .only() left in tests will skip other tests
-      if (/\.(only|skip)\s*\(/.test(content)) {
-        const matches = content.match(/\.(only|skip)\s*\(/g)
-        errors.push(
-          `${relPath}: contains ${matches.length} .only()/.skip() directive(s) — remove before committing`,
-        )
+      for (const { method, line } of testDirectives(relPath.split(path.sep).join('/'), content)) {
+        errors.push(`${relPath}:${line} contains an unexpected .${method}() test directive`)
       }
     }
   }
@@ -55,7 +49,6 @@ function checkDebugArtifacts() {
     'apps/server/src',
     'apps/web/src',
     'apps/admin/src',
-    'apps/mobile/src',
     'packages/shared/src',
     'packages/sdk/src',
   ]
@@ -109,48 +102,12 @@ function findFiles(dir, pattern) {
   return results
 }
 
-// 4. Sync skills from project root to openclaw plugin
-function syncSkills() {
-  const skillsSrc = path.join(ROOT, 'skills', 'shadowob-cli', 'SKILL.md')
-  const skillsDest = path.join(
-    ROOT,
-    'packages',
-    'openclaw-shadowob',
-    'skills',
-    'shadowob',
-    'SKILL.md',
-  )
-
-  if (!fs.existsSync(skillsSrc)) return // No root skills to sync
-
-  const srcContent = fs.readFileSync(skillsSrc, 'utf8')
-  let destContent = ''
-  if (fs.existsSync(skillsDest)) {
-    destContent = fs.readFileSync(skillsDest, 'utf8')
-  }
-
-  if (srcContent !== destContent) {
-    fs.mkdirSync(path.dirname(skillsDest), { recursive: true })
-    fs.writeFileSync(skillsDest, srcContent, 'utf8')
-    // Stage the synced file so it's included in the commit
-    try {
-      execSync(`git add "${path.relative(ROOT, skillsDest)}"`, { cwd: ROOT, stdio: 'pipe' })
-    } catch {
-      // If git add fails (e.g. not in git repo), just warn
-    }
-    warnings.push(
-      `Synced skills/shadowob-cli/SKILL.md → packages/openclaw-shadowob/skills/shadowob/SKILL.md`,
-    )
-  }
-}
-
 function main() {
   console.log('Running pre-push checks...\n')
 
   checkTestOnlyDirectives()
   checkDebugArtifacts()
   checkLockfile()
-  syncSkills()
 
   if (warnings.length > 0) {
     console.warn('\x1b[33m⚠ Warnings:\x1b[0m')

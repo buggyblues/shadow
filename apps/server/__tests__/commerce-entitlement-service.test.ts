@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createApp } from '../src/app'
+import { createApp } from '../src/bootstrap/application'
 import {
   agents,
+  users,
   commerceDeliverables,
   commerceFulfillmentJobs,
   commerceFulfillmentRecords,
@@ -10,13 +11,13 @@ import {
   orders,
   paidFileGrants,
 } from '../src/db/schema'
-import { CommerceCardService } from '../src/services/commerce-card.service'
-import { CommerceCheckoutService } from '../src/services/commerce-checkout.service'
-import { CommerceFulfillmentService } from '../src/services/commerce-fulfillment.service'
-import { refundByNaturalDay } from '../src/services/entitlement-cancellation.service'
-import { EntitlementProvisionerService } from '../src/services/entitlement-provisioner.service'
-import { EntitlementPurchaseService } from '../src/services/entitlement-purchase.service'
-import { PaidFileService } from '../src/services/paid-file.service'
+import { CommerceCardService } from '../src/modules/commerce/services/commerce-card.service'
+import { CommerceCheckoutService } from '../src/modules/commerce/services/commerce-checkout.service'
+import { CommerceFulfillmentService } from '../src/modules/commerce/services/commerce-fulfillment.service'
+import { refundByNaturalDay } from '../src/modules/commerce/services/entitlement-cancellation.service'
+import { EntitlementProvisionerService } from '../src/modules/commerce/services/entitlement-provisioner.service'
+import { EntitlementPurchaseService } from '../src/modules/commerce/services/entitlement-purchase.service'
+import { PaidFileService } from '../src/modules/commerce/services/paid-file.service'
 
 const serverId = '11111111-1111-4111-8111-111111111111'
 const channelId = '22222222-2222-4222-8222-222222222222'
@@ -25,7 +26,7 @@ const productId = '44444444-4444-4444-8444-444444444444'
 const offerId = '55555555-5555-4555-8555-555555555555'
 const buyerId = '66666666-6666-4666-8666-666666666666'
 const ownerId = '77777777-7777-4777-8777-777777777777'
-const buddyId = '88888888-8888-4888-8888-888888888888'
+const botId = '88888888-8888-4888-8888-888888888888'
 const directChannelId = '22222222-3333-4222-8222-222222222222'
 const fileId = '99999999-9999-4999-8999-999999999999'
 const entitlementId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
@@ -78,7 +79,7 @@ function createOffer(overrides: Record<string, unknown> = {}) {
     originKind: 'user',
     originServerId: null,
     sellerUserId: ownerId,
-    sellerBuddyUserId: buddyId,
+    sellerBotUserId: botId,
     allowedSurfaces: ['channel', 'dm'],
     visibility: 'login_required',
     eligibility: {},
@@ -98,9 +99,13 @@ function createEntitlementPurchaseSubject(input?: {
   product?: Record<string, unknown>
   shop?: Record<string, unknown>
   offer?: Record<string, unknown>
+  accountStatus?: string
   existingEntitlements?: Array<Record<string, unknown>>
 }) {
-  const db = createPurchaseDb({ activeEntitlements: input?.existingEntitlements })
+  const db = createPurchaseDb({
+    activeEntitlements: input?.existingEntitlements,
+    accountStatus: input?.accountStatus,
+  })
   const product = createProduct(input?.product)
   const shop = createShop(input?.shop)
   const offer = createOffer(input?.offer)
@@ -111,19 +116,16 @@ function createEntitlementPurchaseSubject(input?: {
   const settlementService = {
     createLine: vi.fn(async () => ({ id: 'settlement-line-1' })),
   }
-  const notificationTriggerService = {
-    triggerCommercePurchaseCompleted: vi.fn(async () => undefined),
-  }
   const commerceFulfillmentService = {
     processJobs: vi.fn(async (jobIds: string[]) => jobIds.map((id) => ({ id, status: 'sent' }))),
   }
   const service = new EntitlementPurchaseService({
+    deliveryPolicyService: { purchase: vi.fn(async () => ownerId) } as any,
     db: db as any,
     productService: {
       getProductById: vi.fn(async () => product),
     } as any,
     ledgerService: ledgerService as any,
-    notificationTriggerService: notificationTriggerService as any,
     entitlementProvisionerService: {
       validateProductConfig: vi.fn(async () => ({
         serverId: null,
@@ -140,7 +142,7 @@ function createEntitlementPurchaseSubject(input?: {
     commerceOfferService: {
       requireActiveOfferForSurface: vi.fn(async () => ({ offer, product, shop })),
       getOfferBundle: vi.fn(async () => ({ offer, product, shop })),
-      ensureDefaultOfferForProduct: vi.fn(async () => offer),
+      getDefaultOfferForProduct: vi.fn(async () => offer),
       listDeliverablesForOffer: vi.fn(async () => []),
     } as any,
     commerceFulfillmentService: commerceFulfillmentService as any,
@@ -158,7 +160,6 @@ function createEntitlementPurchaseSubject(input?: {
     db,
     ledgerService,
     settlementService,
-    notificationTriggerService,
     commerceFulfillmentService,
   }
 }
@@ -191,11 +192,11 @@ function createCommerceCardService(input?: {
       getMember:
         input?.getMember ??
         vi.fn(async (_serverId: string, userId: string) =>
-          userId === ownerId || userId === buddyId ? { userId } : null,
+          userId === ownerId || userId === botId ? { userId } : null,
         ),
     } as any,
     commerceOfferService: {
-      ensureDefaultOfferForProduct: vi.fn(async () => offer),
+      getDefaultOfferForProduct: vi.fn(async () => offer),
       requireActiveOfferForSurface: vi.fn(async () => ({ offer, product, shop })),
     } as any,
   })
@@ -209,7 +210,7 @@ describe('CommerceCardService', () => {
         kind: 'dm',
         serverId: null,
         dmUserAId: buyerId,
-        dmUserBId: buddyId,
+        dmUserBId: botId,
       },
       shop: {
         scopeKind: 'server',
@@ -220,7 +221,7 @@ describe('CommerceCardService', () => {
         originKind: 'server',
         originServerId: serverId,
         sellerUserId: null,
-        sellerBuddyUserId: null,
+        sellerBotUserId: null,
       },
     })
 
@@ -243,13 +244,13 @@ describe('CommerceCardService', () => {
         originKind: 'server',
         originServerId: serverId,
         sellerUserId: null,
-        sellerBuddyUserId: null,
+        sellerBotUserId: null,
         allowedSurfaces: ['channel'],
       },
     })
 
     const metadata = await service.normalizeMessageMetadata(
-      { cards: [{ kind: 'product', productId }] },
+      { cards: [{ kind: 'offer', offerId }] },
       { kind: 'channel', channelId },
     )
     const cards = metadata.cards as unknown[]
@@ -273,22 +274,22 @@ describe('CommerceCardService', () => {
     })
   })
 
-  it('allows a Buddy personal shop offer card in direct channel when the Buddy participates', async () => {
+  it('allows a Bot personal shop offer card in direct channel when the Bot participates', async () => {
     const service = createCommerceCardService({
       channel: {
         id: directChannelId,
         kind: 'dm',
         serverId: null,
         dmUserAId: buyerId,
-        dmUserBId: buddyId,
+        dmUserBId: botId,
       },
       shop: {
         scopeKind: 'user',
-        ownerUserId: buddyId,
+        ownerUserId: botId,
       },
       offer: {
         sellerUserId: null,
-        sellerBuddyUserId: buddyId,
+        sellerBotUserId: botId,
       },
     })
 
@@ -301,7 +302,7 @@ describe('CommerceCardService', () => {
       expect.objectContaining({
         kind: 'offer',
         offerId,
-        shopScope: { kind: 'user', id: buddyId },
+        shopScope: { kind: 'user', id: botId },
         snapshot: expect.objectContaining({
           resourceType: 'workspace_file',
           resourceId: fileId,
@@ -311,15 +312,29 @@ describe('CommerceCardService', () => {
     ])
   })
 
+  it('rejects legacy, forged and invalid cards before looking up an offer', async () => {
+    const service = createCommerceCardService()
+    for (const card of [
+      { kind: 'product', productId },
+      { kind: 'offer' },
+      { kind: 'offer', offerId, snapshot: { price: 1 } },
+      { kind: 'paid_file', fileId },
+    ]) {
+      await expect(
+        service.normalizeMessageMetadata({ cards: [card] }, { kind: 'channel', channelId }),
+      ).rejects.toMatchObject({ code: 'INVALID_COMMERCE_CARD' })
+    }
+  })
+
   it('preserves known non-commerce message metadata at the top level', async () => {
     const service = createCommerceCardService()
 
-    const metadata = await service.inferMessageMetadata({
-      metadata: {
+    const metadata = await service.normalizeMessageMetadata(
+      {
         agentChain: {
-          agentId: 'brandscout',
+          botId: 'brandscout',
           depth: 1,
-          participants: [buddyId],
+          participants: [botId],
           startedAt: 1802000000000,
           rootMessageId: 'message-1',
         },
@@ -335,12 +350,10 @@ describe('CommerceCardService', () => {
         },
         removedField: true,
       },
-      target: { kind: 'channel', channelId },
-      authorId: buddyId,
-      content: 'reply',
-    })
+      { kind: 'channel', channelId },
+    )
 
-    expect(metadata.agentChain).toMatchObject({ agentId: 'brandscout', depth: 1 })
+    expect(metadata.agentChain).toMatchObject({ botId: 'brandscout', depth: 1 })
     expect(metadata.shadowDelivery).toMatchObject({ id: 'delivery-1' })
     expect(metadata.ccConnectDelivery).toMatchObject({ id: 'delivery-2' })
     expect(metadata.custom).toEqual({ removedField: true })
@@ -354,19 +367,17 @@ describe('CommerceCardService', () => {
       },
       shop: {
         scopeKind: 'user',
-        ownerUserId: buddyId,
+        ownerUserId: botId,
       },
       offer: {
         sellerUserId: null,
-        sellerBuddyUserId: buddyId,
+        sellerBotUserId: botId,
       },
     })
 
-    const metadata = await service.inferMessageMetadata({
-      metadata: undefined,
-      target: { kind: 'channel', channelId },
-      authorId: buddyId,
-      content: '请看——这就是我说的那盒会发光的火柴。你要把它带回家吗？',
+    const metadata = await service.normalizeMessageMetadata(undefined, {
+      kind: 'channel',
+      channelId,
     })
 
     expect(metadata.cards).toBeUndefined()
@@ -400,17 +411,16 @@ describe('refundByNaturalDay', () => {
 describe('EntitlementProvisionerService', () => {
   it('records resource entitlement provisioning state', async () => {
     const entitlement = createEntitlement()
-    const update = vi.fn(async (_id: string, data: Record<string, unknown>) => ({
+    const recordProvisioning = vi.fn(async (_id: string, provisioning: object) => ({
       ...entitlement,
-      ...data,
+      metadata: { provisioning },
     }))
     const service = new EntitlementProvisionerService({
       entitlementDao: {
-        findById: vi.fn(async () => entitlement),
-        update,
+        findIssuedGrant: vi.fn(async () => entitlement),
+        recordProvisioning,
       } as any,
     })
-
     const result = await service.provision(entitlement.id)
 
     expect(result.provisioning).toMatchObject({
@@ -420,13 +430,10 @@ describe('EntitlementProvisionerService', () => {
       resourceId: fileId,
       capability: 'view',
     })
-    expect(update).toHaveBeenCalledWith(
+    expect(recordProvisioning).toHaveBeenCalledWith(
       entitlement.id,
-      expect.objectContaining({
-        metadata: expect.objectContaining({
-          provisioning: expect.objectContaining({ code: 'RESOURCE_ENTITLEMENT_RECORDED' }),
-        }),
-      }),
+      expect.objectContaining({ code: 'RESOURCE_ENTITLEMENT_RECORDED' }),
+      true,
     )
   })
 })
@@ -441,7 +448,7 @@ describe('CommerceFulfillmentService', () => {
       buyerId,
       destinationKind: 'channel',
       destinationId: channelId,
-      senderBuddyUserId: buddyId,
+      senderBotUserId: botId,
       status: 'pending',
       attempts: 0,
       resultMessageId: null,
@@ -457,7 +464,7 @@ describe('CommerceFulfillmentService', () => {
       kind: 'paid_file',
       resourceType: 'workspace_file',
       resourceId: fileId,
-      senderBuddyUserId: buddyId,
+      senderBotUserId: botId,
       deliveryTiming: 'after_purchase',
       messageTemplateKey: null,
       status: 'active',
@@ -467,16 +474,24 @@ describe('CommerceFulfillmentService', () => {
     }
     const db = createFulfillmentDb(job, deliverable)
     const messageService = {
-      send: vi.fn(async (_channelId: string, userId: string, payload: Record<string, unknown>) => ({
-        id: 'message-1',
-        userId,
-        ...payload,
-      })),
+      getById: vi.fn(async () => ({ id: 'message-1' })),
+      recordDelivery: vi.fn(
+        async (
+          _tx: unknown,
+          _channelId: string,
+          userId: string,
+          payload: Record<string, unknown>,
+        ) => ({
+          id: 'message-1',
+          userId,
+          ...payload,
+        }),
+      ),
     }
     const service = new CommerceFulfillmentService({
       db: db as any,
       messageService: messageService as any,
-      dmService: { sendMessage: vi.fn() } as any,
+      deliveryPolicyService: { job: vi.fn(async () => undefined) } as any,
       workspaceNodeDao: {
         findById: vi.fn(async () => createFileNode()),
       } as any,
@@ -485,9 +500,10 @@ describe('CommerceFulfillmentService', () => {
     const result = await service.processJob(job.id)
 
     expect(result).toMatchObject({ id: job.id, status: 'sent', resultMessageId: 'message-1' })
-    expect(messageService.send).toHaveBeenCalledWith(
+    expect(messageService.recordDelivery).toHaveBeenCalledWith(
+      db,
       channelId,
-      buddyId,
+      botId,
       expect.objectContaining({
         content: 'The match is ready.',
         metadata: expect.objectContaining({
@@ -523,7 +539,7 @@ describe('EntitlementPurchaseService', () => {
       kind: 'paid_file',
       resourceType: 'workspace_file',
       resourceId: fileId,
-      senderBuddyUserId: buddyId,
+      senderBotUserId: botId,
       status: 'active',
     }
     const ledgerService = {
@@ -537,14 +553,12 @@ describe('EntitlementPurchaseService', () => {
       processJobs: vi.fn(async () => [{ id: fulfillmentJobId, status: 'sent' }]),
     }
     const service = new EntitlementPurchaseService({
+      deliveryPolicyService: { purchase: vi.fn(async () => ownerId) } as any,
       db: db as any,
       productService: {
         getProductById: vi.fn(async () => product),
       } as any,
       ledgerService: ledgerService as any,
-      notificationTriggerService: {
-        triggerCommercePurchaseCompleted: vi.fn(async () => undefined),
-      } as any,
       entitlementProvisionerService: {
         validateProductConfig: vi.fn(async () => ({
           serverId: null,
@@ -565,7 +579,7 @@ describe('EntitlementPurchaseService', () => {
       commerceOfferService: {
         requireActiveOfferForSurface: vi.fn(async () => ({ offer, product, shop })),
         getOfferBundle: vi.fn(async () => ({ offer, product, shop })),
-        ensureDefaultOfferForProduct: vi.fn(async () => offer),
+        getDefaultOfferForProduct: vi.fn(async () => offer),
         listDeliverablesForOffer: vi.fn(async () => [deliverable]),
       } as any,
       commerceFulfillmentService: commerceFulfillmentService as any,
@@ -581,6 +595,8 @@ describe('EntitlementPurchaseService', () => {
     const result = await service.purchaseOffer({
       buyerId,
       offerId,
+      expectedAmount: 900,
+      actor: { kind: 'user', userId: buyerId, authMethod: 'account', scopes: [] },
       idempotencyKey: 'purchase-key-1',
       destination: { kind: 'channel', id: directChannelId },
     })
@@ -625,12 +641,12 @@ describe('EntitlementPurchaseService', () => {
         buyerId,
         destinationKind: 'channel',
         destinationId: directChannelId,
-        senderBuddyUserId: buddyId,
+        senderBotUserId: botId,
       },
     )
     expect(commerceFulfillmentService.processJobs).toHaveBeenCalledWith([fulfillmentJobId])
     expect(result.fulfillmentJobs).toEqual([{ id: fulfillmentJobId, status: 'sent' }])
-    expect(result.nextAction).toBe('open_paid_file')
+    expect(result.primaryAction).toBe('open_content')
   })
 
   it('marks desktop pet pack entitlements for marketplace import', async () => {
@@ -643,6 +659,8 @@ describe('EntitlementPurchaseService', () => {
     await service.purchaseOffer({
       buyerId,
       offerId,
+      expectedAmount: 900,
+      actor: { kind: 'user', userId: buyerId, authMethod: 'account', scopes: [] },
       idempotencyKey: 'purchase-key-pet-pack',
     })
 
@@ -660,6 +678,23 @@ describe('EntitlementPurchaseService', () => {
         },
       }),
     })
+  })
+
+  it('rechecks account restrictions in the purchase transaction before creating any records', async () => {
+    const { service, ledgerService, db } = createEntitlementPurchaseSubject({
+      accountStatus: 'frozen',
+    })
+    await expect(
+      service.purchaseOffer({
+        buyerId,
+        offerId,
+        expectedAmount: 900,
+        actor: { kind: 'user', userId: buyerId, authMethod: 'account', scopes: [] },
+        idempotencyKey: 'purchase-key-locked',
+      }),
+    ).rejects.toMatchObject({ code: 'ECONOMY_USER_RESTRICTED', status: 403 })
+    expect(ledgerService.debit).not.toHaveBeenCalled()
+    expect(db.inserts).toEqual([])
   })
 
   it('rejects active repeat purchases for non-repeatable entitlement products', async () => {
@@ -681,6 +716,8 @@ describe('EntitlementPurchaseService', () => {
       service.purchaseOffer({
         buyerId,
         offerId,
+        expectedAmount: 900,
+        actor: { kind: 'user', userId: buyerId, authMethod: 'account', scopes: [] },
         idempotencyKey: 'purchase-key-non-repeatable',
       }),
     ).rejects.toMatchObject({
@@ -708,6 +745,8 @@ describe('EntitlementPurchaseService', () => {
     const result = await service.purchaseOffer({
       buyerId,
       offerId,
+      expectedAmount: 900,
+      actor: { kind: 'user', userId: buyerId, authMethod: 'account', scopes: [] },
       idempotencyKey: 'purchase-key-repeatable',
     })
 
@@ -719,8 +758,11 @@ describe('EntitlementPurchaseService', () => {
 describe('CommerceCheckoutService', () => {
   it('returns active viewer state for purchased paid-file offers', async () => {
     const service = new CommerceCheckoutService({
+      deliveryPolicyService: { preview: vi.fn() } as any,
+      shopScopeService: { requireVisibleShop: vi.fn() } as any,
       commerceOfferService: {
         getOfferBundle: vi.fn(async () => ({
+          activeSeller: true,
           offer: createOffer(),
           product: createProduct(),
           shop: createShop(),
@@ -751,24 +793,29 @@ describe('CommerceCheckoutService', () => {
       } as any,
     })
 
-    const preview = await service.previewOffer({ userId: buyerId, offerId, includeWallet: true })
+    const preview = await service.previewOffer({
+      actorId: buyerId,
+      userId: buyerId,
+      offerId,
+      includeWallet: true,
+    })
 
     expect(preview.viewerState).toBe('active')
     expect(preview.primaryAction).toBe('open_content')
-    expect(preview.displayState).toMatchObject({
-      viewerState: 'active',
-      primaryAction: 'open_content',
-      balance: { current: 100, afterPurchase: -800, shortfall: 800 },
-    })
-    expect(preview.nextAction).toBe('open_paid_file')
+    expect(preview.balance).toMatchObject({ current: 100, afterPurchase: -800, shortfall: 800 })
+    expect(preview).not.toHaveProperty('displayState')
+    expect(preview).not.toHaveProperty('nextAction')
     expect(preview.paidFile).toMatchObject({ id: fileId, name: 'match-animation.html' })
     expect(preview.entitlement?.access.allowed).toBe(true)
   })
 
   it('returns not_purchased viewer state when the user has no entitlement', async () => {
     const service = new CommerceCheckoutService({
+      deliveryPolicyService: { preview: vi.fn() } as any,
+      shopScopeService: { requireVisibleShop: vi.fn() } as any,
       commerceOfferService: {
         getOfferBundle: vi.fn(async () => ({
+          activeSeller: true,
           offer: createOffer(),
           product: createProduct(),
           shop: createShop(),
@@ -791,12 +838,10 @@ describe('CommerceCheckoutService', () => {
       } as any,
     })
 
-    const preview = await service.previewOffer({ userId: buyerId, offerId })
+    const preview = await service.previewOffer({ actorId: buyerId, userId: buyerId, offerId })
 
     expect(preview.viewerState).toBe('not_purchased')
     expect(preview.primaryAction).toBe('purchase')
-    expect(preview.displayState.primaryAction).toBe('purchase')
-    expect(preview.nextAction).toBe('purchase')
   })
 })
 
@@ -822,7 +867,10 @@ describe('PaidFileService', () => {
       } as any,
     })
 
-    const opened = await service.openPaidFile(buyerId, fileId)
+    const opened = await service.openPaidFile(
+      { kind: 'user', userId: buyerId, sessionId: 'device', authMethod: 'jwt', scopes: [] },
+      fileId,
+    )
     const read = await service.readGrantFile({
       fileId,
       grantId: opened.grant.id,
@@ -859,7 +907,12 @@ describe('PaidFileService', () => {
 
     expect(state.entitlement).toMatchObject({ id: entitlementId, status: 'active' })
     expect(state.hasAccess).toBe(false)
-    await expect(service.openPaidFile(buyerId, fileId)).rejects.toMatchObject({
+    await expect(
+      service.openPaidFile(
+        { kind: 'user', userId: buyerId, sessionId: 'device', authMethod: 'jwt', scopes: [] },
+        fileId,
+      ),
+    ).rejects.toMatchObject({
       code: 'PAID_FILE_ENTITLEMENT_REQUIRED',
       status: 403,
     })
@@ -897,7 +950,10 @@ describe('PaidFileService', () => {
         getFileBuffer: vi.fn(async () => Buffer.from('<html>match</html>')),
       } as any,
     })
-    const opened = await service.openPaidFile(buyerId, fileId)
+    const opened = await service.openPaidFile(
+      { kind: 'user', userId: buyerId, sessionId: 'device', authMethod: 'jwt', scopes: [] },
+      fileId,
+    )
 
     await expect(
       service.readGrantFile({
@@ -921,6 +977,8 @@ describe('paid file routes', () => {
     }))
     const app = createApp({
       resolve(name: string) {
+        // Cloud route factories use the database dependency when the app is mounted.
+        if (name === 'db') return {}
         if (name === 'paidFileService') {
           return { readGrantFile }
         }
@@ -993,6 +1051,9 @@ function createFulfillmentDb(job: Record<string, unknown>, deliverable: Record<s
   const records: Record<string, unknown>[] = []
   return {
     records,
+    transaction<T>(run: (tx: unknown) => Promise<T>) {
+      return run(this)
+    },
     select: () => ({
       table: null as unknown,
       from(table: unknown) {
@@ -1004,7 +1065,8 @@ function createFulfillmentDb(job: Record<string, unknown>, deliverable: Record<s
       },
       limit() {
         if (this.table === commerceFulfillmentJobs) return Promise.resolve([job])
-        if (this.table === commerceDeliverables) return Promise.resolve([deliverable])
+        if (this.table === commerceDeliverables)
+          return { for: () => Promise.resolve([deliverable]) }
         if (this.table === commerceFulfillmentRecords) return Promise.resolve(records.slice(0, 1))
         return Promise.resolve([])
       },
@@ -1025,10 +1087,14 @@ function createFulfillmentDb(job: Record<string, unknown>, deliverable: Record<s
   }
 }
 
-function createPurchaseDb(input?: { activeEntitlements?: Array<Record<string, unknown>> }) {
+function createPurchaseDb(input?: {
+  accountStatus?: string
+  activeEntitlements?: Array<Record<string, unknown>>
+}) {
   const inserts: Array<{ table: unknown; data: Record<string, unknown> }> = []
   const updates: Array<{ table: unknown; data: Record<string, unknown> }> = []
   const tx = {
+    execute: async () => [{ id: productId }],
     insert: (table: unknown) => createPurchaseInsertBuilder(table, inserts),
     select: () => ({
       table: null as unknown,
@@ -1038,6 +1104,10 @@ function createPurchaseDb(input?: { activeEntitlements?: Array<Record<string, un
       },
       where() {
         return this
+      },
+      async for(mode: string) {
+        if (this.table !== users || mode !== 'share') throw Error('Unexpected purchase lock')
+        return [{ status: input?.accountStatus ?? 'normal' }]
       },
       limit() {
         if (this.table === entitlements) {
@@ -1074,6 +1144,7 @@ function createPaidFileDb() {
   const grants: Array<Record<string, unknown>> = []
   return {
     grants,
+    execute: async () => [{ revision: '' }],
     insert: (table: unknown) => ({
       data: {} as Record<string, unknown>,
       values(data: Record<string, unknown>) {

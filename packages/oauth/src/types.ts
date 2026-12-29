@@ -38,8 +38,8 @@ export type ShadowOAuthScope =
   | 'attachments:write'
   | 'workspaces:read'
   | 'workspaces:write'
-  | 'buddies:create'
-  | 'buddies:manage'
+  | 'bots:create'
+  | 'bots:manage'
   | 'commerce:read'
   | 'commerce:write'
 
@@ -73,10 +73,9 @@ export interface ShadowOAuthWorkspace {
   serverId: string
 }
 
-export interface ShadowOAuthBuddy {
+export interface ShadowOAuthBot {
   id: string
   userId: string
-  agentId: string
 }
 
 export interface ShadowOAuthCommerceEntitlementSummary {

@@ -1,9 +1,8 @@
 import type { MessagePollSummary } from '@shadowob/shared'
 import { Hono } from 'hono'
 import { describe, expect, it, vi } from 'vitest'
-import type { AppContainer } from '../src/container'
-import { createMessageHandler } from '../src/handlers/message.handler'
-import { signAccessToken } from '../src/lib/jwt'
+import type { AppContainer } from '../src/bootstrap/services'
+import { createMessageHandler } from '../src/modules/messaging/routes/message.handler'
 
 const userId = '550e8400-e29b-41d4-a716-446655440101'
 const creatorId = '550e8400-e29b-41d4-a716-446655440102'
@@ -13,15 +12,8 @@ const messageId = '550e8400-e29b-41d4-a716-446655440105'
 const pollId = '550e8400-e29b-41d4-a716-446655440106'
 const optionId = '550e8400-e29b-41d4-a716-446655440107'
 
-const token = signAccessToken({
-  userId,
-  email: 'poll-handler@test.local',
-  username: 'poll_handler',
-})
-
 function authHeaders() {
   return {
-    Authorization: `Bearer ${token}`,
     'Content-Type': 'application/json',
   }
 }
@@ -104,6 +96,10 @@ function createHarness(options: { canManage?: boolean } = {}) {
     resolve: vi.fn((name: keyof typeof services) => services[name]),
   } as unknown as AppContainer
   const app = new Hono()
+  app.use('*', async (c, next) => {
+    c.set('user', { userId, tokenKind: 'jwt' })
+    await next()
+  })
   app.route('/api', createMessageHandler(container))
 
   return {

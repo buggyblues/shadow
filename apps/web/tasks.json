@@ -32,7 +32,6 @@
       "title": "Global sed: !rounded-[24px] → !rounded-[40px] on cards",
       "files": [
         "onboarding-modal.tsx",
-        "buddy-onboarding.tsx",
         "newcomer-guide.tsx",
         "rental-guide.tsx",
         "shop-cart.tsx",
@@ -154,13 +153,8 @@
     {
       "id": 21,
       "title": "Onboarding: full rewrite per 6092b0f + Neon Frost",
-      "files": [
-        "onboarding-modal.tsx",
-        "buddy-onboarding.tsx",
-        "newcomer-guide.tsx",
-        "rental-guide.tsx"
-      ],
-      "details": "50+ raw hex colors→tokens. Match 6092b0f structure with Neon Frost tokens. Extract Timeline. bg-[rgba...]→bg-glass token. text-[#050508]→text-bg-deep. All gradients use semantic tokens. Extract BuddyMethodPicker shared component",
+      "files": ["onboarding-modal.tsx", "newcomer-guide.tsx", "rental-guide.tsx"],
+      "details": "50+ raw hex colors→tokens. Match 6092b0f structure with Neon Frost tokens. Extract Timeline. bg-[rgba...]→bg-glass token. text-[#050508]→text-bg-deep. All gradients use semantic tokens.",
       "status": "not-started"
     },
     {
@@ -168,13 +162,6 @@
       "title": "app-layout.tsx: FAB raw hex → primary tokens",
       "files": ["apps/web/src/components/layout/app-layout.tsx"],
       "details": "6x raw #00F3FF→primary token. Raw RGBA shadows→shadow-primary/*. bg-[#ff2a55]/8→bg-danger/8",
-      "status": "not-started"
-    },
-    {
-      "id": 24,
-      "title": "buddy-management.tsx: context menu radius, Switch component",
-      "files": ["apps/web/src/pages/buddy-management.tsx"],
-      "details": "Context menu rounded-[16px]→rounded-[40px]. Cards rounded-[24px]→rounded-[40px]. Hand-rolled toggle→<Switch>. Inline style→Tailwind",
       "status": "not-started"
     },
     {

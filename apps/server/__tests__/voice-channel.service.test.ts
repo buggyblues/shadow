@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { VoiceChannelService } from '../src/services/voice-channel.service'
+import { VoiceChannelService } from '../src/modules/messaging/services/voice-channel.service'
 
-vi.mock('../src/lib/redis', () => ({
+vi.mock('../src/infrastructure/redis', () => ({
   getRedisClient: vi.fn().mockResolvedValue(null),
 }))
 
@@ -9,6 +9,7 @@ describe('VoiceChannelService', () => {
   const originalEnv = { ...process.env }
 
   beforeEach(() => {
+    process.env.REDIS_URL = ''
     process.env.AGORA_APP_ID = 'test-agora-app'
     process.env.AGORA_APP_CERTIFICATE = '0123456789abcdef0123456789abcdef'
   })
@@ -110,6 +111,31 @@ describe('VoiceChannelService', () => {
     expect(renewed.credentials.uid).toBeTruthy()
     expect(renewed.state.participantCount).toBe(1)
     expect(renewed.state.participants[0]?.id).toBe('11111111-1111-1111-1111-111111111111:web')
+  })
+
+  it('does not create local presence when the configured shared store is unavailable', async () => {
+    process.env.REDIS_URL = 'redis://example.test'
+    const service = createService()
+    await expect(service.join('member', 'room')).rejects.toMatchObject({
+      status: 503,
+      code: 'VOICE_PRESENCE_UNAVAILABLE',
+    })
+    process.env.REDIS_URL = ''
+    expect((await service.getState('member', 'room')).participantCount).toBe(0)
+  })
+
+  it('requires an expired participant to join again before the next heartbeat', async () => {
+    const service = createService()
+    const entry = await service.join('member', 'room')
+    const clock = vi
+      .spyOn(Date, 'now')
+      .mockReturnValue(Date.parse(entry.participant.updatedAt) + 91_000)
+    try {
+      await expect(service.heartbeat('member', 'room')).rejects.toMatchObject({ status: 409 })
+      expect((await service.getState('member', 'room')).participantCount).toBe(0)
+    } finally {
+      clock.mockRestore()
+    }
   })
 
   it('rejects non-voice channels', async () => {

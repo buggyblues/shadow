@@ -1,17 +1,21 @@
 # Architecture
 
-Shadow is an AI interactive community platform. The repository is a pnpm monorepo with
-multiple product clients, a Hono API server, SDKs, a Cloud deployment subsystem, and an Rspress
-website docs site.
+Shadow runs Ninoid’s cloud services. The [service decision](decisions/infrastructure-and-creative-runtime.md) covers messaging, friends, marketplace, membership and administration. All five remain part of Ninoid. Studio handles interactive creation and local projects.
 
-Product and API documentation are maintained in `website/docs`. Root `docs` keeps repository-level
-engineering docs, development plans, design-system notes, decision records, and screenshot assets
-consumed by the website. This file is the engineering map of the running system.
+## Deployment entry points
+
+Use the [service rollout guide](architecture/service-rollout.md) to check module ownership, existing accounts, billing, deployment order and recovery.
+
+- The [full server](../apps/server/src/bootstrap/application.ts) serves the web client and admin console. Its [Socket.IO setup](../apps/server/src/ws/index.ts) includes user rooms, presence, chat and voice.
+- The [account process](../apps/server/src/platform-api.ts) serves selected [platform APIs](api/platform-services.md) behind the [Ninoid gateway](../apps/cloud/deployment.md). It registers the notification center, session rooms and authorized conversation subscriptions. Check event delivery as well as HTTP routes when integrating another feature.
+- The creative process serves Studio, Hub and creative APIs. Current image build locations are documented in the deployment guide.
+
+The diagram and local ports below describe the full development stack. See [computers, Bots and application hosting](decisions/rfc-0002-machine-connector.md) for resource ownership, access and recovery.
 
 ## System Overview
 
 ```text
-                  Browser / Desktop / Mobile / CLI / SDK
+                  Browser / CLI / SDK
                                 |
                                 | REST, OAuth, Socket.IO
                                 v
@@ -23,12 +27,12 @@ consumed by the website. This file is the engineering map of the running system.
                   |          +------------------------- MinIO
                   |
                   +-- Socket.IO gateways
-                  +-- Shadow Cloud SaaS bridge
+                  +-- workspace revisions, compute grants, worker leases
                   +-- model proxy and commerce/economy flows
 
         website : Rspress docs and public site
-        apps/cloud : standalone Cloud CLI, HTTP server, dashboard, templates, plugins
-        packages/* : shared types, SDKs, CLI, OAuth, UI, OpenClaw plugin
+        apps/cloud : sandbox, interactive, hosted worker and application images
+        packages/* : shared types, SDKs, CLI, OAuth, UI
 ```
 
 Local Docker ports:
@@ -46,19 +50,15 @@ Local Docker ports:
 
 | Path | Responsibility |
 |---|---|
-| `apps/server` | API, websocket gateways, auth, policy, services, DAOs, migrations, media, commerce, Cloud SaaS bridge. |
+| `apps/server` | API, websocket gateways, auth, policy, services, DAOs, migrations, media, commerce, cloud resource control. |
 | `apps/web` | Main React product client. |
-| `apps/mobile` | Expo Router React Native client. |
-| `apps/desktop` | Electron client plus desktop/web visual and E2E suites. |
 | `apps/admin` | Admin dashboard. |
-| `apps/cloud` | Shadow Cloud CLI, HTTP server, dashboard, templates, plugins, deployment/runtime services. |
-| `integrations/flash` | Interactive card/runtime package and Space App installation. |
-| `packages/shared` | Shared TypeScript types, constants, play catalog, and utilities. |
+| `apps/cloud` | Execution images, gateway, deployment, recovery and isolated integration checks. |
+| `packages/shared` | Shared TypeScript types, constants and utilities. |
 | `packages/sdk` | TypeScript API and Socket.IO SDK. |
 | `packages/sdk-python` | Python API and Socket.IO SDK. |
 | `packages/cli` | `shadowob` CLI. |
 | `packages/oauth` | OAuth integration helpers. |
-| `packages/openclaw-shadowob` | OpenClaw channel plugin for Shadow Buddies. |
 | `packages/ui` | Shared React UI primitives. |
 | `website` | Rspress product/platform/legal/blog documentation site and public doc assets. |
 
@@ -74,40 +74,36 @@ Hono handler
   -> Drizzle schema / PostgreSQL
 ```
 
-Important directories:
+Both deployment profiles use the same service registrations. The account profile selects business operations from the [versioned contract](api/account-business.md). The full profile also mounts classic HTTP and realtime APIs. Keep private worker routes, scheduler jobs and payment callbacks in their configured deployment scopes.
 
 | Directory | Purpose |
 |---|---|
-| `src/app.ts` | Hono app composition and route mounting order. |
-| `src/container.ts` | Awilix dependency registration for DAOs, services, logger, DB, and Socket.IO. |
-| `src/handlers` | HTTP route modules. |
-| `src/services` | Business rules, orchestration, policy checks, side effects. |
-| `src/dao` | Drizzle query wrappers. |
-| `src/db/schema` | Database schema definitions. |
-| `src/db/migrations` | Generated migrations. |
-| `src/middleware` | Auth, PAT/agent token resolution, OAuth auth, logging, rate limiting, security headers. |
-| `src/security` | Actor model. |
-| `src/lib` | Shared server infrastructure: JWT, Redis, KMS, SSRF, Stripe, JSON limits, logging, IDs. |
-| `src/ws` | Socket.IO chat, presence, and notification gateways. |
-| `src/validators` | Zod request schemas. |
+| `src/entrypoints` | API, account, worker and scheduler processes. |
+| `src/bootstrap` | Route registry, dependency assembly, deployment profiles, realtime and lifecycle. |
+| `src/platform-api.ts`, `src/index.ts` | Process startup and failure handling for the account and full deployments. |
+| `src/modules/<domain>` | Domain-owned routes, validation, services, realtime handlers and data access. The [module check](../scripts/check-cloud-modules.mjs) verifies imports and service registration against [the container](../apps/server/src/bootstrap/services.ts). |
+| `src/db/schema` and `src/db/migrations` | PostgreSQL schema and ordered migration history. |
+| `src/middleware` and `src/security` | Verified actors, credential scope, origin, logging and rate limits. |
+| `src/infrastructure` and `src/lib` | Shared dependencies and protocol helpers. |
+| `src/ws` | Socket.IO assembly and computer gateway. |
 
 Major API domains include auth, OAuth, tokens, servers, channels, messages, DMs, mentions, search,
-friends, media, notifications, agents, invites, membership, admin, tasks, shop, economy, rental,
-profile comments, voice, recharge, model proxy, play launch, config, discover, Cloud, and Cloud SaaS.
+friends, media, notifications, Bots, invites, membership, admin, tasks, shop, economy, rental,
+profile comments, voice, recharge, model proxy, config, discover, workspaces, cloud computers and hosting.
 
 ## Security Model
 
 Authentication and authorization are separate concerns.
 
-- Auth middleware resolves a concrete actor: user, PAT, OAuth client, agent, or system.
+- Auth middleware resolves the actor as `user`, `pat`, `oauth`, `bot` or `system`.
 - Sensitive services should accept an actor or call `PolicyService`.
 - Resource authorization combines scope/capability and resource access.
 - Wallet mutations go through `LedgerService`; direct balance writes outside the ledger boundary are
   blocked by security checks.
-- Media downloads stay behind application authorization or short-lived signed grants. Identity images such as user avatars, server icons, and Buddy avatars are the exception: APIs return stable public image URLs for direct rendering.
+- Media downloads stay behind application authorization or short-lived signed grants. Identity images such as user avatars, server icons, and Bot avatars are the exception: APIs return stable public image URLs for direct rendering.
 - Provider/cloud URLs pass SSRF guards and must not redirect into private networks.
 - Cloud runtime env handling rejects reserved key collisions and must not inject full user tokens.
-- AI-generated or user-submitted Cloud templates are revalidated server-side before storage or deployment.
+- The API validates job types, runtime specifications and release identifiers. Execution hosts control images and runtime secrets.
 - JSON and AI-generated config inputs need explicit byte, depth, key, and array limits before use.
 - Secrets and provision state must be redacted before logging or persistence.
 
@@ -118,46 +114,31 @@ Run `pnpm check:security-pr` for security-sensitive changes.
 ### Web
 
 `apps/web` is a React 19 RSBuild SPA. It uses TanStack Router/Query, Zustand, Tailwind CSS 4,
-Socket.IO client, shared UI primitives, and `apps/cloud/packages/ui` for embedded Cloud SaaS views.
+Socket.IO client and shared UI primitives. The cloud computer entry is `/app/computers`.
 
 Key areas:
 
 - `src/components/channel`, `src/components/chat`, `src/components/server` for chat/community UX.
 - `src/components/commerce`, `src/components/shop`, `src/components/recharge` for economy surfaces.
-- `src/components/buddy-dashboard`, `src/components/discover`, `src/components/workspace`.
+- `src/components/discover` and `src/components/workspace` for community navigation and files.
 - `src/lib/locales` and i18next for user-facing copy.
-
-### Mobile
-
-`apps/mobile` is an Expo Router app with routes in `app/` and reusable implementation in `src/`.
-It shares platform types through `@shadowob/shared` and uses Socket.IO, TanStack Query, Zustand,
-i18next, and React Native components for server, chat, buddy, rental, notification, profile, and
-settings flows.
-
-### Desktop
-
-`apps/desktop` is an Electron client. It also owns Playwright suites used for desktop and web visual
-capture. Reusable website screenshots are stored under `docs/e2e/screenshots`; the website build
-emits the referenced artifacts under `website/doc_build/screenshots`.
 
 ### Admin
 
 `apps/admin` is a React dashboard for operational administration. It uses the shared UI package,
 TanStack Router/Query, i18next, RJSF, and dashboard-specific tabs/pages.
 
-## Shadow Cloud
+## Cloud services
 
-`apps/cloud` has standalone and embedded entry points:
+The account API checks user grants before serving [workspace snapshots](api/sandbox-jobs.md) or
+accepting [compute requests](api/cloud-control.md). Account operators can grant storage alone.
+A project membership does not grant access to another person's computer or personal files.
 
-- CLI commands under `src/interfaces/cli`.
-- HTTP server and handlers under `src/interfaces/http`.
-- Dashboard under `src/interfaces/dashboard`.
-- Web SaaS adapter under `src/interfaces/web-saas`, embedded by the main web app.
-- Application services, DAOs, cluster/deployment logic, runtimes, templates, and plugin metadata.
-
-Cloud deployment integrates with Kubernetes and Pulumi. Server-side SaaS routes in `apps/server`
-bridge Shadow accounts, Cloud templates, deployments, activity, usage, clusters, env vars, and
-runtime state into the core product.
+[Worker images](../apps/cloud/README.md) run on execution hosts. The API does not need a Docker
+socket, provider credentials for user workloads, or host filesystem access to project files.
+Interactive sessions use [short-lived access tickets](api/computer-access.md). Sandboxes load
+a selected revision. [Hosted workers](api/harness-hostings.md) keep private checkpoints separate
+from files they synchronize back to a workspace.
 
 ## Website Docs
 
@@ -167,24 +148,21 @@ plugins, and SEO metadata.
 
 Do not add product/API wiki pages under root `docs`. Add or update product/API docs in:
 
-- `website/docs/en/product`
+- `website/docs/en`
 - `website/docs/en/platform`
-- `website/docs/zh/product`
+- `website/docs/zh`
 - `website/docs/zh/platform`
 
 ## Packages
 
 | Package | Purpose |
 |---|---|
-| `@shadowob/shared` | Types, constants, utilities, play catalog. |
+| `@shadowob/shared` | Types, constants and utilities. |
 | `@shadowob/sdk` | TypeScript REST and Socket.IO client. |
 | `shadowob-sdk` | Python REST and Socket.IO client package. |
 | `@shadowob/cli` | Command-line automation client. |
 | `@shadowob/oauth` | OAuth client helpers. |
-| `@shadowob/openclaw-shadowob` | OpenClaw channel integration for AI Buddies. |
 | `@shadowob/ui` | Shared React UI primitives. |
-| `@shadowob/cloud-ui` | Cloud dashboard and embedded SaaS UI components. |
-| `@shadowob/flash-types`, `@shadowob/flash-cards` | Flash runtime types and card engine packages. |
 
 ## Data And Runtime Flows
 
@@ -194,7 +172,13 @@ Do not add product/API wiki pages under root `docs`. Add or update product/API d
 2. Channel membership and policy checks run in services.
 3. Message service persists message records and attachments.
 4. Socket.IO gateways fan out message, typing, reaction, presence, and notification events.
-5. Agents and OpenClaw integrations receive channel/DM events when policy permits.
+5. [Bots](api/bot-access-policy.md) receive channel and DM events when policy permits.
+
+### Friends, membership and administration
+
+The friends service manages requests and mutual relationships independently of creator follows.
+The membership service checks tier capabilities. Project roles and admin privileges have separate checks.
+The admin console uses `/api/admin`, where the server verifies administrator access.
 
 ### Commerce Flow
 
@@ -204,13 +188,12 @@ Do not add product/API wiki pages under root `docs`. Add or update product/API d
 4. Stripe recharge/refund/webhook paths produce audited balance movements.
 5. Entitlement provisioning and paid-file access are handled by dedicated services.
 
-### Cloud Deployment Flow
+### Cloud execution
 
-1. User selects or submits a Cloud template.
-2. Template policy validates generated/user-provided config.
-3. Secret/env var handling applies KMS and reserved-key rules.
-4. Deployment services reconcile desired state through Kubernetes/Pulumi adapters.
-5. Activity, usage, logs, and health are surfaced back through Cloud SaaS APIs and UI.
+1. The account API stores the desired runtime state and checks revision or generation preconditions.
+2. A worker with the right capabilities and capacity takes a lease and loads the workspace from private storage.
+3. Sandbox outputs and worker checkpoints use versioned writes. The latest successful save is the recovery point after a host failure.
+4. [Published applications](api/workspace-apps.md) use pinned releases. Sleeping the interactive computer leaves the application lifecycle independent.
 
 ## Technology Stack
 
@@ -220,8 +203,18 @@ Do not add product/API wiki pages under root `docs`. Add or update product/API d
 | Backend | Hono, Socket.IO, Awilix, Drizzle ORM, Zod, Pino |
 | Database/cache/storage | PostgreSQL 16, Redis 7, MinIO |
 | Frontend | React 19, RSBuild, TanStack Router/Query, Zustand, Tailwind CSS 4 |
-| Mobile | Expo, React Native, Expo Router |
-| Desktop | Electron, Playwright |
-| Cloud | Hono, Commander, Pulumi, Kubernetes, typia, jsonc-parser |
+| Cloud | PostgreSQL leases, private S3-compatible object storage, Docker workers |
 | Docs | Rspress, MDX, Mermaid |
 | Quality | Biome, Vitest, Playwright, Docker Compose CI stacks |
+
+## Delegation and recurring billing
+
+Personal access tokens are checked against the [operation scope](api/personal-access.md) and current resource permissions. A user session controls token issuance and revocation.
+
+Rental sign-up locks the listing before validating availability. Contract activation, deposit and the first charge commit together. Metered requests and scheduled workers lock the current contract, refer both wallet entries to one usage record, and advance the billing cursor in the same transaction. A failed payment leaves the period available for retry. Manual closure and expiration share the deposit refund path. Offline daily intervals observed by the scheduler advance without a charge.
+
+The [subscription and rewards contract](api/subscriptions.md) describes renewal consent, term pricing, points and operator refunds. Standalone accounts run the business schedule. With a dedicated scheduler, set `SHADOW_SCHEDULER=external` on each API process to delegate periodic billing.
+
+[Payment operations](api/payment-operations.md) cover payment confirmation, refunds, chargebacks, holds and wallet reconciliation. The [mail and recovery service](api/mail-and-recovery.md) owns mailbox verification, recovery tokens and transaction receipt delivery.
+
+[Merchant services](api/merchant.md) share one catalog and order lifecycle across personal and community stores. [Community transfers](api/community-transfers.md) use the same settlement and wallet services for store-issued assets, gifts and tips.

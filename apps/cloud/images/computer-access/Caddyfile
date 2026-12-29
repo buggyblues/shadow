@@ -1,0 +1,12 @@
+{
+  on_demand_tls {
+    ask http://127.0.0.1:3720/_allow
+  }
+}
+
+https:// {
+  tls {
+    on_demand
+  }
+  reverse_proxy 127.0.0.1:3720
+}

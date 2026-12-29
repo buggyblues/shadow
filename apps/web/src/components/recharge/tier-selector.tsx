@@ -19,20 +19,14 @@ export function TierSelector({
   customAmountMin,
   customAmountMax,
   exchangeRate,
-  hourlyCost,
 }: {
   tiers: RechargeTierOption[]
   customAmountMin: number
   customAmountMax: number
   exchangeRate: number
-  hourlyCost?: number
 }) {
   const { t } = useTranslation()
   const { selectedTier, customAmount, setTier, setCustomAmount } = useRechargeStore()
-  const runtimeEstimate = (coins: number) =>
-    hourlyCost && hourlyCost > 0
-      ? t('recharge.runtimeEstimate', { hours: Math.floor(coins / hourlyCost) })
-      : null
 
   return (
     <div className="space-y-3">
@@ -68,11 +62,6 @@ export function TierSelector({
               <span className="mt-2 block text-sm font-bold text-text-primary">
                 {formatUsd(tier.usdCents)}
               </span>
-              {runtimeEstimate(tier.shrimpCoins) ? (
-                <span className="mt-1 block text-[11px] text-text-muted">
-                  {runtimeEstimate(tier.shrimpCoins)}
-                </span>
-              ) : null}
             </button>
           )
         })}

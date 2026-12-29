@@ -22,8 +22,11 @@ describe('S02/C03 category crud and error', () => {
     let categories = [{ id: 'c1', shopId: 's1', name: '默认分类', slug: 'default', position: 0 }]
 
     fetchApiMock.mockImplementation((path: string, options?: RequestInit) => {
-      if (String(path).includes('/shop/products') && (!options?.method || options.method === 'GET'))
-        return Promise.resolve({ products: [], total: 0 })
+      if (
+        String(path).includes('/api/shops/s1/products') &&
+        (!options?.method || options.method === 'GET')
+      )
+        return Promise.resolve({ nextOffset: null, items: [], total: 0 })
       if (
         String(path).includes('/shop/categories') &&
         (!options?.method || options.method === 'GET')

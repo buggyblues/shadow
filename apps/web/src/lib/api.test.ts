@@ -155,7 +155,7 @@ describe('fetchApi', () => {
             ok: false,
             code: 'INVITE_REQUIRED',
             error: 'Invite code required',
-            capability: 'cloud:deploy',
+            capability: 'invite:create',
           },
           { status: 403 },
         ),
@@ -166,19 +166,19 @@ describe('fetchApi', () => {
     setInviteCodeGateHandler(inviteHandler)
 
     await expect(
-      fetchApi('/api/cloud-saas/deployments', {
+      fetchApi('/api/invite-codes', {
         method: 'POST',
-        body: JSON.stringify({ templateSlug: 'demo' }),
+        body: JSON.stringify({ count: 1 }),
       }),
     ).resolves.toEqual({ ok: true })
 
     expect(inviteHandler).toHaveBeenCalledWith(
       expect.objectContaining({
-        path: '/api/cloud-saas/deployments',
+        path: '/api/invite-codes',
         method: 'POST',
         error: expect.objectContaining({
           code: 'INVITE_REQUIRED',
-          capability: 'cloud:deploy',
+          capability: 'invite:create',
         }),
       }),
     )

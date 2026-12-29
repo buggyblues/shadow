@@ -8,7 +8,6 @@ import {
   Eye,
   FilePlus,
   FolderPlus,
-  ImageIcon,
   Link,
   RefreshCw,
   Scissors,
@@ -17,7 +16,6 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { copyToClipboard } from '../../lib/clipboard'
-import { isWorkspaceWallpaperFile } from '../../lib/server-wallpaper'
 import type { WorkspaceNode } from '../../stores/workspace.store'
 import { ContextMenu, type ContextMenuGroup, type ContextMenuItem } from '../common/context-menu'
 import { resolveWorkspaceSourceMediaUrl } from './workspace-media'
@@ -44,7 +42,6 @@ interface WorkspaceContextMenuProps {
   onRefresh: () => void
   onDownloadZip?: (folderId: string) => void
   onDownloadWorkspaceZip?: () => void
-  onSetWallpaper?: (node: WorkspaceNode) => void
 }
 
 const isMac = typeof navigator !== 'undefined' && /Mac/i.test(navigator.userAgent)
@@ -67,7 +64,6 @@ export type WorkspaceContextMenuItemKey =
   | 'clone'
   | 'download'
   | 'copyPath'
-  | 'setWallpaper'
 
 export type WorkspaceContextMenuLabels = Record<
   | 'newGroup'
@@ -87,8 +83,7 @@ export type WorkspaceContextMenuLabels = Record<
   | 'open'
   | 'clone'
   | 'download'
-  | 'copyPath'
-  | 'setWallpaper',
+  | 'copyPath',
   string
 >
 
@@ -111,7 +106,6 @@ export function WorkspaceContextMenu({
   onRefresh,
   onDownloadZip,
   onDownloadWorkspaceZip,
-  onSetWallpaper,
 }: WorkspaceContextMenuProps) {
   const { t } = useTranslation()
   const node = menu.node
@@ -134,7 +128,6 @@ export function WorkspaceContextMenu({
     onRefresh,
     onDownloadZip,
     onDownloadWorkspaceZip,
-    onSetWallpaper,
     copySuccessMessage: t('common.copied'),
     copyErrorMessage: t('chat.copyFailed'),
     labels: workspaceContextMenuLabels(t),
@@ -165,7 +158,6 @@ export function workspaceContextMenuLabels(t: TFunction) {
     clone: t('workspace.menuClone'),
     download: t('workspace.download'),
     copyPath: t('workspace.menuCopyPath'),
-    setWallpaper: t('os.setWallpaper'),
   } satisfies WorkspaceContextMenuLabels
 }
 
@@ -189,7 +181,6 @@ export function buildWorkspaceContextMenuGroups(ctx: {
   onRefresh: () => void
   onDownloadZip?: (folderId: string) => void
   onDownloadWorkspaceZip?: () => void
-  onSetWallpaper?: (node: WorkspaceNode) => void
   labels: WorkspaceContextMenuLabels
   hiddenItems?: readonly WorkspaceContextMenuItemKey[]
 }): ContextMenuGroup[] {
@@ -382,13 +373,6 @@ export function buildWorkspaceContextMenuGroups(ctx: {
             })
           },
         }),
-        ...(ctx.onSetWallpaper && isWorkspaceWallpaperFile(node)
-          ? item('setWallpaper', {
-              icon: ImageIcon,
-              label: ctx.labels.setWallpaper,
-              onClick: () => ctx.onSetWallpaper?.(node),
-            })
-          : []),
       ],
     },
     {

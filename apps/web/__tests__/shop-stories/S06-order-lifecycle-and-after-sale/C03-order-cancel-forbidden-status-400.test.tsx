@@ -11,29 +11,32 @@ describe('S06/C03 order cancel forbidden status', () => {
 
   it('已完成订单不应出现取消订单按钮', async () => {
     fetchApiMock.mockImplementation((path: string) => {
-      if (String(path).includes('/shop/orders')) {
-        return Promise.resolve([
-          {
-            id: 'o1',
-            orderNo: 'NO1001',
-            shopId: 's1',
-            buyerId: 'u1',
-            status: 'completed',
-            totalAmount: 30,
-            currency: 'CNY',
-            createdAt: '2026-01-01T00:00:00.000Z',
-            items: [
-              {
-                id: 'i1',
-                productId: 'p1',
-                productName: '商品A',
-                specValues: [],
-                price: 30,
-                quantity: 1,
-              },
-            ],
-          },
-        ])
+      if (String(path).includes('/api/orders?shopId=s1')) {
+        return Promise.resolve({
+          items: [
+            {
+              id: 'o1',
+              orderNo: 'NO1001',
+              shopId: 's1',
+              buyerId: 'u1',
+              status: 'completed',
+              totalAmount: 30,
+              currency: 'CNY',
+              createdAt: '2026-01-01T00:00:00.000Z',
+              items: [
+                {
+                  id: 'i1',
+                  productId: 'p1',
+                  productName: '商品A',
+                  specValues: [],
+                  price: 30,
+                  quantity: 1,
+                },
+              ],
+            },
+          ],
+          nextOffset: null,
+        })
       }
       return Promise.resolve({})
     })

@@ -55,8 +55,8 @@ function checkTypedJwtVerification() {
 }
 
 function checkWalletCreditBoundary() {
-  for (const relPath of walk('apps/server/src/handlers', /\.(ts|tsx)$/)) {
-    if (relPath === 'apps/server/src/handlers/admin.handler.ts') continue
+  for (const relPath of [...walk('apps/server/src/modules', /\.(ts|tsx)$/)]) {
+    if (relPath === 'apps/server/src/modules/admin/wallet.ts') continue
     assertNoRegex(
       relPath,
       /walletService\.topUp\(/g,
@@ -64,7 +64,7 @@ function checkWalletCreditBoundary() {
     )
   }
   for (const relPath of walk('apps/server/src', /\.(ts|tsx)$/)) {
-    if (relPath === 'apps/server/src/services/ledger.service.ts') {
+    if (relPath === 'apps/server/src/modules/billing/services/ledger.service.ts') {
       continue
     }
     assertNoRegex(
@@ -88,7 +88,7 @@ function checkWalletCreditBoundary() {
 function checkCommunityAssetGrantBoundary() {
   for (const relPath of walk('apps/server/src', /\.(ts|tsx)$/)) {
     if (
-      relPath === 'apps/server/src/services/community-asset.service.ts' ||
+      relPath === 'apps/server/src/modules/community/services/community-asset.service.ts' ||
       relPath.startsWith('apps/server/src/db/schema/')
     ) {
       continue
@@ -125,24 +125,34 @@ function checkCloudRuntimeSecrets() {
     assertNoRegex(
       relPath,
       /SHADOWOB_USER_TOKEN\s*:/g,
-      'server-created Cloud/Play workloads must not inject full user tokens',
+      'server-created workloads must not inject full user tokens',
     )
   }
 }
 
 function checkSecurityGuardsStillWired() {
-  const cloudSaas = read('apps/server/src/handlers/cloud-saas.handler.ts')
-  if (!cloudSaas.includes('assertSafeHttpUrl')) {
-    fail('apps/server/src/handlers/cloud-saas.handler.ts: provider profile SSRF guard is not wired')
+  for (const entryPoint of [
+    'apps/server/src/index.ts',
+    'apps/server/src/platform-api.ts',
+    ...walk('apps/server/src/bootstrap', /\.ts$/),
+  ]) {
+    assertNoRegex(
+      entryPoint,
+      /\.route\s*\(\s*['"\x60]\/api\/(?:computers|cloud-computers|cloud-saas|cloud\/exposures|admin\/cloud-templates)(?:\/|['"\x60])/g,
+      'retired deployment APIs must stay unmounted',
+    )
   }
-  if (!cloudSaas.includes('validateJsonLimits')) {
-    fail('apps/server/src/handlers/cloud-saas.handler.ts: DIY JSON size/depth guard is not wired')
+  const gateway = read('apps/server/src/infrastructure/safe-http-client.ts')
+  if (
+    !gateway.includes('assertSafeHttpUrl(') ||
+    !/redirect:\s*['"]manual['"]/.test(gateway) ||
+    (gateway.match(/this\.assertSafeUrl\(/g) ?? []).length < 2
+  ) {
+    fail('SafeHttpClient must validate the URL and redirects before fetching')
   }
-  if (!cloudSaas.includes('assertCloudTemplatePolicy')) {
-    fail('apps/server/src/handlers/cloud-saas.handler.ts: CloudTemplatePolicy is not enforced')
-  }
-  if (!cloudSaas.includes('estimateDiyCloudInputBudget')) {
-    fail('apps/server/src/handlers/cloud-saas.handler.ts: DIY generation token budget is not wired')
+  const manifests = read('apps/server/src/modules/applications/services/space-app.service.ts')
+  if (!manifests.includes('validateJsonLimits(')) {
+    fail('Space App input size/depth guard is not wired')
   }
 
   const auth = read('apps/server/src/middleware/auth.middleware.ts')

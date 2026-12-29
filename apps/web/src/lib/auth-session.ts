@@ -55,7 +55,16 @@ type TokenRefreshResult =
   | { status: 'auth-failed'; code?: string }
   | { status: 'unavailable' }
 
-let validationPromise: Promise<AuthenticatedUser | null> | null = null
+type SessionContext = StoredTokens & {
+  accountId?: string
+  shared: boolean
+  validation?: Promise<AuthenticatedUser | null>
+  refresh?: Promise<TokenRefreshResult>
+}
+
+// A rotation updates this context. A login, logout, or external credential change
+// replaces it so pending requests cannot retry or clear another session.
+let activeSession: SessionContext | undefined
 let desktopAuthStateListenerInstalled = false
 let cachedAuthenticatedSession: { accessToken: string; user: AuthenticatedUser } | null = null
 
@@ -89,6 +98,40 @@ function isAuthPath(pathname: string) {
 
 function authStorage(): Storage | null {
   return typeof window === 'undefined' ? null : window.localStorage
+}
+
+export function requestSession(): SessionContext {
+  const storage = authStorage()
+  const shared = import.meta.env.VITE_SHADOW_ACCOUNT === 'true'
+  const accessToken = shared ? '' : (storage?.getItem('accessToken') ?? '')
+  const refreshToken = shared ? '' : (storage?.getItem('refreshToken') ?? '')
+  const accountId = useAuthStore.getState().user?.id
+  if (
+    !activeSession ||
+    activeSession.accountId !== accountId ||
+    activeSession.shared !== shared ||
+    activeSession.accessToken !== accessToken ||
+    activeSession.refreshToken !== refreshToken
+  ) {
+    activeSession = { accountId, shared, accessToken, refreshToken }
+  }
+  return activeSession
+}
+
+export function matchesSession(session: SessionContext) {
+  if (session !== requestSession()) return false
+  const state = useAuthStore.getState()
+  // Another tab may have replaced storage before this tab's account changed.
+  return (
+    session.shared ||
+    !state.user ||
+    !state.isAuthenticated ||
+    (state.accessToken ?? '') === session.accessToken
+  )
+}
+
+export function deviceNameHeader() {
+  return typeof navigator !== 'undefined' ? navigator.platform || 'Shadow Web' : 'Shadow Web'
 }
 
 function cacheAuthenticatedSession(user: AuthenticatedUser, accessToken: string) {
@@ -136,11 +179,11 @@ export function hasStoredAuthSession(): boolean {
   )
 }
 
-function isTerminalSessionErrorCode(code?: string) {
+export function isTerminalSessionErrorCode(code?: string) {
   return Boolean(code && TERMINAL_SESSION_ERROR_CODES.has(code))
 }
 
-async function readResponseBody(response: Response): Promise<unknown> {
+export async function readResponseBody(response: Response): Promise<unknown> {
   const contentType = response.headers.get('Content-Type') ?? ''
   return contentType.includes('application/json')
     ? response.json().catch(() => ({}))
@@ -156,7 +199,7 @@ function readErrorCode(body: unknown): string | undefined {
 async function fetchCurrentUser(accessToken: string): Promise<CurrentUserResult> {
   try {
     const response = await fetch(getApiUrl('/api/auth/me'), {
-      headers: { Authorization: `Bearer ${accessToken}` },
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
     })
 
     if (response.status === 401) {
@@ -169,17 +212,26 @@ async function fetchCurrentUser(accessToken: string): Promise<CurrentUserResult>
   }
 }
 
-async function refreshStoredTokens(): Promise<TokenRefreshResult> {
-  const refreshToken = await readRefreshTokenForRefresh()
-  if (!refreshToken) return { status: 'auth-failed' }
-
+async function rotateTokens(session: SessionContext): Promise<TokenRefreshResult> {
   try {
+    let { refreshToken } = session
+    if (!refreshToken) {
+      const desktop = await readDesktopCommunityAuthTokens()
+      if (
+        requestSession() !== session ||
+        (session.accessToken && desktop.accessToken && desktop.accessToken !== session.accessToken)
+      ) {
+        return { status: 'unavailable' }
+      }
+      refreshToken = desktop.refreshToken
+    }
+    if (!refreshToken) return { status: 'auth-failed' }
+
     const response = await fetch(getApiUrl('/api/auth/refresh'), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-shadow-device-name': deviceNameHeader() },
       body: JSON.stringify({ refreshToken }),
     })
-
     if (!response.ok) {
       if (response.status >= 500 || response.status === 404) return { status: 'unavailable' }
       const code = readErrorCode(await readResponseBody(response))
@@ -188,8 +240,23 @@ async function refreshStoredTokens(): Promise<TokenRefreshResult> {
         : { status: 'unavailable' }
     }
     const data = (await response.json()) as StoredTokens
+    if (
+      requestSession() !== session ||
+      typeof data?.accessToken !== 'string' ||
+      !data.accessToken.trim() ||
+      typeof data.refreshToken !== 'string' ||
+      !data.refreshToken.trim()
+    ) {
+      return { status: 'unavailable' }
+    }
+    const previous = session.accessToken
     authStorage()?.setItem('accessToken', data.accessToken)
     authStorage()?.setItem('refreshToken', data.refreshToken)
+    session.accessToken = data.accessToken
+    session.refreshToken = data.refreshToken
+    if (previous && useAuthStore.getState().accessToken === previous) {
+      useAuthStore.setState({ accessToken: data.accessToken })
+    }
     syncDesktopCommunityAuthToken(data.accessToken, data.refreshToken, 'refresh')
     return { status: 'refreshed', tokens: data }
   } catch {
@@ -197,15 +264,52 @@ async function refreshStoredTokens(): Promise<TokenRefreshResult> {
   }
 }
 
-async function readRefreshTokenForRefresh(): Promise<string> {
-  const storage = authStorage()
-  const storedRefreshToken = storage?.getItem('refreshToken') ?? ''
-  if (storedRefreshToken) return storedRefreshToken
+export async function refreshStoredTokens(
+  session: SessionContext,
+  attempted: string,
+): Promise<TokenRefreshResult> {
+  if (requestSession() !== session || session.shared) return { status: 'unavailable' }
+  // A late 401 may refer to the credential that another request just rotated.
+  if (session.accessToken && attempted !== session.accessToken) {
+    return {
+      status: 'refreshed',
+      tokens: { accessToken: session.accessToken, refreshToken: session.refreshToken },
+    }
+  }
+  session.refresh ??= rotateTokens(session).finally(() => {
+    session.refresh = undefined
+  })
+  return session.refresh
+}
 
-  const desktopTokens = await readDesktopCommunityAuthTokens()
-  if (desktopTokens.accessToken) storage?.setItem('accessToken', desktopTokens.accessToken)
-  if (desktopTokens.refreshToken) storage?.setItem('refreshToken', desktopTokens.refreshToken)
-  return desktopTokens.refreshToken
+export async function signOutAccount() {
+  const session = requestSession()
+  if (import.meta.env.VITE_SHADOW_ACCOUNT === 'true') {
+    const result = await fetch('/api/auth/sign-out', {
+      method: 'POST',
+      credentials: 'same-origin',
+      redirect: 'error',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    })
+    if (!result.ok || (await result.json())?.success !== true) throw Error('Sign out unavailable')
+  } else if (session.accountId) {
+    // Use the same refreshed credential as other device operations. Closing a tab
+    // only disconnects its socket, while an explicit logout revokes this device.
+    const { fetchApi } = await import('./api')
+    if (requestSession() !== session) return
+    const sessions = await fetchApi<Array<{ id: string; current: boolean }>>('/api/auth/sessions')
+    if (requestSession() !== session) return
+    const current = sessions.find((session) => session.current)
+    if (!current) throw Error('Sign out unavailable')
+    const result = await fetchApi<{ ok: boolean }>(
+      '/api/auth/sessions/' + encodeURIComponent(current.id),
+      { method: 'DELETE' },
+    )
+    if (result.ok !== true) throw Error('Sign out unavailable')
+  }
+  if (requestSession() !== session) return
+  clearAuthenticatedSession({ syncDesktop: true, desktopReason: 'logout' })
 }
 
 export function clearAuthenticatedSession(options?: {
@@ -214,6 +318,7 @@ export function clearAuthenticatedSession(options?: {
   syncDesktop?: boolean
   desktopReason?: Extract<DesktopCommunityAuthSyncReason, 'logout' | 'revoked'>
 }) {
+  activeSession = undefined
   cachedAuthenticatedSession = null
   if (typeof window !== 'undefined') {
     disconnectSocket()
@@ -233,124 +338,106 @@ export function clearAuthenticatedSession(options?: {
   }
 }
 
-async function readStoredOrDesktopTokens(): Promise<StoredTokens> {
-  const storage = authStorage()
-  const storedAccessToken = storage?.getItem('accessToken') ?? ''
-  const storedRefreshToken = storage?.getItem('refreshToken') ?? ''
-  if (storedAccessToken) {
-    if (!storedRefreshToken) {
-      const desktopTokens = await readDesktopCommunityAuthTokens()
-      if (desktopTokens.refreshToken) storage?.setItem('refreshToken', desktopTokens.refreshToken)
-      return {
-        accessToken: storedAccessToken,
-        refreshToken: desktopTokens.refreshToken || storedRefreshToken,
-      }
-    }
-    return { accessToken: storedAccessToken, refreshToken: storedRefreshToken }
-  }
-
-  const desktopTokens = await readDesktopCommunityAuthTokens()
-  if (desktopTokens.accessToken) {
-    storage?.setItem('accessToken', desktopTokens.accessToken)
-  }
-  if (desktopTokens.refreshToken) storage?.setItem('refreshToken', desktopTokens.refreshToken)
-  if (desktopTokens.accessToken || desktopTokens.refreshToken) {
-    return {
-      accessToken: desktopTokens.accessToken,
-      refreshToken: desktopTokens.refreshToken || storage?.getItem('refreshToken') || '',
-    }
-  }
-
-  // A login can complete while an earlier route guard is waiting on the desktop bridge.
-  // Re-read browser storage before reporting an empty session so that stale guards do not
-  // clear a newly-applied login.
-  return {
-    accessToken: storage?.getItem('accessToken') ?? '',
-    refreshToken: storage?.getItem('refreshToken') ?? '',
-  }
+function currentAuthenticatedUser() {
+  const state = useAuthStore.getState()
+  const session = requestSession()
+  return state.isAuthenticated &&
+    (session.shared || (session.accessToken && state.accessToken === session.accessToken))
+    ? state.user
+    : null
 }
 
-async function validateStoredSession(): Promise<AuthenticatedUser | null> {
-  const { accessToken, refreshToken } = await readStoredOrDesktopTokens()
-  if (!accessToken) {
-    if (refreshToken) {
-      const refreshed = await refreshStoredTokens()
-      if (refreshed.status === 'refreshed') {
-        const refreshedUser = await fetchCurrentUser(refreshed.tokens.accessToken)
-        if (refreshedUser.status === 'authenticated') {
-          markAuthenticated(refreshedUser.user, refreshed.tokens.accessToken)
-          return refreshedUser.user
-        }
-        if (refreshedUser.status === 'unavailable') throw new AuthSessionUnavailableError()
-      }
-      if (refreshed.status === 'unavailable') throw new AuthSessionUnavailableError()
-      clearAuthenticatedSession({ syncDesktop: true, desktopReason: 'revoked' })
+async function validateStoredSession(session: SessionContext): Promise<AuthenticatedUser | null> {
+  if (session.shared) {
+    const current = await fetchCurrentUser('')
+    if (session !== requestSession()) return currentAuthenticatedUser()
+    if (current.status === 'unavailable') throw new AuthSessionUnavailableError()
+    if (current.status !== 'authenticated') {
+      clearAuthenticatedSession()
       return null
     }
-    const state = useAuthStore.getState()
-    const currentAccessToken = authStorage()?.getItem('accessToken') ?? state.accessToken ?? ''
-    if (currentAccessToken) return state.user
-    clearAuthenticatedSession()
-    return null
+    const prior = useAuthStore.getState()
+    if (prior.accessToken || (prior.user && prior.user.id !== current.user.id)) {
+      clearAuthenticatedSession()
+    }
+    authStorage()?.removeItem('accessToken')
+    authStorage()?.removeItem('refreshToken')
+    useAuthStore.setState({ user: current.user, accessToken: null, isAuthenticated: true })
+    queryClient.setQueryData(AUTH_ME_QUERY_KEY, current.user)
+    return current.user
   }
 
-  const cachedUser = cachedAuthenticatedUserForToken(accessToken)
-  if (cachedUser) return cachedUser
-
-  const currentUser = await fetchCurrentUser(accessToken)
-  if (currentUser.status === 'authenticated') {
-    markAuthenticated(currentUser.user, accessToken)
-    return currentUser.user
+  if (!session.accessToken && !session.refreshToken) {
+    const desktop = await readDesktopCommunityAuthTokens()
+    if (session !== requestSession()) return currentAuthenticatedUser()
+    if (!desktop.accessToken && !desktop.refreshToken) {
+      clearAuthenticatedSession()
+      return null
+    }
+    if (desktop.accessToken) authStorage()?.setItem('accessToken', desktop.accessToken)
+    if (desktop.refreshToken) authStorage()?.setItem('refreshToken', desktop.refreshToken)
+    session.accessToken = desktop.accessToken
+    session.refreshToken = desktop.refreshToken
   }
-  if (currentUser.status === 'unavailable') {
-    const existingUser = useAuthStore.getState().user
+
+  const attempted = session.accessToken
+  let current: CurrentUserResult = attempted
+    ? await fetchCurrentUser(attempted)
+    : { status: 'unauthorized' }
+  if (session !== requestSession()) return currentAuthenticatedUser()
+  if (current.status === 'unauthorized' && !isTerminalSessionErrorCode(current.code)) {
+    const refreshed = await refreshStoredTokens(session, attempted)
+    if (session !== requestSession()) return currentAuthenticatedUser()
+    if (refreshed.status === 'refreshed') {
+      current = await fetchCurrentUser(session.accessToken)
+      if (session !== requestSession()) return currentAuthenticatedUser()
+    } else if (refreshed.status === 'unavailable') {
+      current = { status: 'unavailable' }
+    }
+  }
+  if (current.status === 'unavailable') {
+    const existingUser = currentAuthenticatedUser()
     if (existingUser) return existingUser
     throw new AuthSessionUnavailableError()
   }
-  if (isTerminalSessionErrorCode(currentUser.code)) {
+  if (current.status === 'unauthorized') {
     clearAuthenticatedSession({ syncDesktop: true, desktopReason: 'revoked' })
     return null
   }
-
-  const refreshed = await refreshStoredTokens()
-  if (refreshed.status === 'auth-failed') {
-    clearAuthenticatedSession({ syncDesktop: true, desktopReason: 'revoked' })
-    return null
+  if (session.accountId && session.accountId !== current.user.id) {
+    disconnectSocket()
+    useChatStore.getState().setActiveServer(null)
+    queryClient.clear()
+    activeSession = undefined
   }
-  if (refreshed.status === 'unavailable') {
-    const existingUser = useAuthStore.getState().user
-    if (existingUser) return existingUser
-    throw new AuthSessionUnavailableError()
-  }
-
-  const refreshedUser = await fetchCurrentUser(refreshed.tokens.accessToken)
-  if (refreshedUser.status === 'authenticated') {
-    markAuthenticated(refreshedUser.user, refreshed.tokens.accessToken)
-    return refreshedUser.user
-  }
-  if (refreshedUser.status === 'unauthorized') {
-    if (isTerminalSessionErrorCode(refreshedUser.code) || refreshed.status === 'refreshed') {
-      clearAuthenticatedSession({ syncDesktop: true, desktopReason: 'revoked' })
-      return null
-    }
-  }
-  throw new AuthSessionUnavailableError()
+  session.accountId = current.user.id
+  markAuthenticated(current.user, session.accessToken)
+  return current.user
 }
 
 export function ensureAuthenticatedSession(): Promise<AuthenticatedUser | null> {
-  const cachedUser = getCachedAuthenticatedUser()
+  const session = requestSession()
+  const cachedUser = !session.shared && cachedAuthenticatedUserForToken(session.accessToken)
   if (cachedUser) return Promise.resolve(cachedUser)
-
-  validationPromise ??= validateStoredSession().finally(() => {
-    validationPromise = null
+  session.validation ??= validateStoredSession(session).finally(() => {
+    session.validation = undefined
   })
-  return validationPromise
+  return session.validation
 }
 
 export function applyAuthenticatedSession(session: AuthenticatedSession) {
+  activeSession = undefined
   useChatStore.getState().setActiveServer(null)
   queryClient.removeQueries()
   queryClient.clear()
+  if (import.meta.env.VITE_SHADOW_ACCOUNT === 'true') {
+    cachedAuthenticatedSession = null
+    authStorage()?.removeItem('accessToken')
+    authStorage()?.removeItem('refreshToken')
+    useAuthStore.setState({ user: session.user, accessToken: null, isAuthenticated: true })
+    queryClient.setQueryData(AUTH_ME_QUERY_KEY, session.user)
+    return
+  }
   useAuthStore.getState().setAuth(session.user, session.accessToken, session.refreshToken)
   cacheAuthenticatedSession(session.user, session.accessToken)
 }
@@ -361,7 +448,7 @@ export function installDesktopCommunityAuthStateListener(): void {
   window.addEventListener(DESKTOP_COMMUNITY_AUTH_UPDATED_EVENT, (event) => {
     const detail =
       event instanceof CustomEvent && detailIsAuthUpdate(event.detail) ? event.detail : null
-    if (!detail) return
+    if (!detail || import.meta.env.VITE_SHADOW_ACCOUNT === 'true') return
     if (!detail.authenticated || !detail.accessToken) {
       if (detail.reason !== 'logout' && detail.reason !== 'revoked') return
       clearAuthenticatedSession({
@@ -372,6 +459,9 @@ export function installDesktopCommunityAuthStateListener(): void {
       return
     }
     const alreadyAuthenticated = isCurrentAuthenticatedSession(detail.accessToken)
+    if (!detail.refreshToken && authStorage()?.getItem('accessToken') !== detail.accessToken) {
+      authStorage()?.removeItem('refreshToken')
+    }
     authStorage()?.setItem('accessToken', detail.accessToken)
     if (detail.refreshToken) authStorage()?.setItem('refreshToken', detail.refreshToken)
     if (alreadyAuthenticated) return

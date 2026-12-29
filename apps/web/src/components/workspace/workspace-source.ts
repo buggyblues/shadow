@@ -1,10 +1,9 @@
-export type WorkspaceFileSourceKind = 'server' | 'cloud-computer' | 'webdav'
+export type WorkspaceFileSourceKind = 'server' | 'webdav'
 
 export type WorkspaceFileSourceCapabilities = {
   cloneFile: boolean
   downloadZip: boolean
   pasteNodes: boolean
-  setWallpaper: boolean
   updateTextFile: boolean
 }
 
@@ -53,25 +52,7 @@ const fullWorkspaceCapabilities: WorkspaceFileSourceCapabilities = {
   cloneFile: true,
   downloadZip: true,
   pasteNodes: true,
-  setWallpaper: true,
   updateTextFile: true,
-}
-
-function scopedQueryKeys(scope: readonly unknown[]): WorkspaceFileSourceQueryKeys {
-  return {
-    fileContent: (fileId) => [...scope, 'file-content', fileId],
-    mediaUrl: (fileId, contentRef, disposition) => [
-      ...scope,
-      'media-url',
-      fileId,
-      contentRef ?? null,
-      disposition,
-    ],
-    search: (searchText) => [...scope, 'search', searchText],
-    stats: [...scope, 'stats'],
-    tree: [...scope, 'tree'],
-    workspace: [...scope, 'workspace'],
-  }
 }
 
 export function createServerWorkspaceSource(serverId: string): WorkspaceFileSource {
@@ -116,38 +97,6 @@ export function createServerWorkspaceSource(serverId: string): WorkspaceFileSour
       workspace: ['workspace', serverId],
     },
     serverId,
-  }
-}
-
-export function createCloudComputerWorkspaceSource(cloudComputerId: string): WorkspaceFileSource {
-  const base = `/api/cloud-computers/${cloudComputerId}/files`
-  return {
-    capabilities: {
-      cloneFile: true,
-      downloadZip: false,
-      pasteNodes: true,
-      setWallpaper: false,
-      updateTextFile: true,
-    },
-    endpoints: {
-      cloneFile: (fileId) => `${base}/files/${fileId}/clone`,
-      createFile: `${base}/files`,
-      createFolder: `${base}/folders`,
-      file: (fileId) => `${base}/files/${fileId}`,
-      folder: (folderId) => `${base}/folders/${folderId}`,
-      mediaUpload: '/api/media/upload',
-      mediaUrl: (fileId, params) => `${base}/files/${fileId}/media-url?${params.toString()}`,
-      pasteNodes: `${base}/nodes/paste`,
-      searchFiles: (searchText) =>
-        `${base}/files/search?searchText=${encodeURIComponent(searchText)}`,
-      stats: `${base}/stats`,
-      tree: `${base}/tree`,
-      upload: `${base}/upload`,
-      workspace: base,
-    },
-    id: `cloud-computer:${cloudComputerId}`,
-    kind: 'cloud-computer',
-    queryKeys: scopedQueryKeys(['cloud-computer-workspace', cloudComputerId]),
   }
 }
 

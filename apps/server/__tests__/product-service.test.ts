@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ProductService } from '../src/services/product.service'
+import { ProductService } from '../src/modules/commerce/services/product.service'
 
 const shopId = 'shop-1'
 const productId = 'product-1'

@@ -1,0 +1,13 @@
+[Configuration]
+Font=DejaVu Sans Mono 12
+MiscMenubarDefault=FALSE
+MiscToolbarDefault=FALSE
+MiscBordersDefault=TRUE
+ScrollingBar=TERMINAL_SCROLLBAR_NONE
+BackgroundMode=TERMINAL_BACKGROUND_SOLID
+ColorForeground=#f5f5f7
+ColorBackground=#1f2026
+ColorCursor=#a298ff
+TitleInitial=Ninoid
+TitleMode=TERMINAL_TITLE_REPLACE
+MiscAlwaysShowTabs=FALSE

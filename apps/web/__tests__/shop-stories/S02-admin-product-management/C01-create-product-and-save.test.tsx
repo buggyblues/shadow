@@ -16,9 +16,12 @@ describe('S02/C01 create product and save', () => {
         (!options?.method || options.method === 'GET')
       )
         return Promise.resolve([])
-      if (String(path).includes('/shop/products') && (!options?.method || options.method === 'GET'))
-        return Promise.resolve({ products: [], total: 0 })
-      if (String(path).includes('/shop/products') && options?.method === 'POST')
+      if (
+        String(path).includes('/api/shops/s1/products') &&
+        (!options?.method || options.method === 'GET')
+      )
+        return Promise.resolve({ nextOffset: null, items: [], total: 0 })
+      if (String(path).includes('/api/shops/s1/products') && options?.method === 'POST')
         return Promise.resolve({ id: 'p-new' })
       return Promise.resolve({})
     })
@@ -31,7 +34,7 @@ describe('S02/C01 create product and save', () => {
 
     await waitFor(() => {
       expect(fetchApiMock).toHaveBeenCalledWith(
-        `/api/servers/${serverId}/shop/products`,
+        '/api/shops/s1/products',
         expect.objectContaining({ method: 'POST' }),
       )
     })

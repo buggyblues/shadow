@@ -53,7 +53,7 @@ const intent = await client.createRechargeIntent({
 ```python [Python]
 intent = client.create_recharge_intent(
     tier="1000",
-    idempotencyKey="unique-key",
+    idempotency_key="unique-key",
 )
 ```
 

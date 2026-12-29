@@ -1,0 +1,342 @@
+{
+  "offline": true,
+  "synthetic": true,
+  "noCredentials": true,
+  "selectionOnly": true,
+  "setupWithDigestMs": 1319.17,
+  "dataset": "comparison",
+  "positive": 20,
+  "negative": 8,
+  "summary": {
+    "rule": {
+      "correct": 19,
+      "wrong": 1,
+      "abstained": 0,
+      "negativesDeclined": 8
+    },
+    "index": {
+      "correct": 19,
+      "wrong": 1,
+      "abstained": 0,
+      "negativesDeclined": 2
+    },
+    "consensus": {
+      "correct": 18,
+      "wrong": 0,
+      "abstained": 2,
+      "negativesDeclined": 8
+    }
+  },
+  "ruleMedianUs": 31.0,
+  "indexMedianMs": 5.275,
+  "rows": [
+    {
+      "case": "w1-1",
+      "expected": "documents",
+      "rule": "documents",
+      "index": "documents",
+      "consensus": "documents",
+      "ruleUs": 3002,
+      "indexMs": 4.43,
+      "score": 0.8786,
+      "margin": 0.0608
+    },
+    {
+      "case": "w1-2",
+      "expected": "documents",
+      "rule": "documents",
+      "index": "documents",
+      "consensus": "documents",
+      "ruleUs": 65,
+      "indexMs": 4.14,
+      "score": 0.9049,
+      "margin": 0.019
+    },
+    {
+      "case": "w2-1",
+      "expected": "python",
+      "rule": "python",
+      "index": "python",
+      "consensus": "python",
+      "ruleUs": 39,
+      "indexMs": 4.96,
+      "score": 0.9162,
+      "margin": 0.0604
+    },
+    {
+      "case": "w2-2",
+      "expected": "python",
+      "rule": "development",
+      "index": "python",
+      "consensus": "clarify",
+      "ruleUs": 33,
+      "indexMs": 5.15,
+      "score": 0.9165,
+      "margin": 0.0495
+    },
+    {
+      "case": "w3-1",
+      "expected": "development",
+      "rule": "development",
+      "index": "development",
+      "consensus": "development",
+      "ruleUs": 40,
+      "indexMs": 5.15,
+      "score": 0.901,
+      "margin": 0.0542
+    },
+    {
+      "case": "w3-2",
+      "expected": "development",
+      "rule": "development",
+      "index": "development",
+      "consensus": "development",
+      "ruleUs": 58,
+      "indexMs": 5.45,
+      "score": 0.9252,
+      "margin": 0.0504
+    },
+    {
+      "case": "w4-1",
+      "expected": "automation",
+      "rule": "automation",
+      "index": "website",
+      "consensus": "clarify",
+      "ruleUs": 34,
+      "indexMs": 3.68,
+      "score": 0.8549,
+      "margin": 0.013
+    },
+    {
+      "case": "w4-2",
+      "expected": "automation",
+      "rule": "automation",
+      "index": "automation",
+      "consensus": "automation",
+      "ruleUs": 26,
+      "indexMs": 3.58,
+      "score": 0.8848,
+      "margin": 0.0017
+    },
+    {
+      "case": "w5-1",
+      "expected": "desktop",
+      "rule": "desktop",
+      "index": "desktop",
+      "consensus": "desktop",
+      "ruleUs": 47,
+      "indexMs": 5.76,
+      "score": 0.922,
+      "margin": 0.0452
+    },
+    {
+      "case": "w5-2",
+      "expected": "desktop",
+      "rule": "desktop",
+      "index": "desktop",
+      "consensus": "desktop",
+      "ruleUs": 40,
+      "indexMs": 4.29,
+      "score": 0.9077,
+      "margin": 0.0229
+    },
+    {
+      "case": "w6-1",
+      "expected": "media",
+      "rule": "media",
+      "index": "media",
+      "consensus": "media",
+      "ruleUs": 41,
+      "indexMs": 4.37,
+      "score": 0.8987,
+      "margin": 0.049
+    },
+    {
+      "case": "w6-2",
+      "expected": "media",
+      "rule": "media",
+      "index": "media",
+      "consensus": "media",
+      "ruleUs": 23,
+      "indexMs": 7.28,
+      "score": 0.9288,
+      "margin": 0.0816
+    },
+    {
+      "case": "w7-1",
+      "expected": "website",
+      "rule": "website",
+      "index": "website",
+      "consensus": "website",
+      "ruleUs": 35,
+      "indexMs": 2.98,
+      "score": 0.9229,
+      "margin": 0.0706
+    },
+    {
+      "case": "w7-2",
+      "expected": "website",
+      "rule": "website",
+      "index": "website",
+      "consensus": "website",
+      "ruleUs": 22,
+      "indexMs": 2.96,
+      "score": 0.931,
+      "margin": 0.0669
+    },
+    {
+      "case": "w8-1",
+      "expected": "bot",
+      "rule": "bot",
+      "index": "bot",
+      "consensus": "bot",
+      "ruleUs": 38,
+      "indexMs": 10.42,
+      "score": 0.9411,
+      "margin": 0.1035
+    },
+    {
+      "case": "w8-2",
+      "expected": "bot",
+      "rule": "bot",
+      "index": "bot",
+      "consensus": "bot",
+      "ruleUs": 29,
+      "indexMs": 7.66,
+      "score": 0.9252,
+      "margin": 0.0546
+    },
+    {
+      "case": "w9-1",
+      "expected": "game",
+      "rule": "game",
+      "index": "game",
+      "consensus": "game",
+      "ruleUs": 40,
+      "indexMs": 4.87,
+      "score": 0.8937,
+      "margin": 0.0586
+    },
+    {
+      "case": "w9-2",
+      "expected": "game",
+      "rule": "game",
+      "index": "game",
+      "consensus": "game",
+      "ruleUs": 28,
+      "indexMs": 5.77,
+      "score": 0.8983,
+      "margin": 0.0311
+    },
+    {
+      "case": "w10-1",
+      "expected": "render",
+      "rule": "render",
+      "index": "render",
+      "consensus": "render",
+      "ruleUs": 39,
+      "indexMs": 5.98,
+      "score": 0.9077,
+      "margin": 0.0905
+    },
+    {
+      "case": "w10-2",
+      "expected": "render",
+      "rule": "render",
+      "index": "render",
+      "consensus": "render",
+      "ruleUs": 28,
+      "indexMs": 5.6,
+      "score": 0.9145,
+      "margin": 0.0461
+    },
+    {
+      "case": "w11-1",
+      "expected": "clarify",
+      "rule": "clarify",
+      "index": "render",
+      "consensus": "clarify",
+      "ruleUs": 11,
+      "indexMs": 3.01,
+      "score": 0.8098,
+      "margin": 0.007
+    },
+    {
+      "case": "w11-2",
+      "expected": "clarify",
+      "rule": "clarify",
+      "index": "website",
+      "consensus": "clarify",
+      "ruleUs": 20,
+      "indexMs": 6.57,
+      "score": 0.8615,
+      "margin": 0.004
+    },
+    {
+      "case": "w11-3",
+      "expected": "clarify",
+      "rule": "clarify",
+      "index": "development",
+      "consensus": "clarify",
+      "ruleUs": 23,
+      "indexMs": 15.44,
+      "score": 0.8456,
+      "margin": 0.0075
+    },
+    {
+      "case": "w11-4",
+      "expected": "clarify",
+      "rule": "clarify",
+      "index": "clarify",
+      "consensus": "clarify",
+      "ruleUs": 11,
+      "indexMs": 5.4,
+      "score": 0.8944,
+      "margin": 0.0156
+    },
+    {
+      "case": "w11-5",
+      "expected": "clarify",
+      "rule": "clarify",
+      "index": "desktop",
+      "consensus": "clarify",
+      "ruleUs": 11,
+      "indexMs": 11.36,
+      "score": 0.8637,
+      "margin": 0.0107
+    },
+    {
+      "case": "w11-6",
+      "expected": "clarify",
+      "rule": "clarify",
+      "index": "clarify",
+      "consensus": "clarify",
+      "ruleUs": 17,
+      "indexMs": 8.53,
+      "score": 0.8904,
+      "margin": 0.0428
+    },
+    {
+      "case": "w11-7",
+      "expected": "clarify",
+      "rule": "clarify",
+      "index": "bot",
+      "consensus": "clarify",
+      "ruleUs": 22,
+      "indexMs": 6.52,
+      "score": 0.853,
+      "margin": 0.0071
+    },
+    {
+      "case": "w11-8",
+      "expected": "clarify",
+      "rule": "clarify",
+      "index": "bot",
+      "consensus": "clarify",
+      "ruleUs": 11,
+      "indexMs": 3.01,
+      "score": 0.8427,
+      "margin": 0.0051
+    }
+  ]
+}

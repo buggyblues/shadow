@@ -1,7 +1,6 @@
-import { BUDDY_INBOX_DELIVERY_PERMISSION } from '@shadowob/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { SpaceAppService } from '../src/services/space-app.service'
-import type { SpaceAppManifestInput } from '../src/validators/space-app.schema'
+import { SpaceAppService } from '../src/modules/applications/services/space-app.service'
+import type { SpaceAppManifestInput } from '../src/modules/applications/validation/space-app.schema'
 
 const manifest: SpaceAppManifestInput = {
   schemaVersion: 'shadow.space-app/1',
@@ -100,6 +99,11 @@ function createService(overrides: Record<string, unknown> = {}) {
     updatedAt: new Date(),
   }
   const deps = {
+    spaceAppAuthority: {
+      issue: vi.fn().mockResolvedValue('test-grant'),
+      check: vi.fn(),
+      consent: vi.fn().mockResolvedValue('test-approval'),
+    },
     spaceAppDao: {
       upsert: vi.fn().mockResolvedValue(appRow),
       listByServer: vi.fn().mockResolvedValue([appRow]),
@@ -117,14 +121,14 @@ function createService(overrides: Record<string, unknown> = {}) {
       findById: vi.fn().mockResolvedValue(appRow),
       findByServerAndKey: vi.fn().mockResolvedValue(appRow),
       countInstallationsByAppKeys: vi.fn().mockResolvedValue([{ appKey: 'demo-desk', count: 3 }]),
-      listBuddyGrants: vi.fn().mockResolvedValue([]),
-      findBuddyGrant: vi.fn().mockResolvedValue({
+      listBotGrants: vi.fn().mockResolvedValue([]),
+      findBotGrant: vi.fn().mockResolvedValue({
         id: 'grant-1',
-        permissions: ['demo.tickets:read', BUDDY_INBOX_DELIVERY_PERMISSION],
+        permissions: ['demo.tickets:read'],
         approvalMode: 'none',
         expiresAt: null,
       }),
-      upsertBuddyGrant: vi.fn().mockResolvedValue({ id: 'grant-1' }),
+      upsertBotGrant: vi.fn().mockResolvedValue({ id: 'grant-1' }),
       updateAccessPolicy: vi.fn().mockImplementation(async (_spaceAppId, data) => ({
         ...appRow,
         defaultPermissions: data.defaultPermissions,
@@ -173,11 +177,12 @@ function createService(overrides: Record<string, unknown> = {}) {
                 consent.subjectKey === input.subjectKey,
             ) ?? null,
         ),
-      markCommandConsentConsumed: vi.fn().mockImplementation(async (id) => {
-        const consent = commandConsents.find((item) => item.id === id)
-        if (consent) consent.consumedAt = new Date()
-      }),
-      createCommandToken: vi.fn().mockImplementation(async (data) => {
+      createCommandToken: vi.fn().mockImplementation(async (data, approval?: string) => {
+        if (approval) {
+          const row = commandConsents.find((item) => item.id === approval && !item.consumedAt)
+          if (!row) throw Error('Missing consent')
+          row.consumedAt = new Date()
+        }
         const row = { id: 'token-1', ...data, createdAt: new Date() }
         commandTokens.push(row)
         return row
@@ -270,47 +275,9 @@ function createService(overrides: Record<string, unknown> = {}) {
     userDao: {
       findById: vi.fn().mockResolvedValue({
         id: 'bot-1',
-        username: 'demo-buddy',
-        displayName: 'Demo Buddy',
-        avatarUrl: '/shadow/uploads/buddy.png',
-      }),
-    },
-    buddyInboxService: {
-      listForServer: vi.fn().mockResolvedValue([
-        {
-          agent: {
-            id: 'agent-1',
-            ownerId: 'user-1',
-            status: 'running',
-            lastHeartbeat: null,
-            user: {
-              id: 'bot-1',
-              username: 'demo-buddy',
-              displayName: 'Demo Buddy',
-              avatarUrl: '/api/media/avatar/shadow/uploads/buddy.png',
-            },
-          },
-          channel: { id: 'inbox-1' },
-          canManage: false,
-        },
-      ]),
-      enqueueTask: vi.fn().mockResolvedValue({
-        id: 'message-1',
-        channelId: 'channel-1',
-        metadata: { cards: [{ kind: 'task', id: 'task-card-1' }] },
-      }),
-      enqueueTaskForAgent: vi.fn().mockResolvedValue({
-        id: 'message-1',
-        channelId: 'inbox-1',
-        metadata: { cards: [{ kind: 'task', id: 'task-card-1' }] },
-      }),
-      assertTaskCommandAccess: vi.fn().mockResolvedValue({
-        task: {
-          messageId: 'message-1',
-          cardId: 'task-card-1',
-          channelId: 'inbox-1',
-          scopes: ['task:read', 'task:write'],
-        },
+        username: 'demo-bot',
+        displayName: 'Demo Bot',
+        avatarUrl: '/shadow/uploads/bot.png',
       }),
     },
     channelService: {
@@ -349,8 +316,10 @@ function createService(overrides: Record<string, unknown> = {}) {
       }),
     },
     mediaService: {
-      resolveAvatarUrl: vi.fn().mockReturnValue('/api/media/avatar/shadow/uploads/avatar.png'),
-      resolveMediaUrl: vi.fn().mockReturnValue('/api/media/avatar/shadow/uploads/avatar.png'),
+      resolveAvatarUrl: vi
+        .fn()
+        .mockReturnValue('/api/avatars/01115712-6e39-4790-a2dc-6ca50e310465'),
+      resolveMediaUrl: vi.fn().mockReturnValue('/api/avatars/01115712-6e39-4790-a2dc-6ca50e310465'),
     },
     spaceAppEventBus: {
       publish: vi.fn(),
@@ -368,19 +337,13 @@ function createService(overrides: Record<string, unknown> = {}) {
         { userId: 'bot-1', user: { id: 'bot-1', isBot: true } },
       ]),
     },
-    notificationTriggerService: {
-      dispatchMany: vi.fn().mockResolvedValue([]),
-    },
-    spaceAppNotificationService: {
-      syncManifest: vi.fn().mockResolvedValue(undefined),
-    },
     policyService: {
       requireServerRole: vi.fn().mockResolvedValue({ role: 'admin' }),
       requireServerMember: vi.fn().mockResolvedValue({ role: 'member' }),
-      requireChannelRead: vi.fn().mockResolvedValue({
-        channel: { id: 'app-channel-1', serverId: 'srv-1' },
+      requireChannelRead: vi.fn(async (_actor: unknown, id: string) => ({
+        channel: { id, serverId: 'srv-1', kind: 'server' },
         serverMember: { role: 'member' },
-      }),
+      })),
       requireChannelManage: vi.fn().mockResolvedValue({ id: 'app-channel-1', serverId: 'srv-1' }),
     },
     pollService: {
@@ -405,6 +368,7 @@ function createService(overrides: Record<string, unknown> = {}) {
 
 describe('SpaceAppService', () => {
   beforeEach(() => {
+    vi.stubEnv('JWT_SECRET', 'space-app-test-only')
     vi.useRealTimers()
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
@@ -545,48 +509,6 @@ describe('SpaceAppService', () => {
       }),
     )
     expect(deps.io.to).not.toHaveBeenCalledWith('user:bot-1')
-    expect(deps.notificationTriggerService.dispatchMany).toHaveBeenCalledWith([
-      expect.objectContaining({
-        userId: 'user-1',
-        kind: 'space_app.installed',
-        referenceId: 'app-1',
-        referenceType: 'space_app',
-        scopeServerId: 'srv-1',
-        bypassPreferences: true,
-      }),
-    ])
-  })
-
-  it('keeps Space App install successful when notification delivery fails', async () => {
-    const base = createService()
-    const { service, deps } = createService({
-      spaceAppDao: {
-        ...base.deps.spaceAppDao,
-        findByServerAndKey: vi.fn().mockResolvedValue(null),
-      },
-      notificationTriggerService: {
-        dispatchMany: vi.fn().mockRejectedValue(new Error('notification down')),
-      },
-    })
-
-    const result = await service.install(
-      'srv-1',
-      {
-        kind: 'user',
-        userId: 'user-1',
-        authMethod: 'jwt',
-        scopes: [],
-      },
-      {
-        manifest,
-      },
-    )
-
-    expect(result.appKey).toBe('demo-desk')
-    expect(deps.logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ appKey: 'demo-desk' }),
-      'Space App install notification failed',
-    )
   })
 
   it('lists official Space App directory entries with marketplace metadata', async () => {
@@ -773,7 +695,7 @@ describe('SpaceAppService', () => {
         'demo-desk',
         { kind: 'user', userId: 'user-1', authMethod: 'jwt', scopes: [] },
         {
-          buddyAgentId: 'agent-1',
+          botId: 'agent-1',
           permissions: ['demo.unknown:write'],
           approvalMode: 'none',
         },
@@ -781,36 +703,13 @@ describe('SpaceAppService', () => {
     ).rejects.toThrow('Unknown app permission')
   })
 
-  it('allows grants for the platform Inbox delivery permission', async () => {
-    const { service, deps } = createService()
-
-    await service.grant(
-      'srv-1',
-      'demo-desk',
-      { kind: 'user', userId: 'user-1', authMethod: 'jwt', scopes: [] },
-      {
-        buddyAgentId: 'agent-1',
-        permissions: [BUDDY_INBOX_DELIVERY_PERMISSION],
-        approvalMode: 'none',
-      },
-    )
-
-    expect(deps.spaceAppDao.upsertBuddyGrant).toHaveBeenCalledWith(
-      expect.objectContaining({
-        spaceAppId: 'app-1',
-        buddyAgentId: 'agent-1',
-        permissions: [BUDDY_INBOX_DELIVERY_PERMISSION],
-      }),
-    )
-  })
-
-  it('merges Buddy grant permissions without dropping existing app permissions', async () => {
+  it('merges Bot grant permissions without dropping existing app permissions', async () => {
     const expiresAt = new Date(Date.now() + 60_000)
     const base = createService()
     const { service, deps } = createService({
       spaceAppDao: {
         ...base.deps.spaceAppDao,
-        findBuddyGrant: vi.fn().mockResolvedValue({
+        findBotGrant: vi.fn().mockResolvedValue({
           id: 'grant-1',
           permissions: ['demo.tickets:read'],
           resourceRules: { scope: 'existing' },
@@ -825,17 +724,17 @@ describe('SpaceAppService', () => {
       'demo-desk',
       { kind: 'user', userId: 'user-1', authMethod: 'jwt', scopes: [] },
       {
-        buddyAgentId: 'agent-1',
-        permissions: [BUDDY_INBOX_DELIVERY_PERMISSION],
+        botId: 'agent-1',
+        permissions: ['demo.tickets:write'],
         mergePermissions: true,
       },
     )
 
-    expect(deps.spaceAppDao.upsertBuddyGrant).toHaveBeenCalledWith(
+    expect(deps.spaceAppDao.upsertBotGrant).toHaveBeenCalledWith(
       expect.objectContaining({
         spaceAppId: 'app-1',
-        buddyAgentId: 'agent-1',
-        permissions: ['demo.tickets:read', BUDDY_INBOX_DELIVERY_PERMISSION],
+        botId: 'agent-1',
+        permissions: ['demo.tickets:read', 'demo.tickets:write'],
         resourceRules: { scope: 'existing' },
         approvalMode: 'once',
         expiresAt,
@@ -843,7 +742,7 @@ describe('SpaceAppService', () => {
     )
   })
 
-  it('lets a default-allowed member call a read command without a Buddy grant', async () => {
+  it('lets a default-allowed member call a read command without a Bot grant', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ ok: true, result: { tickets: [] } }), {
         status: 200,
@@ -862,15 +761,15 @@ describe('SpaceAppService', () => {
     })
 
     expect(result).toEqual({ ok: true, result: { tickets: [] } })
-    expect(deps.spaceAppDao.findBuddyGrant).not.toHaveBeenCalled()
+    expect(deps.spaceAppDao.findBotGrant).not.toHaveBeenCalled()
   })
 
-  it('falls back to per-call approval for Buddy grants with resource policy rules', async () => {
+  it('falls back to per-call approval for Bot grants with resource policy rules', async () => {
     const base = createService()
     const { service } = createService({
       spaceAppDao: {
         ...base.deps.spaceAppDao,
-        findBuddyGrant: vi.fn().mockResolvedValue({
+        findBotGrant: vi.fn().mockResolvedValue({
           id: 'grant-1',
           permissions: ['demo.tickets:read'],
           resourceRules: { projects: ['project-1'] },
@@ -886,9 +785,9 @@ describe('SpaceAppService', () => {
         appKey: 'demo-desk',
         commandName: 'tickets.list',
         actor: {
-          kind: 'agent',
+          kind: 'bot',
           userId: 'bot-1',
-          agentId: 'agent-1',
+          botId: 'agent-1',
           ownerId: 'user-1',
           scopes: [],
         },
@@ -1252,7 +1151,7 @@ describe('SpaceAppService', () => {
     const { service, deps } = createService({
       spaceAppDao: {
         ...createService().deps.spaceAppDao,
-        findBuddyGrant: vi.fn().mockResolvedValue(null),
+        findBotGrant: vi.fn().mockResolvedValue(null),
       },
     })
     const actor = {
@@ -1319,7 +1218,7 @@ describe('SpaceAppService', () => {
     const { service } = createService({
       spaceAppDao: {
         ...createService().deps.spaceAppDao,
-        findBuddyGrant: vi.fn().mockResolvedValue(null),
+        findBotGrant: vi.fn().mockResolvedValue(null),
       },
     })
     const actor = {
@@ -1357,7 +1256,7 @@ describe('SpaceAppService', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
-  it('lets a granted Buddy call a command through the app proxy', async () => {
+  it('lets a granted Bot call a command through the app proxy', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ ok: true, result: { tickets: [] } }), {
         status: 200,
@@ -1372,9 +1271,9 @@ describe('SpaceAppService', () => {
       appKey: 'demo-desk',
       commandName: 'tickets.list',
       actor: {
-        kind: 'agent',
+        kind: 'bot',
         userId: 'bot-1',
-        agentId: 'agent-1',
+        botId: 'agent-1',
         ownerId: 'user-1',
         scopes: [],
       },
@@ -1411,15 +1310,15 @@ describe('SpaceAppService', () => {
         appKey: 'demo-desk',
         command: 'tickets.list',
         actor: {
-          kind: 'agent',
+          kind: 'bot',
           userId: 'bot-1',
-          buddyAgentId: 'agent-1',
+          botId: 'agent-1',
           ownerId: 'user-1',
           profile: {
             id: 'bot-1',
-            username: 'demo-buddy',
-            displayName: 'Demo Buddy',
-            avatarUrl: 'http://localhost:3000/api/media/avatar/shadow/uploads/avatar.png',
+            username: 'demo-bot',
+            displayName: 'Demo Bot',
+            avatarUrl: 'http://localhost:3000/api/avatars/01115712-6e39-4790-a2dc-6ca50e310465',
           },
         },
         permission: 'demo.tickets:read',
@@ -1427,7 +1326,7 @@ describe('SpaceAppService', () => {
     })
   })
 
-  it('injects server Buddy directory into Space App command context', async () => {
+  it('injects server Bot directory into Space App command context', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ ok: true, result: { tickets: [] } }), {
         status: 200,
@@ -1439,15 +1338,15 @@ describe('SpaceAppService', () => {
     deps.serverDao.getMembers.mockResolvedValue([
       {
         id: 'member-1',
-        userId: 'buddy-user-1',
+        userId: 'bot-user-1',
         user: {
-          id: 'buddy-user-1',
+          id: 'bot-user-1',
           username: 'brandscout',
           displayName: 'BrandScout',
           avatarUrl: '/shadow/uploads/brandscout.png',
           status: 'online',
         },
-        agent: {
+        bot: {
           id: 'agent-brandscout',
           ownerId: 'owner-1',
           status: 'running',
@@ -1465,7 +1364,7 @@ describe('SpaceAppService', () => {
           avatarUrl: null,
           status: 'online',
         },
-        agent: null,
+        bot: null,
       },
     ])
 
@@ -1474,9 +1373,9 @@ describe('SpaceAppService', () => {
       appKey: 'demo-desk',
       commandName: 'tickets.list',
       actor: {
-        kind: 'agent',
+        kind: 'bot',
         userId: 'bot-1',
-        agentId: 'agent-1',
+        botId: 'agent-1',
         ownerId: 'user-1',
         scopes: [],
       },
@@ -1491,22 +1390,22 @@ describe('SpaceAppService', () => {
     const introspection = await service.introspectCommandToken(
       headers.Authorization.replace(/^Bearer /, ''),
     )
-    expect(introspection.shadow.resources.buddies).toEqual([
+    expect(introspection.shadow.resources.bots).toEqual([
       {
-        agentId: 'agent-brandscout',
-        userId: 'buddy-user-1',
+        botId: 'agent-brandscout',
+        userId: 'bot-user-1',
         username: 'brandscout',
         displayName: 'BrandScout',
         description: 'Researches source material and uploads workspace files.',
-        avatarUrl: 'http://localhost:3000/api/media/avatar/shadow/uploads/avatar.png',
+        avatarUrl: 'http://localhost:3000/api/avatars/01115712-6e39-4790-a2dc-6ca50e310465',
         ownerId: 'owner-1',
         status: 'online',
-        agentStatus: 'running',
+        botStatus: 'running',
       },
     ])
   })
 
-  it('respects a Buddy grant approval override when the command defaults to approval', async () => {
+  it('respects a Bot grant approval override when the command defaults to approval', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ ok: true, result: { ticket: { id: 'ticket-1' } } }), {
         status: 200,
@@ -1530,7 +1429,7 @@ describe('SpaceAppService', () => {
           ...base.appRow,
           manifest: manifestWithCommandApproval,
         }),
-        findBuddyGrant: vi.fn().mockResolvedValue({
+        findBotGrant: vi.fn().mockResolvedValue({
           id: 'grant-1',
           permissions: ['demo.tickets:write'],
           approvalMode: 'none',
@@ -1544,9 +1443,9 @@ describe('SpaceAppService', () => {
       appKey: 'demo-desk',
       commandName: 'tickets.create',
       actor: {
-        kind: 'agent',
+        kind: 'bot',
         userId: 'bot-1',
-        agentId: 'agent-1',
+        botId: 'agent-1',
         ownerId: 'user-1',
         scopes: [],
       },
@@ -1603,9 +1502,9 @@ describe('SpaceAppService', () => {
       appKey: 'demo-desk',
       commandName: 'tickets.list',
       actor: {
-        kind: 'agent',
+        kind: 'bot',
         userId: 'bot-1',
-        agentId: 'agent-1',
+        botId: 'agent-1',
         ownerId: 'user-1',
         scopes: [],
       },
@@ -1647,378 +1546,62 @@ describe('SpaceAppService', () => {
     })
   })
 
-  it('delivers Space App Inbox task outbox cards with an active Buddy grant', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          ok: true,
-          result: {
-            ticket: { id: 'ticket-1' },
-            shadow: {
-              protocol: 'shadow.space-app/1',
-              outbox: {
-                inboxTasks: [
-                  {
-                    agentId: 'agent-1',
-                    title: 'Review launch ticket',
-                    body: 'Inspect the generated launch ticket.',
-                    idempotencyKey: 'demo:ticket-1:review',
-                    tags: ['review', { label: 'Launch', color: '#60a5fa' }],
-                    resource: { kind: 'ticket', id: 'ticket-1', label: 'Launch ticket' },
-                    requirements: {
-                      capabilities: ['workspace.write'],
-                      tools: [{ kind: 'space-app-command', name: 'tickets.create' }],
-                    },
-                    outputContract: {
-                      expectedArtifacts: [{ kind: 'workspace.reference', required: false }],
-                      submitCommand: { appKey: 'demo-desk', command: 'tickets.create' },
-                    },
-                    privacy: { dataClass: 'server-private', redactionRequired: true },
-                    data: { ticketId: 'ticket-1' },
-                  },
-                ],
-              },
-            },
+  it('checks channel membership before reading or delivering a launch outbox message', async () => {
+    const { service, deps } = createService()
+    const launch = await service.createLaunch('srv-1', 'demo-desk', {
+      kind: 'user',
+      userId: 'user-1',
+      authMethod: 'jwt',
+      scopes: [],
+    })
+    deps.policyService.requireChannelRead.mockRejectedValueOnce(new Error('Not a channel member'))
+    const result = await service.deliverLaunchOutbox('srv-1', 'demo-desk', launch.launchToken, {
+      result: {
+        shadow: {
+          protocol: 'shadow.space-app/1',
+          outbox: {
+            channelMessages: [{ channelId: 'private', content: 'hello', idempotencyKey: 'dedupe' }],
           },
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
-      ),
-    )
-    vi.stubGlobal('fetch', fetchMock)
-    const base = createService()
-    const { service, deps } = createService({
-      serverDao: {
-        ...base.deps.serverDao,
-        getMember: vi.fn().mockResolvedValue({ role: 'member' }),
+        },
       },
     })
-
-    const result = await service.callCommand({
-      serverIdOrSlug: 'srv-1',
-      appKey: 'demo-desk',
-      commandName: 'tickets.list',
-      actor: { kind: 'user', userId: 'user-1', authMethod: 'jwt', scopes: [] },
-      body: { input: {} },
-    })
-
-    expect(deps.spaceAppDao.findBuddyGrant).toHaveBeenCalledWith('app-1', 'agent-1')
-    expect(deps.buddyInboxService.enqueueTaskForAgent).toHaveBeenCalledWith(
-      'srv-1',
-      'agent-1',
-      expect.objectContaining({
-        title: 'Review launch ticket',
-        idempotencyKey: 'demo:ticket-1:review',
-        tags: ['review', { label: 'Launch', color: '#60a5fa' }],
-        requirements: {
-          capabilities: ['workspace.write'],
-          tools: [{ kind: 'space-app-command', name: 'tickets.create' }],
-        },
-        outputContract: {
-          expectedArtifacts: [{ kind: 'workspace.reference', required: false }],
-          submitCommand: { appKey: 'demo-desk', command: 'tickets.create' },
-        },
-        privacy: { dataClass: 'server-private', redactionRequired: true },
-        source: expect.objectContaining({
-          kind: 'space_app',
-          appKey: 'demo-desk',
-          command: 'tickets.list',
-          resource: { kind: 'ticket', id: 'ticket-1', label: 'Launch ticket' },
-        }),
-        data: expect.objectContaining({
-          ticketId: 'ticket-1',
-          spaceApp: expect.objectContaining({ appKey: 'demo-desk' }),
-        }),
-      }),
-      expect.objectContaining({ kind: 'user', userId: 'user-1' }),
-    )
     expect(result).toMatchObject({
+      shadow: {
+        outbox: { channelMessageErrors: [{ channelId: 'private', error: 'Not a channel member' }] },
+      },
+    })
+    expect(deps.messageDao.findByChannelId).not.toHaveBeenCalled()
+    expect(deps.messageService.send).not.toHaveBeenCalled()
+  })
+
+  it('does not route a retired task card through a channel message', async () => {
+    const { service, deps } = createService()
+    const launch = await service.createLaunch('srv-1', 'demo-desk', {
+      kind: 'user',
+      userId: 'user-1',
+      authMethod: 'jwt',
+      scopes: [],
+    })
+    const result = await service.deliverLaunchOutbox('srv-1', 'demo-desk', launch.launchToken, {
       result: {
         shadow: {
+          protocol: 'shadow.space-app/1',
           outbox: {
-            deliveries: [
-              {
-                agentId: 'agent-1',
-                agentUserId: 'bot-1',
-                channelId: 'inbox-1',
-                messageId: 'message-1',
-                cardId: 'task-card-1',
-                idempotencyKey: 'demo:ticket-1:review',
-              },
+            channelMessages: [
+              { channelId: 'channel-1', content: 'test', metadata: { cards: [{ kind: 'task' }] } },
             ],
           },
         },
       },
     })
-  })
-
-  it('delivers Space App Inbox task outbox cards to an explicit Inbox channel', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          ok: true,
-          result: {
-            ticket: { id: 'ticket-1' },
-            shadow: {
-              protocol: 'shadow.space-app/1',
-              outbox: {
-                inboxTasks: [
-                  {
-                    channelId: 'channel-1',
-                    agentId: 'agent-1',
-                    title: 'Review launch ticket',
-                    body: 'Inspect the generated launch ticket.',
-                    idempotencyKey: 'demo:ticket-1:review',
-                  },
-                ],
-              },
-            },
-          },
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
-      ),
-    )
-    vi.stubGlobal('fetch', fetchMock)
-    const base = createService()
-    const { service, deps } = createService({
-      serverDao: {
-        ...base.deps.serverDao,
-        getMember: vi.fn().mockResolvedValue({ role: 'member' }),
-      },
-    })
-
-    const result = await service.callCommand({
-      serverIdOrSlug: 'srv-1',
-      appKey: 'demo-desk',
-      commandName: 'tickets.list',
-      actor: { kind: 'user', userId: 'user-1', authMethod: 'jwt', scopes: [] },
-      body: { input: {} },
-    })
-
-    expect(deps.spaceAppDao.findBuddyGrant).toHaveBeenCalledWith('app-1', 'agent-1')
-    expect(deps.buddyInboxService.enqueueTask).toHaveBeenCalledWith(
-      'channel-1',
-      expect.objectContaining({
-        title: 'Review launch ticket',
-        idempotencyKey: 'demo:ticket-1:review',
-        source: expect.objectContaining({
-          kind: 'space_app',
-          appKey: 'demo-desk',
-          command: 'tickets.list',
-        }),
-      }),
-      expect.objectContaining({ kind: 'user', userId: 'user-1' }),
-    )
-    expect(deps.buddyInboxService.enqueueTaskForAgent).not.toHaveBeenCalled()
     expect(result).toMatchObject({
-      result: {
-        shadow: {
-          outbox: {
-            deliveries: [
-              {
-                agentId: 'agent-1',
-                channelId: 'channel-1',
-                messageId: 'message-1',
-                cardId: 'task-card-1',
-                idempotencyKey: 'demo:ticket-1:review',
-              },
-            ],
-          },
+      shadow: {
+        outbox: {
+          channelMessageErrors: [{ channelId: 'channel-1', error: 'Invalid channel message' }],
         },
       },
     })
-  })
-
-  it('records optional Inbox task outbox errors when the Buddy grant is missing', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          ok: true,
-          result: {
-            shadow: {
-              protocol: 'shadow.space-app/1',
-              outbox: {
-                inboxTasks: [{ agentId: 'agent-1', title: 'Optional review' }],
-              },
-            },
-          },
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
-      ),
-    )
-    vi.stubGlobal('fetch', fetchMock)
-    const base = createService()
-    const { service, deps } = createService({
-      spaceAppDao: {
-        ...base.deps.spaceAppDao,
-        findBuddyGrant: vi.fn().mockResolvedValue(null),
-      },
-      serverDao: {
-        ...base.deps.serverDao,
-        getMember: vi.fn().mockResolvedValue({ role: 'member' }),
-      },
-    })
-
-    const result = await service.callCommand({
-      serverIdOrSlug: 'srv-1',
-      appKey: 'demo-desk',
-      commandName: 'tickets.list',
-      actor: { kind: 'user', userId: 'user-1', authMethod: 'jwt', scopes: [] },
-      body: { input: {} },
-    })
-
-    expect(deps.buddyInboxService.enqueueTaskForAgent).not.toHaveBeenCalled()
-    expect(result).toMatchObject({
-      result: {
-        shadow: {
-          outbox: {
-            errors: [
-              {
-                title: 'Optional review',
-                agentId: 'agent-1',
-                error: 'Space App is not authorized to deliver Inbox tasks to this Buddy',
-              },
-            ],
-          },
-        },
-      },
-    })
-  })
-
-  it('rejects required Inbox task outbox delivery without the platform grant permission', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          ok: true,
-          result: {
-            shadow: {
-              protocol: 'shadow.space-app/1',
-              outbox: {
-                inboxTasks: [{ agentId: 'agent-1', title: 'Required review', required: true }],
-              },
-            },
-          },
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
-      ),
-    )
-    vi.stubGlobal('fetch', fetchMock)
-    const base = createService()
-    const { service, deps } = createService({
-      spaceAppDao: {
-        ...base.deps.spaceAppDao,
-        findBuddyGrant: vi.fn().mockResolvedValue({
-          id: 'grant-1',
-          permissions: ['demo.tickets:read'],
-          approvalMode: 'none',
-          expiresAt: null,
-        }),
-      },
-      serverDao: {
-        ...base.deps.serverDao,
-        getMember: vi.fn().mockResolvedValue({ role: 'member' }),
-      },
-    })
-
-    await expect(
-      service.callCommand({
-        serverIdOrSlug: 'srv-1',
-        appKey: 'demo-desk',
-        commandName: 'tickets.list',
-        actor: { kind: 'user', userId: 'user-1', authMethod: 'jwt', scopes: [] },
-        body: { input: {} },
-      }),
-    ).rejects.toMatchObject({
-      status: 403,
-      code: 'SPACE_APP_BUDDY_GRANT_PERMISSION_REQUIRED',
-      params: {
-        grant: {
-          serverId: 'srv-1',
-          spaceAppId: 'app-1',
-          appKey: 'demo-desk',
-          appName: 'Demo Desk',
-          commandName: 'tickets.list',
-          buddyAgentId: 'agent-1',
-          permissions: [BUDDY_INBOX_DELIVERY_PERMISSION],
-          reason: 'permission',
-        },
-      },
-    })
-    expect(deps.buddyInboxService.enqueueTaskForAgent).not.toHaveBeenCalled()
-  })
-
-  it('waits for the Buddy delivery grant before enqueueing required outbox tasks', async () => {
-    vi.useFakeTimers()
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          ok: true,
-          result: {
-            shadow: {
-              protocol: 'shadow.space-app/1',
-              outbox: {
-                inboxTasks: [{ agentId: 'agent-1', title: 'Required review', required: true }],
-              },
-            },
-          },
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
-      ),
-    )
-    vi.stubGlobal('fetch', fetchMock)
-    const base = createService()
-    let grant: { id: string; permissions: string[]; approvalMode: string; expiresAt: null } | null =
-      {
-        id: 'grant-1',
-        permissions: ['demo.tickets:read'],
-        approvalMode: 'none',
-        expiresAt: null,
-      }
-    const { service, deps } = createService({
-      spaceAppDao: {
-        ...base.deps.spaceAppDao,
-        findBuddyGrant: vi.fn().mockImplementation(async () => grant),
-      },
-      serverDao: {
-        ...base.deps.serverDao,
-        getMember: vi.fn().mockResolvedValue({ role: 'member' }),
-      },
-    })
-    setTimeout(() => {
-      grant = {
-        id: 'grant-1',
-        permissions: ['demo.tickets:read', BUDDY_INBOX_DELIVERY_PERMISSION],
-        approvalMode: 'none',
-        expiresAt: null,
-      }
-    }, 10)
-
-    const pending = service.callCommand({
-      serverIdOrSlug: 'srv-1',
-      appKey: 'demo-desk',
-      commandName: 'tickets.list',
-      actor: { kind: 'user', userId: 'user-1', authMethod: 'jwt', scopes: [] },
-      body: { input: {} },
-      authorization: { waitMs: 60_000, pollMs: 5_000 },
-    })
-
-    await vi.advanceTimersByTimeAsync(5_000)
-
-    await expect(pending).resolves.toMatchObject({
-      result: {
-        shadow: {
-          outbox: {
-            deliveries: [
-              {
-                agentId: 'agent-1',
-                messageId: 'message-1',
-                cardId: 'task-card-1',
-              },
-            ],
-          },
-        },
-      },
-    })
-    expect(deps.buddyInboxService.enqueueTaskForAgent).toHaveBeenCalledTimes(1)
+    expect(deps.messageService.send).not.toHaveBeenCalled()
   })
 
   it('deduplicates Space App channel messages by idempotency key', async () => {
@@ -2071,9 +1654,9 @@ describe('SpaceAppService', () => {
       appKey: 'demo-desk',
       commandName: 'tickets.list',
       actor: {
-        kind: 'agent',
+        kind: 'bot',
         userId: 'bot-1',
-        agentId: 'agent-1',
+        botId: 'agent-1',
         ownerId: 'user-1',
         scopes: [],
       },
@@ -2154,43 +1737,7 @@ describe('SpaceAppService', () => {
     )
   })
 
-  it('lists app-granted Buddy inboxes for a regular Space member', async () => {
-    const { service, deps } = createService()
-    deps.spaceAppDao.listBuddyGrants.mockResolvedValue([
-      {
-        buddyAgentId: 'agent-1',
-        permissions: [BUDDY_INBOX_DELIVERY_PERMISSION],
-        expiresAt: null,
-      },
-      {
-        buddyAgentId: 'agent-expired',
-        permissions: [BUDDY_INBOX_DELIVERY_PERMISSION],
-        expiresAt: new Date('2020-01-01T00:00:00.000Z'),
-      },
-      {
-        buddyAgentId: 'agent-without-inbox-delivery',
-        permissions: ['demo.tickets:read'],
-        expiresAt: null,
-      },
-    ])
-    const launch = await service.createLaunch('srv-1', 'demo-desk', {
-      kind: 'user',
-      userId: 'user-1',
-      authMethod: 'jwt',
-      scopes: [],
-    })
-
-    await expect(
-      service.listLaunchBuddyInboxes('srv-1', 'demo-desk', launch.launchToken),
-    ).resolves.toHaveLength(1)
-    expect(deps.buddyInboxService.listForServer).toHaveBeenCalledWith(
-      'srv-1',
-      expect.objectContaining({ kind: 'user', userId: 'user-1' }),
-      { grantedAgentIds: ['agent-1'] },
-    )
-  })
-
-  it('reuses an active app Buddy grant when a regular Space member dispatches work', async () => {
+  it('reuses an active app Bot grant when a regular Space member dispatches work', async () => {
     const { service, deps } = createService()
     const launch = await service.createLaunch('srv-1', 'demo-desk', {
       kind: 'user',
@@ -2199,12 +1746,12 @@ describe('SpaceAppService', () => {
       scopes: [],
     })
     deps.policyService.requireServerRole.mockClear()
-    deps.spaceAppDao.upsertBuddyGrant.mockClear()
+    deps.spaceAppDao.upsertBotGrant.mockClear()
 
     await expect(
-      service.ensureLaunchBuddyGrant('srv-1', 'demo-desk', launch.launchToken, {
-        buddyAgentId: 'agent-1',
-        permissions: [BUDDY_INBOX_DELIVERY_PERMISSION],
+      service.ensureLaunchBotGrant('srv-1', 'demo-desk', launch.launchToken, {
+        botId: 'agent-1',
+        permissions: ['demo.tickets:read'],
         reason: 'Plan a trip day',
       }),
     ).resolves.toMatchObject({ id: 'grant-1' })
@@ -2214,7 +1761,7 @@ describe('SpaceAppService', () => {
       'srv-1',
     )
     expect(deps.policyService.requireServerRole).not.toHaveBeenCalled()
-    expect(deps.spaceAppDao.upsertBuddyGrant).not.toHaveBeenCalled()
+    expect(deps.spaceAppDao.upsertBotGrant).not.toHaveBeenCalled()
   })
 
   it('lists only actor-visible channels through the verified launch scope', async () => {

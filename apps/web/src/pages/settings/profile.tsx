@@ -51,7 +51,7 @@ export function ProfileSettings() {
       queryClient.invalidateQueries({ queryKey: ['server-members'] })
       queryClient.invalidateQueries({ queryKey: ['mention-suggestions'] })
       queryClient.invalidateQueries({ queryKey: ['search-messages'] })
-      queryClient.invalidateQueries({ queryKey: ['notifications'] })
+      queryClient.invalidateQueries({ queryKey: ['notification-center'] })
     },
     onError: (err) => {
       showToast(err instanceof Error ? err.message : t('common.saveFailed'), 'error')

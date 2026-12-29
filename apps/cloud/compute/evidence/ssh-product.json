@@ -1,0 +1,1 @@
+{"test":"ssh-session","openSsh":true,"sharedShell":true,"terminalResize":true,"firstCommandMs":7554,"reattachMs":7037,"releaseToExitMs":1801,"singleWriter":true,"holdRequired":true,"releaseFenced":true,"keysCleaned":true,"savedFile":true,"nonRoot":true}

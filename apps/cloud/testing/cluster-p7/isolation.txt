@@ -1,0 +1,6 @@
+runc verified a uid=1000 caps=0000000000000000 nnp=1 interfaces=lo
+runc verified b uid=1000 caps=0000000000000000 nnp=1 interfaces=lo
+runc sibling retained
+runsc verified a uid=1000 caps=0000000000000000 nnp=1 interfaces=lo
+runsc verified b uid=1000 caps=0000000000000000 nnp=1 interfaces=lo
+runsc sibling retained

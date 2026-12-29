@@ -8,8 +8,9 @@ describe('S09/C02 no inert primary action buttons', () => {
   beforeEach(() => resetMocks())
   it('详情页应存在可点击主操作按钮', async () => {
     fetchApiMock.mockImplementation((path: string) => {
-      if (String(path).includes('/reviews')) return Promise.resolve([])
-      if (String(path).includes('/products/p1'))
+      if (String(path).includes('/api/products/p1/reviews'))
+        return Promise.resolve({ items: [], nextOffset: null })
+      if (String(path).includes('/api/products/p1'))
         return Promise.resolve({
           id: 'p1',
           shopId: 's1',

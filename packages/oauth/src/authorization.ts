@@ -21,7 +21,7 @@ export const SHADOW_OAUTH_SCOPE_GROUPS = [
   { key: 'messages', scopes: ['messages:read', 'messages:write'] },
   { key: 'attachments', scopes: ['attachments:read', 'attachments:write'] },
   { key: 'workspaces', scopes: ['workspaces:read', 'workspaces:write'] },
-  { key: 'buddies', scopes: ['buddies:create', 'buddies:manage'] },
+  { key: 'bots', scopes: ['bots:create', 'bots:manage'] },
   { key: 'commerce', scopes: ['commerce:read', 'commerce:write'] },
 ] as const
 

@@ -1,0 +1,17 @@
+# Optional layer. Use the same Linux ninoid-egress build as the host gateway.
+# The base desktop stays offline unless an owner and computer are authorized.
+ARG DESKTOP_IMAGE
+FROM ${DESKTOP_IMAGE}
+USER root
+RUN apt-get update -qq && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends curl && \
+    rm -rf /var/lib/apt/lists/* && mkdir -p /scratch && \
+    python3 -m venv --system-site-packages /opt/ninoid-python
+COPY network.sh /opt/network.sh
+RUN chmod 0444 /opt/network.sh && printf '\n. /opt/network.sh\n' >> /opt/desktop/terminal.bash
+ENV ENV=/opt/network.sh
+COPY browser.py /opt/browser.py
+COPY ninoid-egress /opt/ninoid-egress
+RUN chmod 0555 /opt/browser.py /opt/ninoid-egress
+LABEL shadow.egress="https-v1"
+USER 1000:1000

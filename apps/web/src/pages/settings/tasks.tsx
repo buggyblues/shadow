@@ -24,7 +24,6 @@ const taskGuideKeys: Record<string, string> = {
   create_server: 'tasks.guides.createServer',
   create_channel: 'tasks.guides.createChannel',
   first_message: 'tasks.guides.firstMessage',
-  create_buddy: 'tasks.guides.createBuddy',
   list_buddy: 'tasks.guides.listBuddy',
   rent_buddy: 'tasks.guides.rentBuddy',
   list_product: 'tasks.guides.listProduct',
@@ -125,8 +124,6 @@ export function TaskSettings({
         return t('tasks.goCreateChannel')
       case 'first_message':
         return t('tasks.goSendMessage')
-      case 'create_buddy':
-        return t('tasks.goCreateBuddy')
       case 'list_buddy':
         return t('tasks.goListBuddy')
       case 'rent_buddy':
@@ -161,12 +158,8 @@ export function TaskSettings({
         }
         break
       }
-      case 'create_buddy':
-        setPendingAction('create-buddy')
-        navigate({ to: '/settings/buddy/create', search: {} })
-        break
       case 'list_buddy':
-        navigate({ to: '/settings/buddy/market', search: {} })
+        navigate({ to: '/marketplace/create' })
         break
       case 'rent_buddy':
         navigate({ to: '/settings/buddy/market', search: {} })
@@ -184,7 +177,12 @@ export function TaskSettings({
     }
   }
 
-  const completionRate = data ? (data.summary.completedTasks / data.summary.totalTasks) * 100 : 0
+  // Keep earned rewards accessible after retiring local Buddy creation.
+  const tasks = (data?.tasks ?? []).filter(
+    (task) => task.key !== 'create_buddy' || task.claimable || task.completed,
+  )
+  const completedCount = tasks.filter((task) => task.completed).length
+  const completionRate = tasks.length ? (completedCount / tasks.length) * 100 : 0
   const totalEarned = rewardLogs?.reduce((sum, log) => sum + log.amount, 0) ?? 0
 
   return (
@@ -220,7 +218,7 @@ export function TaskSettings({
                     {t('tasks.totalProgress')}
                   </p>
                   <h3 className="text-3xl font-black text-text-primary tracking-tight">
-                    {data?.summary.completedTasks ?? 0} / {data?.summary.totalTasks ?? 0}{' '}
+                    {completedCount} / {tasks.length}{' '}
                     <span className="text-sm text-text-muted opacity-40 ml-2">
                       {t('tasks.completed')}
                     </span>
@@ -250,7 +248,7 @@ export function TaskSettings({
             ) : (
               <div className="space-y-2">
                 {/* Claimable + In-progress tasks first */}
-                {data?.tasks
+                {tasks
                   .filter((task) => !task.completed || task.claimable)
                   .map((task) => {
                     const isExpanded = expandedTasks.has(task.key)
@@ -361,7 +359,7 @@ export function TaskSettings({
                   })}
 
                 {/* Completed tasks — collapsible, default collapsed */}
-                {data?.tasks.some((t) => t.completed && !t.claimable) && (
+                {tasks.some((t) => t.completed && !t.claimable) && (
                   <div className="mt-6">
                     <button
                       type="button"
@@ -373,11 +371,11 @@ export function TaskSettings({
                         className={`transition-transform duration-200 ${showCompleted ? 'rotate-180' : ''}`}
                       />
                       {t('tasks.completedSection')} (
-                      {data.tasks.filter((t) => t.completed && !t.claimable).length})
+                      {tasks.filter((t) => t.completed && !t.claimable).length})
                     </button>
                     {showCompleted && (
                       <div className="space-y-2 animate-in fade-in slide-in-from-top-2 duration-200">
-                        {data?.tasks
+                        {tasks
                           .filter((task) => task.completed && !task.claimable)
                           .map((task) => (
                             <SettingsCard key={task.key} className="opacity-50 relative">

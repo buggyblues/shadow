@@ -5,19 +5,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import readline from 'node:readline'
+import { getPublishablePackages, getWorkspacePackages } from './lib/workspace-packages.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
-const PACKAGES_DIR = path.join(ROOT, 'packages')
-const FLASH_PACKAGES_DIR = path.join(ROOT, 'apps', 'flash', 'packages')
-const CLOUD_PACKAGE_DIR = path.join(ROOT, 'apps', 'cloud')
-const CLOUD_PACKAGES_DIR = path.join(CLOUD_PACKAGE_DIR, 'packages')
-
-/** All directories that may contain publishable packages. */
-const PUBLISHABLE_SCAN_DIRS = [PACKAGES_DIR, FLASH_PACKAGES_DIR]
-const DIRECT_PUBLISHABLE_PACKAGE_DIRS = [CLOUD_PACKAGE_DIR]
-const WORKSPACE_SCAN_DIRS = [PACKAGES_DIR, FLASH_PACKAGES_DIR, CLOUD_PACKAGES_DIR]
-const DIRECT_WORKSPACE_PACKAGE_DIRS = [CLOUD_PACKAGE_DIR]
-
 const BUMP_TYPES = ['patch', 'minor', 'major']
 
 // ─── Helpers ───────────────────────────────────────────────────────
@@ -84,69 +74,6 @@ function bumpSemver(version, bumpType) {
   return `${v.major}.${v.minor}.${v.patch + 1}`
 }
 
-// ─── Package Discovery ────────────────────────────────────────────
-
-function getPublishablePackages() {
-  const packages = []
-  for (const scanDir of PUBLISHABLE_SCAN_DIRS) {
-    if (!fs.existsSync(scanDir)) continue
-    const dirs = fs
-      .readdirSync(scanDir)
-      .filter((d) => fs.statSync(path.join(scanDir, d)).isDirectory())
-    for (const dir of dirs) {
-      const pkgJsonPath = path.join(scanDir, dir, 'package.json')
-      if (!fs.existsSync(pkgJsonPath)) continue
-      const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8'))
-      if (pkg.private) continue
-      packages.push({
-        dir,
-        name: pkg.name,
-        version: pkg.version,
-        pkgDir: path.join(scanDir, dir),
-        pkgJsonPath,
-      })
-    }
-  }
-  for (const pkgDir of DIRECT_PUBLISHABLE_PACKAGE_DIRS) {
-    const pkgJsonPath = path.join(pkgDir, 'package.json')
-    if (!fs.existsSync(pkgJsonPath)) continue
-    const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8'))
-    if (pkg.private) continue
-    packages.push({
-      dir: path.relative(ROOT, pkgDir),
-      name: pkg.name,
-      version: pkg.version,
-      pkgDir,
-      pkgJsonPath,
-    })
-  }
-  return packages
-}
-
-/** Build a name→version map of every workspace package (including private). */
-function getWorkspaceVersionMap() {
-  const map = new Map()
-  for (const scanDir of WORKSPACE_SCAN_DIRS) {
-    if (!fs.existsSync(scanDir)) continue
-    const dirs = fs
-      .readdirSync(scanDir)
-      .filter((d) => fs.statSync(path.join(scanDir, d)).isDirectory())
-    for (const dir of dirs) {
-      const p = path.join(scanDir, dir, 'package.json')
-      if (!fs.existsSync(p)) continue
-      const pkg = JSON.parse(fs.readFileSync(p, 'utf8'))
-      map.set(pkg.name, { version: pkg.version, private: !!pkg.private })
-    }
-  }
-  for (const pkgDir of DIRECT_WORKSPACE_PACKAGE_DIRS) {
-    const pkgJsonPath = path.join(pkgDir, 'package.json')
-    if (!fs.existsSync(pkgJsonPath)) continue
-    const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8'))
-    map.set(pkg.name, { version: pkg.version, private: !!pkg.private })
-  }
-  return map
-}
-
 // ─── Validation ───────────────────────────────────────────────────
 
 const DEP_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']
@@ -166,7 +93,7 @@ function checkPrivateWorkspaceDeps(pkgJsonPath, wsMap) {
     for (const [name, ver] of Object.entries(deps)) {
       if (typeof ver !== 'string' || !ver.startsWith('workspace:')) continue
       const ws = wsMap.get(name)
-      if (ws?.private) {
+      if (ws?.pkg.private) {
         issues.push(`  ${field} → ${name} is a private workspace package (not published to npm)`)
       }
     }
@@ -210,7 +137,8 @@ async function main() {
   }
 
   // 2. Discover publishable packages
-  const packages = getPublishablePackages()
+  const workspaces = getWorkspacePackages()
+  const packages = getPublishablePackages(workspaces)
   if (packages.length === 0) {
     fail('No publishable (non-private) packages found.')
     process.exit(1)
@@ -246,11 +174,10 @@ async function main() {
   const bumpType = BUMP_TYPES[bumpIndex]
 
   // 5. Pre-flight: check for private workspace deps
-  const wsMap = getWorkspaceVersionMap()
   let hasBlocker = false
 
   for (const pkg of selected) {
-    const issues = checkPrivateWorkspaceDeps(pkg.pkgJsonPath, wsMap)
+    const issues = checkPrivateWorkspaceDeps(pkg.pkgJsonPath, workspaces)
     if (issues.length > 0) {
       fail(`${pkg.name} depends on private workspace packages:`)
       for (const issue of issues) console.log(issue)

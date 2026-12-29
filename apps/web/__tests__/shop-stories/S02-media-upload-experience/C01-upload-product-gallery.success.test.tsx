@@ -10,8 +10,11 @@ describe('S02/C01 upload product gallery success', () => {
   it('商品画廊上传成功应调用 /api/media/upload', async () => {
     fetchApiMock.mockImplementation((path: string, options?: RequestInit) => {
       if (String(path).includes('/shop/categories')) return Promise.resolve([])
-      if (String(path).includes('/shop/products') && (!options?.method || options.method === 'GET'))
-        return Promise.resolve({ products: [], total: 0 })
+      if (
+        String(path).includes('/api/shops/s1/products') &&
+        (!options?.method || options.method === 'GET')
+      )
+        return Promise.resolve({ nextOffset: null, items: [], total: 0 })
       if (String(path).includes('/api/media/upload') && options?.method === 'POST')
         return Promise.resolve({ url: '/up-ok.png' })
       return Promise.resolve({})

@@ -1,0 +1,1 @@
+{"agentDenied": true, "createReadyMs": {"bot": 529, "custom": 527, "desktop": 533, "game": 528, "media": 529, "render": 529, "site": 526, "terminal": 540, "workspace": 526}, "defaultsMatch": true, "drainWithdrawsChoices": true, "filesMatch": true, "onePlacementOnRetry": true, "quotaFilter": true, "runtime": "runc", "test": "catalog", "unsupportedDenied": true}

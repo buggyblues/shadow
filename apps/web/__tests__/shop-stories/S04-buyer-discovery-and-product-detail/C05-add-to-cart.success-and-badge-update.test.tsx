@@ -9,8 +9,9 @@ describe('S04/C05 add to cart success and badge update', () => {
   beforeEach(() => resetMocks())
   it('加入购物车成功应提示', async () => {
     fetchApiMock.mockImplementation((path: string, options?: RequestInit) => {
-      if (String(path).includes('/reviews')) return Promise.resolve([])
-      if (String(path).includes('/products/p1'))
+      if (String(path).includes('/api/products/p1/reviews'))
+        return Promise.resolve({ items: [], nextOffset: null })
+      if (String(path).includes('/api/products/p1'))
         return Promise.resolve({
           id: 'p1',
           shopId: 's1',

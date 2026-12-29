@@ -6,7 +6,6 @@ import {
   DecorativeImage,
   EmptyState,
   GlassPanel,
-  PillSegmentedControl,
   Search as SearchField,
   ServerAvatar,
   Tabs,
@@ -22,7 +21,6 @@ import {
   ArrowRight,
   Bookmark,
   Bot,
-  Cloud,
   Compass,
   Heart,
   LayoutGrid,
@@ -39,8 +37,6 @@ import {
 } from 'lucide-react'
 import { type ReactNode, type UIEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { QuickCreateBuddyModal } from '../components/buddy-management/quick-create-buddy-modal'
-import type { Agent } from '../components/buddy-management/types'
 import {
   BuddyListingCard,
   type BuddyListingCardData,
@@ -54,39 +50,24 @@ import type { Attachment } from '../components/chat/message-bubble/types'
 import { VoiceMessageView } from '../components/chat/message-bubble/voice-message'
 import { type Thread, ThreadPanel } from '../components/chat/thread-panel'
 import { UserAvatar } from '../components/common/avatar'
-import {
-  type CloudTemplateSource,
-  DiscoverCloudTemplateCard,
-  toTemplateCatalogSummary,
-} from '../components/discover/cloud-template-card'
 import { DiscoverPlaceholderVisual } from '../components/discover/discover-placeholder'
 import { DiscoverShopCard, type DiscoverShopCardData } from '../components/discover/shop-card'
 import { PriceDisplay } from '../components/shop/ui/currency'
 import type { ProductCardProduct } from '../components/shop/ui/product-card'
 import { ProductVisual } from '../components/shop/ui/product-visual'
-import { useOsWindowHeaderSearch } from '../components/window/window-header-tools'
-import { OsWindowSidebarLayout } from '../components/window/window-layout'
 import { useAppStatus } from '../hooks/use-app-status'
 import { useSocketEvent } from '../hooks/use-socket'
 import { useUnreadCount } from '../hooks/use-unread-count'
 import { fetchApi } from '../lib/api'
 import { getApiErrorMessage } from '../lib/api-errors'
 import { copyToClipboardSilent } from '../lib/clipboard'
-import { preloadCloudSaasApp } from '../lib/cloud-saas-app'
 import { showToast } from '../lib/toast'
 import { useAuthStore } from '../stores/auth.store'
 
-type HubSection = 'all' | 'feed' | 'buddies' | 'market' | 'shops' | 'cloud' | 'communities' | 'apps'
+type HubSection = 'all' | 'feed' | 'buddies' | 'market' | 'shops' | 'communities' | 'apps'
 
-type DiscoverView = 'browse' | 'explore' | 'market' | 'apps' | 'cloud'
-type DiscoverModuleId =
-  | 'subscriptions'
-  | 'communities'
-  | 'cloud'
-  | 'products'
-  | 'buddies'
-  | 'shops'
-  | 'apps'
+type DiscoverView = 'browse' | 'explore' | 'market' | 'apps'
+type DiscoverModuleId = 'subscriptions' | 'communities' | 'products' | 'buddies' | 'shops' | 'apps'
 type FeedViewMode = 'timeline' | 'masonry'
 
 interface DiscoverViewConfig {
@@ -100,9 +81,6 @@ interface DiscoverLayoutConfig {
 }
 
 interface DiscoverRouteSearch {
-  createBuddy?: string | number | boolean
-  createBuddyTarget?: 'local' | 'cloud'
-  desktopCreateBuddyAt?: string | number
   feedView?: string
   tab?: string
 }
@@ -110,40 +88,6 @@ interface DiscoverRouteSearch {
 interface ServerEntry {
   server: { id: string; name: string; slug: string | null; iconUrl: string | null }
   member: { role: string }
-}
-
-function DiscoverSidebarSurface({
-  embedded,
-  className,
-  children,
-}: {
-  embedded: boolean
-  className?: string
-  children: ReactNode
-}) {
-  if (embedded) return <aside className={className}>{children}</aside>
-  return (
-    <GlassPanel as="aside" className={className}>
-      {children}
-    </GlassPanel>
-  )
-}
-
-function DiscoverMainSurface({
-  embedded,
-  className,
-  children,
-}: {
-  embedded: boolean
-  className?: string
-  children: ReactNode
-}) {
-  if (embedded) return <main className={className}>{children}</main>
-  return (
-    <GlassPanel as="main" className={className}>
-      {children}
-    </GlassPanel>
-  )
 }
 
 interface HubOwner {
@@ -160,21 +104,8 @@ interface HubServer {
   iconUrl: string | null
 }
 
-interface HubBuddy {
-  id: string
-  title: string
-  description: string | null
-  skills: string[] | null
-  tags: string[] | null
-  deviceTier: string | null
-  osType: string | null
-  baseDailyRate: number
-  messageFee: number
-  rentalCount: number
-  viewCount: number
-  buddy: HubOwner | null
-  owner: HubOwner | null
-}
+import type { BusinessMarketBot as HubBot, BusinessMarketShop as HubShop } from '@shadowob/sdk'
+import { marketDirectory, type MarketCommunity as HubCommunity } from '../lib/rental-api'
 
 interface HubProduct {
   id: string
@@ -201,44 +132,6 @@ interface HubProduct {
     bannerUrl: string | null
     server: HubServer | null
     owner: HubOwner | null
-  }
-}
-
-interface HubShop {
-  id: string
-  name: string
-  description: string | null
-  scopeKind: 'server' | 'user' | string
-  logoUrl: string | null
-  bannerUrl: string | null
-  productCount: number
-  server: HubServer | null
-  owner: HubOwner | null
-}
-
-interface HubCommunity {
-  id: string
-  name: string
-  slug: string | null
-  description: string | null
-  iconUrl: string | null
-  bannerUrl: string | null
-  memberCount: number
-  inviteCode: string
-  heatScore: number
-  isPublic?: boolean
-}
-
-interface DiscoverCommerceResponse {
-  buddies: HubBuddy[]
-  products: HubProduct[]
-  shops: HubShop[]
-  communities: HubCommunity[]
-  totals: {
-    buddies: number
-    products: number
-    shops: number
-    communities: number
   }
 }
 
@@ -370,7 +263,6 @@ const HUB_SECTIONS: Array<{ key: HubSection; icon: LucideIcon }> = [
   { key: 'buddies', icon: Bot },
   { key: 'market', icon: ShoppingBag },
   { key: 'shops', icon: Store },
-  { key: 'cloud', icon: Cloud },
   { key: 'communities', icon: Server },
 ]
 
@@ -379,7 +271,6 @@ const DISCOVER_VIEWS: Array<{ key: DiscoverView; icon: LucideIcon }> = [
   { key: 'explore', icon: Compass },
   { key: 'apps', icon: AppWindow },
   { key: 'market', icon: ShoppingBag },
-  { key: 'cloud', icon: Cloud },
 ]
 
 const DISCOVER_CONFIG_SCHEMA_NAME = 'discover-page'
@@ -389,7 +280,6 @@ const DEFAULT_DISCOVER_LAYOUT: DiscoverLayoutConfig = {
     { id: 'explore', enabled: true, modules: ['communities'] },
     { id: 'apps', enabled: true, modules: ['apps'] },
     { id: 'market', enabled: true, modules: ['products', 'buddies', 'shops'] },
-    { id: 'cloud', enabled: true, modules: ['cloud'] },
   ],
 }
 const DISCOVER_VIEW_ORDER = DISCOVER_VIEWS.map((view) => view.key)
@@ -398,20 +288,17 @@ const DISCOVER_MODULE_BY_VIEW: Record<DiscoverView, DiscoverModuleId[]> = {
   explore: ['communities'],
   market: ['products', 'buddies', 'shops'],
   apps: ['apps'],
-  cloud: ['cloud'],
 }
 const DISCOVER_VIEW_PATH = {
   browse: '/discover/browse',
   explore: '/discover/explore',
   market: '/discover/market',
   apps: '/discover/space-apps',
-  cloud: '/discover/cloud',
 } as const satisfies Record<DiscoverView, string>
 
 const DISCOVER_MODULE_ICON: Record<DiscoverModuleId, LucideIcon> = {
   subscriptions: Rss,
   communities: Server,
-  cloud: Cloud,
   products: ShoppingBag,
   buddies: Bot,
   shops: Store,
@@ -425,7 +312,6 @@ const DISCOVER_MODULE_ANCHOR_ID: Record<DiscoverModuleId, string> = {
   buddies: 'discover-module-buddies',
   shops: 'discover-module-shops',
   apps: 'discover-module-apps',
-  cloud: 'discover-module-cloud',
 }
 
 const SECTION_PAGE_SIZE = 12
@@ -449,7 +335,6 @@ const initialSectionPages: Record<HubSection, number> = {
   buddies: 1,
   market: 1,
   shops: 1,
-  cloud: 1,
   communities: 1,
   apps: 1,
 }
@@ -464,7 +349,6 @@ function parseDiscoverView(value: unknown): DiscoverView | null {
   const section = parseHubSection(value)
   if (section === 'all' || section === 'feed') return 'browse'
   if (section === 'communities') return 'explore'
-  if (section === 'cloud') return 'cloud'
   if (section === 'apps') return 'apps'
   if (section === 'buddies' || section === 'market' || section === 'shops') return 'market'
   return null
@@ -529,7 +413,6 @@ function isDiscoverModule(value: unknown): value is DiscoverModuleId {
   return (
     value === 'subscriptions' ||
     value === 'communities' ||
-    value === 'cloud' ||
     value === 'products' ||
     value === 'buddies' ||
     value === 'shops' ||
@@ -575,17 +458,7 @@ function normalizeDiscoverLayout(value: unknown): DiscoverLayoutConfig {
   }
 }
 
-interface DiscoverPageProps {
-  embedded?: boolean
-  initialView?: DiscoverView
-  initialFeedView?: FeedViewMode
-}
-
-export function DiscoverPage({
-  embedded = false,
-  initialView,
-  initialFeedView,
-}: DiscoverPageProps = {}) {
+export function DiscoverPage() {
   const { t, i18n } = useTranslation()
   const unreadCount = useUnreadCount()
   const navigate = useNavigate()
@@ -594,26 +467,13 @@ export function DiscoverPage({
   const queryClient = useQueryClient()
   const currentUser = useAuthStore((state) => state.user)
   const [searchQuery, setSearchQuery] = useState('')
-  useOsWindowHeaderSearch(
-    'discover-search',
-    embedded
-      ? {
-          value: searchQuery,
-          onChange: setSearchQuery,
-          placeholder: t('discover.searchPlaceholder'),
-        }
-      : null,
-  )
   const [activeView, setActiveView] = useState<DiscoverView>(
     () =>
-      initialView ??
-      (embedded
-        ? null
-        : (parseDiscoverViewFromPath(location.pathname) ?? parseDiscoverView(routeSearch.tab))) ??
+      parseDiscoverViewFromPath(location.pathname) ??
+      parseDiscoverView(routeSearch.tab) ??
       'browse',
   )
   const [sectionPages, setSectionPages] = useState<Record<HubSection, number>>(initialSectionPages)
-  const [showCreateBuddy, setShowCreateBuddy] = useState(false)
   const [previewFile, setPreviewFile] = useState<PreviewAttachment | null>(null)
   const [previewInitialFullscreen, setPreviewInitialFullscreen] = useState(false)
   const [activeThread, setActiveThread] = useState<Thread | null>(null)
@@ -624,11 +484,7 @@ export function DiscoverPage({
   } | null>(null)
   const [activeModule, setActiveModule] = useState<DiscoverModuleId | null>(null)
   const [feedViewMode, setFeedViewMode] = useState<FeedViewMode>(
-    () =>
-      initialFeedView ??
-      (embedded ? null : parseFeedViewMode(routeSearch.feedView)) ??
-      readStoredFeedViewMode() ??
-      'timeline',
+    () => parseFeedViewMode(routeSearch.feedView) ?? readStoredFeedViewMode() ?? 'timeline',
   )
   const normalizedSearch = searchQuery.trim()
   const effectiveSearch = normalizedSearch.length >= 2 ? normalizedSearch : ''
@@ -638,30 +494,6 @@ export function DiscoverPage({
     hasNotification: unreadCount > 0,
     variant: 'workspace',
   })
-
-  useEffect(() => {
-    if (
-      routeSearch.createBuddy === '1' ||
-      routeSearch.createBuddy === 1 ||
-      routeSearch.createBuddy === true ||
-      routeSearch.createBuddy === 'true'
-    ) {
-      setShowCreateBuddy(true)
-    }
-  }, [routeSearch.createBuddy, routeSearch.desktopCreateBuddyAt])
-
-  const closeCreateBuddy = () => {
-    setShowCreateBuddy(false)
-    if (!embedded && routeSearch.createBuddy) {
-      navigate({ to: '/discover', search: {}, replace: true })
-    }
-  }
-
-  const handleCreatedBuddy = async (_agent: Agent) => {
-    queryClient.invalidateQueries({ queryKey: ['agents'] })
-    queryClient.invalidateQueries({ queryKey: ['direct-channels'] })
-    closeCreateBuddy()
-  }
 
   const { data: myServers = [] } = useQuery({
     queryKey: ['servers'],
@@ -717,11 +549,7 @@ export function DiscoverPage({
 
   const { data, isLoading } = useQuery({
     queryKey: ['discover-commerce', effectiveSearch],
-    queryFn: ({ signal }) =>
-      fetchApi<DiscoverCommerceResponse>(
-        `/api/discover/business?limit=48${effectiveSearch ? `&q=${encodeURIComponent(effectiveSearch)}` : ''}`,
-        { signal },
-      ),
+    queryFn: ({ signal }) => marketDirectory(effectiveSearch, signal),
     staleTime: DISCOVER_STALE_MS,
     gcTime: DISCOVER_GC_MS,
   })
@@ -766,36 +594,22 @@ export function DiscoverPage({
     gcTime: DISCOVER_GC_MS,
   })
 
-  const { data: cloudTemplates = [], isLoading: isCloudTemplatesLoading } = useQuery({
-    queryKey: ['discover-cloud-templates', i18n.language, effectiveSearch],
-    queryFn: ({ signal }) =>
-      fetchApi<CloudTemplateSource[]>(
-        `/api/cloud-saas/templates?locale=${encodeURIComponent(i18n.language)}${effectiveSearch ? `&q=${encodeURIComponent(effectiveSearch)}` : ''}`,
-        { signal },
-      ),
-    retry: false,
-    staleTime: DISCOVER_STALE_MS,
-    gcTime: DISCOVER_GC_MS,
-  })
-
   useEffect(() => {
     setSectionPages(initialSectionPages)
   }, [effectiveSearch])
 
   useEffect(() => {
-    if (embedded) return
     const nextView =
       parseDiscoverViewFromPath(location.pathname) ?? parseDiscoverView(routeSearch.tab)
     if (nextView) setActiveView(nextView)
-  }, [embedded, location.pathname, routeSearch.tab])
+  }, [location.pathname, routeSearch.tab])
 
   useEffect(() => {
-    if (embedded) return
     const nextFeedViewMode = parseFeedViewMode(routeSearch.feedView)
     if (!nextFeedViewMode) return
     setFeedViewMode(nextFeedViewMode)
     writeStoredFeedViewMode(nextFeedViewMode)
-  }, [embedded, routeSearch.feedView])
+  }, [routeSearch.feedView])
 
   const discoverLayout = useMemo(
     () => normalizeDiscoverLayout(discoverConfigData?.data),
@@ -812,13 +626,7 @@ export function DiscoverPage({
   }, [activeView, visibleViews])
 
   const joinedServerIds = useMemo(() => new Set(myServers.map((s) => s.server.id)), [myServers])
-  const hub = data ?? {
-    buddies: [],
-    products: [],
-    shops: [],
-    communities: [],
-    totals: { buddies: 0, products: 0, shops: 0, communities: 0 },
-  }
+  const hub = data ?? { bots: [], shops: [], communities: [] }
   const rawFeedItems = useMemo(
     () => contentFeedData?.pages.flatMap((page) => page.items) ?? [],
     [contentFeedData?.pages],
@@ -827,7 +635,7 @@ export function DiscoverPage({
     () => filterContentFeed(rawFeedItems, effectiveSearch),
     [effectiveSearch, rawFeedItems],
   )
-  const buddies = useMemo(() => sortBuddies(hub.buddies), [hub.buddies])
+  const buddies = useMemo(() => sortBots(hub.bots), [hub.bots])
   const products = useMemo(
     () => sortProducts(marketplaceData?.products ?? []),
     [marketplaceData?.products],
@@ -845,18 +653,10 @@ export function DiscoverPage({
     () => sortSpaceApps(spaceAppDirectoryData?.apps ?? []),
     [spaceAppDirectoryData?.apps],
   )
-  const communities = useMemo(
-    () => sortCommunities(hub.communities.filter((community) => community.isPublic !== false)),
-    [hub.communities],
-  )
-  const cloudCards = useMemo(
-    () => cloudTemplates.map(toTemplateCatalogSummary).sort(sortCloudTemplates),
-    [cloudTemplates],
-  )
+  const communities = useMemo(() => sortCommunities(hub.communities), [hub.communities])
   const selectView = (view: DiscoverView) => {
     setActiveView(view)
     setSectionPages(initialSectionPages)
-    if (embedded) return
     navigate({
       to: DISCOVER_VIEW_PATH[view],
       search: view === 'browse' ? discoverFeedSearch(routeSearch, feedViewMode) : {},
@@ -866,7 +666,6 @@ export function DiscoverPage({
   const selectFeedViewMode = (viewMode: FeedViewMode) => {
     setFeedViewMode(viewMode)
     writeStoredFeedViewMode(viewMode)
-    if (embedded) return
     navigate({
       to: DISCOVER_VIEW_PATH.browse,
       search: discoverFeedSearch(routeSearch, viewMode),
@@ -889,11 +688,6 @@ export function DiscoverPage({
   const visibleShops = sectionItems(shops, 'shops')
   const visibleSpaceApps = sectionItems(spaceApps, 'apps')
   const visibleCommunities = sectionItems(communities, 'communities')
-  const visibleCloudCards = cloudCards.slice(
-    0,
-    Math.max(sectionPages.cloud * SECTION_PAGE_SIZE - 1, 0),
-  )
-
   const hasMore = (visibleCount: number, totalCount: number) => visibleCount < totalCount
 
   const openShop = (shop: HubShop | HubProduct['shop']) => {
@@ -1072,7 +866,6 @@ export function DiscoverPage({
     () => ({
       subscriptions: feedItems.length,
       communities: communities.length,
-      cloud: cloudCards.length,
       products: products.length,
       buddies: buddies.length,
       shops: shops.length,
@@ -1080,7 +873,6 @@ export function DiscoverPage({
     }),
     [
       buddies.length,
-      cloudCards.length,
       communities.length,
       feedItems.length,
       products.length,
@@ -1097,12 +889,6 @@ export function DiscoverPage({
       ),
     [moduleCounts, visibleViews],
   )
-
-  useEffect(() => {
-    if (activeView === 'cloud' && enabledModuleIds.has('cloud')) {
-      preloadCloudSaasApp()
-    }
-  }, [activeView, enabledModuleIds])
 
   const activeViewConfig = visibleViews.find((view) => view.id === activeView)
   const activeModules = activeViewConfig?.modules ?? []
@@ -1152,9 +938,6 @@ export function DiscoverPage({
     if (activeView === 'apps' && visibleModules.includes('apps')) {
       anchors.push({ module: 'apps', ids: ['discover-module-apps'] })
     }
-    if (activeView === 'cloud' && visibleModules.includes('cloud')) {
-      anchors.push({ module: 'cloud', ids: ['discover-module-cloud'] })
-    }
 
     return anchors
   }, [activeView, productSections, visibleModules])
@@ -1168,7 +951,6 @@ export function DiscoverPage({
   }, [visibleModuleKey])
 
   useEffect(() => {
-    if (embedded) return
     if (activeView !== 'browse') return
     if (parseFeedViewMode(routeSearch.feedView)) return
     navigate({
@@ -1176,7 +958,7 @@ export function DiscoverPage({
       search: discoverFeedSearch(routeSearch, feedViewMode),
       replace: true,
     })
-  }, [activeView, embedded, feedViewMode, navigate, routeSearch.feedView])
+  }, [activeView, feedViewMode, navigate, routeSearch.feedView])
 
   const isActiveViewLoading =
     activeView === 'browse'
@@ -1185,61 +967,35 @@ export function DiscoverPage({
         ? isLoading
         : activeView === 'market'
           ? isLoading || isMarketplaceLoading
-          : activeView === 'apps'
-            ? isSpaceAppsLoading
-            : isCloudTemplatesLoading
+          : isSpaceAppsLoading
 
   const discoverSidebar = (
     <DiscoverViewTabs t={t} views={visibleViews} activeView={activeView} onSelect={selectView} />
   )
 
   const discoverMain = (
-    <DiscoverMainSurface
-      embedded={embedded}
-      className="flex min-w-0 flex-1 flex-col overflow-hidden p-0"
-    >
-      <div
-        className={cn(
-          'shrink-0 px-4 lg:px-5',
-          embedded
-            ? 'flex flex-wrap items-center gap-2 border-b border-white/[0.06] py-2'
-            : 'flex min-h-16 items-center gap-3 bg-bg-secondary/20 backdrop-blur-xl md:h-16',
-        )}
-      >
-        <div className="min-w-0 flex-1 overflow-hidden">
-          <DiscoverModuleTabs
-            t={t}
-            modules={visibleModules}
-            activeModule={activeModule}
-            onModuleSelect={handleModuleSelect}
-            compact={embedded}
-          />
-        </div>
+    <GlassPanel as="main" className="flex min-w-0 flex-1 flex-col overflow-hidden p-0">
+      <div className="flex min-h-16 shrink-0 items-center gap-3 bg-bg-secondary/20 px-4 backdrop-blur-xl md:h-16 lg:px-5">
+        <DiscoverModuleTabs
+          t={t}
+          modules={visibleModules}
+          activeModule={activeModule}
+          onModuleSelect={handleModuleSelect}
+        />
         {activeView === 'browse' && enabledModuleIds.has('subscriptions') ? (
           <FeedViewModeTabs t={t} value={feedViewMode} onChange={selectFeedViewMode} />
         ) : null}
-        {!embedded ? (
-          <MarketplaceSearchHeader
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            searchPlaceholder={t('discover.searchPlaceholder')}
-            className="ml-auto shrink-0"
-          />
-        ) : null}
+        <MarketplaceSearchHeader
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder={t('discover.searchPlaceholder')}
+          className="ml-auto shrink-0"
+        />
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="h-full overflow-y-auto px-3 md:px-4" onScroll={handleDiscoverScroll}>
-          {!embedded && activeView !== 'browse' ? (
-            <DiscoverHero
-              t={t}
-              activeView={activeView}
-              compact={embedded}
-              onDiyCloudOpen={() => {
-                navigate({ to: '/cloud/diy' })
-              }}
-            />
-          ) : null}
+          {activeView !== 'browse' ? <DiscoverHero t={t} activeView={activeView} /> : null}
           {isActiveViewLoading ? (
             <div className="py-5">
               <ContentMartSkeleton />
@@ -1464,68 +1220,29 @@ export function DiscoverPage({
                   ))}
                 </HubLane>
               )}
-
-              {activeView === 'cloud' && enabledModuleIds.has('cloud') && (
-                <HubLane
-                  id="discover-module-cloud"
-                  icon={Cloud}
-                  title={t('discover.lanes.cloud')}
-                  description={t('discover.laneDescriptions.cloud')}
-                  hasMore={hasMore(visibleCloudCards.length, cloudCards.length)}
-                  loadMoreLabel={t('discover.loadMoreItems')}
-                  onLoadMore={() => loadMore('cloud')}
-                >
-                  {visibleCloudCards.map((template) => (
-                    <DiscoverCloudTemplateCard
-                      key={template.name}
-                      template={template}
-                      agentCountLabel={t('discover.cloudMetricAgents')}
-                      summaryFallback={t('discover.cloudTemplateFallback')}
-                    />
-                  ))}
-                </HubLane>
-              )}
             </div>
           )}
         </div>
       </div>
-    </DiscoverMainSurface>
+    </GlassPanel>
   )
 
   return (
     <>
-      {embedded ? (
-        <OsWindowSidebarLayout
-          sidebar={discoverSidebar}
-          sidebarLabel={t('discover.title')}
-          sidebarWidthClassName="w-56"
-          sidebarClassName="px-3 py-4"
-          contentClassName="flex min-w-0 flex-1 flex-col overflow-hidden"
+      <div className="flex h-full min-h-0 gap-3 overflow-hidden bg-transparent px-3 text-text-primary md:gap-4 md:px-4">
+        <GlassPanel
+          as="aside"
+          className="hidden w-[248px] shrink-0 flex-col overflow-hidden p-0 md:flex"
         >
-          {discoverMain}
-        </OsWindowSidebarLayout>
-      ) : (
-        <div className="flex h-full min-h-0 gap-3 overflow-hidden bg-transparent px-3 text-text-primary md:gap-4 md:px-4">
-          <DiscoverSidebarSurface
-            embedded={embedded}
-            className="hidden w-[248px] shrink-0 flex-col overflow-hidden p-0 md:flex"
-          >
-            <div className="flex h-16 items-center border-b border-[var(--glass-line)] px-5">
-              <h1 className="truncate text-xl font-black leading-none text-white">
-                {t('discover.title')}
-              </h1>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4">{discoverSidebar}</div>
-          </DiscoverSidebarSurface>
-          {discoverMain}
-        </div>
-      )}
-      <QuickCreateBuddyModal
-        open={showCreateBuddy}
-        onClose={closeCreateBuddy}
-        onSuccess={handleCreatedBuddy}
-        initialTarget={routeSearch.createBuddyTarget === 'cloud' ? 'cloud' : 'local'}
-      />
+          <div className="flex h-16 items-center border-b border-[var(--glass-line)] px-5">
+            <h1 className="truncate text-xl font-black leading-none text-white">
+              {t('discover.title')}
+            </h1>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4">{discoverSidebar}</div>
+        </GlassPanel>
+        {discoverMain}
+      </div>
       {activeThread ? (
         <ThreadPanel
           thread={activeThread}
@@ -1664,60 +1381,57 @@ function DiscoverModuleTabs({
   modules,
   activeModule,
   onModuleSelect,
-  compact = false,
 }: {
   t: TFunction
   modules: DiscoverModuleId[]
   activeModule: DiscoverModuleId | null
   onModuleSelect: (module: DiscoverModuleId) => void
-  compact?: boolean
 }) {
   if (!modules.length) return null
-  const fallbackModule = modules[0]!
-  const selectedModule =
-    activeModule && modules.includes(activeModule) ? activeModule : fallbackModule
-  const moduleItems = modules.map((module) => {
-    const Icon = DISCOVER_MODULE_ICON[module]
-    return {
-      value: module,
-      icon: <Icon size={18} />,
-      label: t(`discover.lanes.${module === 'subscriptions' ? 'feed' : module}`),
-    }
-  })
+  const selectedModule = activeModule && modules.includes(activeModule) ? activeModule : modules[0]
 
   return (
-    <PillSegmentedControl
-      value={selectedModule}
-      items={moduleItems}
+    <Tabs
+      value={selectedModule ?? modules[0]}
       onValueChange={(value) => {
         if (!isDiscoverModule(value)) return
         if (selectedModule === value) return
         onModuleSelect(value)
       }}
-      size={compact ? 'sm' : 'md'}
-      aria-label={t('discover.title')}
-    />
+      className="min-w-0 overflow-x-auto pr-2"
+    >
+      <TabsList
+        aria-label={t('discover.title')}
+        className="inline-flex min-w-0 items-center gap-2 rounded-full border border-[var(--glass-line)]/40 bg-bg-secondary/25 px-1 py-1"
+      >
+        {modules.map((module) => {
+          const Icon = DISCOVER_MODULE_ICON[module]
+          return (
+            <TabsTrigger
+              key={module}
+              value={module}
+              className={cn(
+                'group relative inline-flex h-9 shrink-0 items-center gap-2 rounded-full border-0 bg-transparent px-4 py-1.5 text-sm font-semibold normal-case tracking-normal text-text-secondary transition-colors',
+                'data-[state=active]:bg-bg-primary/15 data-[state=active]:text-text-primary data-[state=active]:shadow-[inset_0_2px_8px_rgba(255,255,255,0.35)] data-[state=active]:ring-0',
+                'hover:text-text-primary hover:bg-bg-primary/8',
+              )}
+            >
+              <Icon size={18} />
+              {t(`discover.lanes.${module === 'subscriptions' ? 'feed' : module}`)}
+            </TabsTrigger>
+          )
+        })}
+      </TabsList>
+    </Tabs>
   )
 }
 
-function DiscoverHero({
-  t,
-  activeView,
-  onDiyCloudOpen,
-  compact = false,
-}: {
-  t: TFunction
-  activeView: DiscoverView
-  onDiyCloudOpen: () => void
-  compact?: boolean
-}) {
+function DiscoverHero({ t, activeView }: { t: TFunction; activeView: DiscoverView }) {
   return (
     <section
       className={cn(
         'relative -mx-3 overflow-hidden border-y border-white/10 bg-[linear-gradient(120deg,rgba(0,243,255,0.28)_0%,rgba(72,103,167,0.40)_28%,rgba(35,45,74,0.70)_65%,rgba(8,11,24,0.95)_100%]',
-        compact
-          ? 'min-h-[170px] px-4 py-7 md:-mx-4 md:px-5 md:py-8'
-          : 'min-h-[240px] px-5 py-9 md:-mx-4 md:px-8 md:py-12 lg:py-14',
+        'min-h-[240px] px-5 py-9 md:-mx-4 md:px-8 md:py-12 lg:py-14',
       )}
     >
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.12),transparent_48%),linear-gradient(90deg,rgba(255,255,255,0.08),transparent_45%,rgba(255,255,255,0.02))]" />
@@ -1725,7 +1439,7 @@ function DiscoverHero({
         <h2
           className={cn(
             'max-w-3xl font-black leading-[1.02] text-white',
-            compact ? 'text-2xl md:text-3xl' : 'text-[clamp(1.9rem,5vw,3rem)]',
+            'text-[clamp(1.9rem,5vw,3rem)]',
           )}
         >
           {t(`discover.hero.${activeView}.title`)}
@@ -1733,13 +1447,6 @@ function DiscoverHero({
         <p className="mt-4 max-w-2xl text-base font-semibold leading-7 text-white/78 md:text-lg">
           {t(`discover.hero.${activeView}.subtitle`)}
         </p>
-        {activeView === 'cloud' ? (
-          <div className="mt-7">
-            <Button type="button" size="sm" onClick={onDiyCloudOpen}>
-              {t('discover.cashbackAction')}
-            </Button>
-          </div>
-        ) : null}
       </div>
     </section>
   )
@@ -1848,7 +1555,7 @@ function filterContentFeed(items: ContentFeedItem[], query: string) {
   )
 }
 
-function sortBuddies(buddies: HubBuddy[]) {
+function sortBots(buddies: HubBot[]) {
   return [...buddies].sort(
     (a, b) =>
       b.rentalCount * 6 + b.viewCount - (a.rentalCount * 6 + a.viewCount) ||
@@ -1982,14 +1689,6 @@ function sortCommunities(communities: HubCommunity[]) {
   )
 }
 
-function sortCloudTemplates(
-  a: ReturnType<typeof toTemplateCatalogSummary>,
-  b: ReturnType<typeof toTemplateCatalogSummary>,
-) {
-  if (a.featured !== b.featured) return a.featured ? -1 : 1
-  return b.popularity - a.popularity || a.title.localeCompare(b.title)
-}
-
 function toDiscoverShopCardData(shop: HubShop, t: TFunction): DiscoverShopCardData {
   const ownerName =
     shop.server?.name ?? shop.owner?.displayName ?? shop.owner?.username ?? t('common.unknown')
@@ -1998,14 +1697,14 @@ function toDiscoverShopCardData(shop: HubShop, t: TFunction): DiscoverShopCardDa
   return {
     id: shop.id,
     name: shop.name,
-    description: shop.description,
+    description: shop.description ?? null,
     scopeKind,
-    logoUrl: shop.logoUrl,
-    bannerUrl: shop.bannerUrl,
-    productCount: shop.productCount,
+    logoUrl: shop.logoUrl ?? null,
+    bannerUrl: shop.bannerUrl ?? null,
+    productCount: shop.productCount ?? 0,
     ownerName,
     scopeLabel: t(`discover.shopScope.${scopeKind}`),
-    productCountLabel: t('discover.productCount', { count: shop.productCount }),
+    productCountLabel: t('discover.productCount', { count: shop.productCount ?? 0 }),
     fallbackDescription: t('discover.shopFallback'),
   }
 }
@@ -3014,28 +2713,19 @@ function contentFeedMessageUrl(item: ContentFeedItem) {
   return `${window.location.origin}${path}`
 }
 
-function toBuddyListingCardData(item: HubBuddy): BuddyListingCardData {
-  const owner = item.owner ?? item.buddy
-
+function toBuddyListingCardData(item: HubBot): BuddyListingCardData {
   return {
     id: item.id,
-    ownerId: owner?.id ?? item.owner?.id ?? item.buddy?.id ?? null,
+    ownerId: item.owner.id,
     title: item.title,
     description: item.description,
     skills: item.skills,
     tags: item.tags,
-    hourlyRate: item.messageFee,
+    baseDailyRate: item.baseDailyRate,
     viewCount: item.viewCount,
     rentalCount: item.rentalCount,
-    totalOnlineSeconds: null,
-    owner: owner
-      ? {
-          id: owner.id,
-          username: owner.username,
-          displayName: owner.displayName,
-          avatarUrl: owner.avatarUrl,
-        }
-      : null,
+    totalOnlineSeconds: item.totalOnlineSeconds,
+    owner: item.owner,
   }
 }
 

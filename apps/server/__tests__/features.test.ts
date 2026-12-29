@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { reactionSchema, sendMessageSchema } from '../src/validators/message.schema'
+import {
+  reactionSchema,
+  sendMessageSchema,
+} from '../src/modules/messaging/validation/message.schema'
 import {
   createServerSchema,
   joinServerSchema,
   updateServerSchema,
-} from '../src/validators/server.schema'
+} from '../src/modules/community/validation/server.schema'
 
 describe('Server validators (new fields)', () => {
   describe('createServerSchema', () => {

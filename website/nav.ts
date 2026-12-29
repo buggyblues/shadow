@@ -36,14 +36,6 @@ const HEADER_NAV_GROUPS: HeaderNavGroup[] = [
         href: '/spaces.html',
       },
       {
-        key: 'download',
-        label: {
-          en: 'Download',
-          zh: '下载',
-        },
-        href: '/download',
-      },
-      {
         key: 'github',
         label: {
           en: 'GitHub',

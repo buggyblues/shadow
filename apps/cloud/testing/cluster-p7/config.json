@@ -1,0 +1,18 @@
+{
+ "ociVersion":"1.0.2",
+ "root":{"path":"rootfs","readonly":true},
+ "process":{
+  "terminal":false,"user":{"uid":1000,"gid":1000},
+  "args":["/bin/bash","/agent.sh"],
+  "env":["PATH=/usr/local/bin:/usr/bin:/bin","HOME=/tmp","LANG=C","OPENBLAS_NUM_THREADS=1","UV_THREADPOOL_SIZE=2","GIT_CONFIG_NOSYSTEM=1"],
+  "cwd":"/tmp","noNewPrivileges":true,
+  "capabilities":{"bounding":[],"permitted":[],"effective":[],"inheritable":[],"ambient":[]}
+ },
+ "hostname":"work",
+ "mounts":[
+  {"destination":"/proc","type":"proc","source":"proc","options":["nosuid","noexec","nodev"]},
+  {"destination":"/dev","type":"tmpfs","source":"tmpfs","options":["nosuid","mode=755","size=4096k"]},
+  {"destination":"/tmp","type":"tmpfs","source":"tmpfs","options":["mode=1777","size=32m","nosuid","nodev","noexec"]}
+ ],
+ "linux":{"namespaces":[{"type":"pid"},{"type":"network"},{"type":"mount"},{"type":"ipc"},{"type":"uts"}]}
+}

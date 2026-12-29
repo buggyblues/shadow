@@ -1,3 +1,4 @@
+import { ChannelAccessService } from '../src/modules/messaging/services/channel-access.service'
 /**
  * API Capabilities E2E Tests (TDD)
  *
@@ -11,13 +12,16 @@
  * Uses mock DAOs to test through service + handler layers.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { ChannelService } from '../src/services/channel.service'
-import { MessageService } from '../src/services/message.service'
-import { PolicyService } from '../src/services/policy.service'
-import { ServerService } from '../src/services/server.service'
-import { channelPositionsSchema } from '../src/validators/channel.schema'
-import { createThreadSchema, updateThreadSchema } from '../src/validators/message.schema'
-import { updateMemberSchema } from '../src/validators/server.schema'
+import { ChannelService } from '../src/modules/messaging/services/channel.service'
+import { MessageService } from '../src/modules/messaging/message-service'
+import { PolicyService } from '../src/modules/identity/services/policy.service'
+import { ServerService } from '../src/modules/community/services/server.service'
+import { channelPositionsSchema } from '../src/modules/messaging/validation/channel.schema'
+import {
+  createThreadSchema,
+  updateThreadSchema,
+} from '../src/modules/messaging/validation/message.schema'
+import { updateMemberSchema } from '../src/modules/community/validation/server.schema'
 
 // ─── Mock factories ────────────────────────────────────────────
 
@@ -39,8 +43,7 @@ function createMockMessageDao(overrides = {}) {
     removeReaction: vi.fn(),
     getReactions: vi.fn(),
     getAttachments: vi.fn().mockResolvedValue([]),
-    pinMessage: vi.fn(),
-    unpinMessage: vi.fn(),
+    setPinned: vi.fn(),
     findPinnedByChannelId: vi.fn(),
     ...overrides,
   }
@@ -105,6 +108,12 @@ function createPolicyService(
   channelMemberDao = createMockChannelMemberDao(),
 ) {
   return new PolicyService({
+    channelAccessService: new ChannelAccessService({
+      serverDao,
+      channelDao,
+      channelMemberDao,
+      friendshipDao: { isBlocked: async () => false },
+    } as unknown as ConstructorParameters<typeof ChannelAccessService>[0]),
     serverDao: serverDao as any,
     channelDao: channelDao as any,
     channelMemberDao: channelMemberDao as any,
@@ -374,66 +383,19 @@ describe('Pin API', () => {
     updatedAt: new Date(),
   }
 
-  describe('Pin a message', () => {
-    it('should pin an existing message', async () => {
-      const pinned = { ...mockMessage, isPinned: true }
-      const messageDao = createMockMessageDao({
-        findById: vi.fn().mockResolvedValue(mockMessage),
-        pinMessage: vi.fn().mockResolvedValue(pinned),
-      })
-      const userDao = createMockUserDao()
-      const service = new MessageService({ messageDao: messageDao as any, userDao: userDao as any })
-
-      const result = await service.pinMessage('ch-1', 'msg-1')
-      expect(result.isPinned).toBe(true)
-    })
-
-    it('should throw 404 when message not found', async () => {
-      const messageDao = createMockMessageDao({
-        findById: vi.fn().mockResolvedValue(null),
-      })
-      const userDao = createMockUserDao()
-      const service = new MessageService({ messageDao: messageDao as any, userDao: userDao as any })
-
-      await expect(service.pinMessage('ch-1', 'nonexistent')).rejects.toThrow('Message not found')
-    })
-
-    it('should throw 400 when message is in different channel', async () => {
-      const messageDao = createMockMessageDao({
-        findById: vi.fn().mockResolvedValue({ ...mockMessage, channelId: 'ch-other' }),
-      })
-      const userDao = createMockUserDao()
-      const service = new MessageService({ messageDao: messageDao as any, userDao: userDao as any })
-
-      await expect(service.pinMessage('ch-1', 'msg-1')).rejects.toThrow(
-        'Message does not belong to this channel',
-      )
-    })
+  it.each([true, false])('sets the pin to %s only within this visible channel', async (pinned) => {
+    const setPinned = vi.fn().mockResolvedValue({ ...mockMessage, isPinned: pinned })
+    const service = new MessageService({ messageDao: { setPinned } } as any)
+    expect((await service.setPinned('ch-1', 'msg-1', 'user-1', pinned)).isPinned).toBe(pinned)
+    expect(setPinned).toHaveBeenCalledWith('ch-1', 'msg-1', 'user-1', pinned)
   })
 
-  describe('Unpin a message', () => {
-    it('should unpin a pinned message', async () => {
-      const pinnedMessage = { ...mockMessage, isPinned: true }
-      const unpinned = { ...mockMessage, isPinned: false }
-      const messageDao = createMockMessageDao({
-        findById: vi.fn().mockResolvedValue(pinnedMessage),
-        unpinMessage: vi.fn().mockResolvedValue(unpinned),
-      })
-      const userDao = createMockUserDao()
-      const service = new MessageService({ messageDao: messageDao as any, userDao: userDao as any })
-
-      const result = await service.unpinMessage('ch-1', 'msg-1')
-      expect(result.isPinned).toBe(false)
-    })
-
-    it('should throw 404 when message not found', async () => {
-      const messageDao = createMockMessageDao({
-        findById: vi.fn().mockResolvedValue(null),
-      })
-      const userDao = createMockUserDao()
-      const service = new MessageService({ messageDao: messageDao as any, userDao: userDao as any })
-
-      await expect(service.unpinMessage('ch-1', 'nonexistent')).rejects.toThrow('Message not found')
+  it.each([true, false])('hides missing and unrelated messages for pin %s', async (pinned) => {
+    const service = new MessageService({
+      messageDao: { setPinned: vi.fn().mockResolvedValue(undefined) },
+    } as any)
+    await expect(service.setPinned('ch-1', 'msg-1', 'user-1', pinned)).rejects.toMatchObject({
+      status: 404,
     })
   })
 
@@ -448,7 +410,7 @@ describe('Pin API', () => {
       const userDao = createMockUserDao()
       const service = new MessageService({ messageDao: messageDao as any, userDao: userDao as any })
 
-      const result = await service.getPinnedMessages('ch-1')
+      const { messages: result } = await service.getPinnedMessages('ch-1', 'user-1', 50, 0)
       expect(result).toHaveLength(1)
       expect(result[0].isPinned).toBe(true)
     })
@@ -460,7 +422,7 @@ describe('Pin API', () => {
       const userDao = createMockUserDao()
       const service = new MessageService({ messageDao: messageDao as any, userDao: userDao as any })
 
-      const result = await service.getPinnedMessages('ch-1')
+      const { messages: result } = await service.getPinnedMessages('ch-1', 'user-1', 50, 0)
       expect(result).toEqual([])
     })
   })
@@ -606,7 +568,7 @@ describe('Member Management API', () => {
 
       await expect(
         service.updateMember('srv-1', 'user-target', 'admin-1', { role: 'owner' }),
-      ).rejects.toThrow('Only the server owner can assign the owner role')
+      ).rejects.toThrow('Use an ownership transfer to change the server owner')
     })
 
     it('should throw 403 when member tries to update roles', async () => {
@@ -652,7 +614,7 @@ describe('Channel Reorder API', () => {
       const service = createChannelService(channelDao, serverDao)
 
       const result = await service.updatePositions('srv-1', positions, 'admin-1')
-      expect(channelDao.updatePositions).toHaveBeenCalledWith(positions)
+      expect(channelDao.updatePositions).toHaveBeenCalledWith('srv-1', positions)
       expect(result).toHaveLength(3)
     })
 

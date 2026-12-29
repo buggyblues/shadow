@@ -1,0 +1,674 @@
+{
+  "noCredentials": true,
+  "offline": true,
+  "reviewedExamples": true,
+  "rows": [
+    {
+      "after": "documents",
+      "before": "documents",
+      "expected": "documents",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "documents",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "documents",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "documents",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "python",
+      "group": "original"
+    },
+    {
+      "after": "python",
+      "before": "python",
+      "expected": "python",
+      "group": "original"
+    },
+    {
+      "after": "python",
+      "before": "python",
+      "expected": "python",
+      "group": "original"
+    },
+    {
+      "after": "python",
+      "before": "python",
+      "expected": "python",
+      "group": "original"
+    },
+    {
+      "after": "development",
+      "before": "development",
+      "expected": "development",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "development",
+      "group": "original"
+    },
+    {
+      "after": "development",
+      "before": "development",
+      "expected": "development",
+      "group": "original"
+    },
+    {
+      "after": "development",
+      "before": "clarify",
+      "expected": "development",
+      "group": "original"
+    },
+    {
+      "after": "automation",
+      "before": "clarify",
+      "expected": "automation",
+      "group": "original"
+    },
+    {
+      "after": "automation",
+      "before": "clarify",
+      "expected": "automation",
+      "group": "original"
+    },
+    {
+      "after": "automation",
+      "before": "automation",
+      "expected": "automation",
+      "group": "original"
+    },
+    {
+      "after": "automation",
+      "before": "clarify",
+      "expected": "automation",
+      "group": "original"
+    },
+    {
+      "after": "desktop",
+      "before": "desktop",
+      "expected": "desktop",
+      "group": "original"
+    },
+    {
+      "after": "desktop",
+      "before": "clarify",
+      "expected": "desktop",
+      "group": "original"
+    },
+    {
+      "after": "desktop",
+      "before": "clarify",
+      "expected": "desktop",
+      "group": "original"
+    },
+    {
+      "after": "desktop",
+      "before": "clarify",
+      "expected": "desktop",
+      "group": "original"
+    },
+    {
+      "after": "media",
+      "before": "clarify",
+      "expected": "media",
+      "group": "original"
+    },
+    {
+      "after": "media",
+      "before": "clarify",
+      "expected": "media",
+      "group": "original"
+    },
+    {
+      "after": "media",
+      "before": "clarify",
+      "expected": "media",
+      "group": "original"
+    },
+    {
+      "after": "media",
+      "before": "media",
+      "expected": "media",
+      "group": "original"
+    },
+    {
+      "after": "website",
+      "before": "website",
+      "expected": "website",
+      "group": "original"
+    },
+    {
+      "after": "website",
+      "before": "website",
+      "expected": "website",
+      "group": "original"
+    },
+    {
+      "after": "website",
+      "before": "website",
+      "expected": "website",
+      "group": "original"
+    },
+    {
+      "after": "website",
+      "before": "website",
+      "expected": "website",
+      "group": "original"
+    },
+    {
+      "after": "bot",
+      "before": "clarify",
+      "expected": "bot",
+      "group": "original"
+    },
+    {
+      "after": "bot",
+      "before": "bot",
+      "expected": "bot",
+      "group": "original"
+    },
+    {
+      "after": "bot",
+      "before": "clarify",
+      "expected": "bot",
+      "group": "original"
+    },
+    {
+      "after": "bot",
+      "before": "clarify",
+      "expected": "bot",
+      "group": "original"
+    },
+    {
+      "after": "game",
+      "before": "game",
+      "expected": "game",
+      "group": "original"
+    },
+    {
+      "after": "game",
+      "before": "clarify",
+      "expected": "game",
+      "group": "original"
+    },
+    {
+      "after": "game",
+      "before": "game",
+      "expected": "game",
+      "group": "original"
+    },
+    {
+      "after": "game",
+      "before": "game",
+      "expected": "game",
+      "group": "original"
+    },
+    {
+      "after": "render",
+      "before": "clarify",
+      "expected": "render",
+      "group": "original"
+    },
+    {
+      "after": "render",
+      "before": "render",
+      "expected": "render",
+      "group": "original"
+    },
+    {
+      "after": "render",
+      "before": "clarify",
+      "expected": "render",
+      "group": "original"
+    },
+    {
+      "after": "render",
+      "before": "clarify",
+      "expected": "render",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "bot",
+      "expected": "clarify",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "original"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "original"
+    },
+    {
+      "after": "documents",
+      "before": "documents",
+      "expected": "documents",
+      "group": "extension"
+    },
+    {
+      "after": "documents",
+      "before": "documents",
+      "expected": "documents",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "documents",
+      "group": "extension"
+    },
+    {
+      "after": "python",
+      "before": "python",
+      "expected": "python",
+      "group": "extension"
+    },
+    {
+      "after": "python",
+      "before": "python",
+      "expected": "python",
+      "group": "extension"
+    },
+    {
+      "after": "python",
+      "before": "python",
+      "expected": "python",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "development",
+      "group": "extension"
+    },
+    {
+      "after": "development",
+      "before": "development",
+      "expected": "development",
+      "group": "extension"
+    },
+    {
+      "after": "development",
+      "before": "development",
+      "expected": "development",
+      "group": "extension"
+    },
+    {
+      "after": "automation",
+      "before": "automation",
+      "expected": "automation",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "automation",
+      "group": "extension"
+    },
+    {
+      "after": "automation",
+      "before": "automation",
+      "expected": "automation",
+      "group": "extension"
+    },
+    {
+      "after": "desktop",
+      "before": "clarify",
+      "expected": "desktop",
+      "group": "extension"
+    },
+    {
+      "after": "desktop",
+      "before": "clarify",
+      "expected": "desktop",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "desktop",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "media",
+      "group": "extension"
+    },
+    {
+      "after": "media",
+      "before": "media",
+      "expected": "media",
+      "group": "extension"
+    },
+    {
+      "after": "media",
+      "before": "clarify",
+      "expected": "media",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "website",
+      "group": "extension"
+    },
+    {
+      "after": "website",
+      "before": "website",
+      "expected": "website",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "website",
+      "group": "extension"
+    },
+    {
+      "after": "bot",
+      "before": "bot",
+      "expected": "bot",
+      "group": "extension"
+    },
+    {
+      "after": "bot",
+      "before": "bot",
+      "expected": "bot",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "bot",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "game",
+      "group": "extension"
+    },
+    {
+      "after": "game",
+      "before": "game",
+      "expected": "game",
+      "group": "extension"
+    },
+    {
+      "after": "game",
+      "before": "game",
+      "expected": "game",
+      "group": "extension"
+    },
+    {
+      "after": "render",
+      "before": "render",
+      "expected": "render",
+      "group": "extension"
+    },
+    {
+      "after": "render",
+      "before": "render",
+      "expected": "render",
+      "group": "extension"
+    },
+    {
+      "after": "render",
+      "before": "render",
+      "expected": "render",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "python",
+      "expected": "clarify",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "game",
+      "expected": "clarify",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "website",
+      "expected": "clarify",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "website",
+      "expected": "clarify",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "bot",
+      "expected": "clarify",
+      "group": "extension"
+    },
+    {
+      "after": "clarify",
+      "before": "clarify",
+      "expected": "clarify",
+      "group": "extension"
+    }
+  ],
+  "selectionOnly": true,
+  "sha256": {
+    "after": "509a72c2b77ff9c0613e2044725eee3498ceccb09ad62689511c178561e475fe",
+    "before": "9aa6d9214ae790993d12ee30de75cba779d22fb617fa9afc803325dd5d48bd86"
+  },
+  "synthetic": true,
+  "test": "studio-hints"
+}

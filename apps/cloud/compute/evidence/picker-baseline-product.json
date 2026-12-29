@@ -1,0 +1,606 @@
+{
+    "samplesPerMode": 12,
+    "summary": {
+        "separate": {
+            "p50Ms": 3502.6,
+            "p95Ms": 3562.9
+        },
+        "whoami": {
+            "p50Ms": 388.3,
+            "p95Ms": 1544.6
+        }
+    },
+    "records": [
+        {
+            "mode": "separate",
+            "elapsedMs": 3562.9,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "tlsMs": 1181.1,
+                    "headerMs": 1569.5,
+                    "reused": false,
+                    "bytes": 283,
+                    "totalMs": 1570.1
+                },
+                {
+                    "op": "computer.list",
+                    "headerMs": 388.7,
+                    "reused": true,
+                    "bytes": 1171,
+                    "totalMs": 389.3
+                },
+                {
+                    "op": "computer.bindings",
+                    "tlsMs": 1169,
+                    "headerMs": 1601.8,
+                    "reused": false,
+                    "bytes": 12,
+                    "totalMs": 1602
+                },
+                {
+                    "op": "computer.select",
+                    "headerMs": 388.7,
+                    "reused": true,
+                    "bytes": 109,
+                    "totalMs": 388.9
+                }
+            ]
+        },
+        {
+            "mode": "whoami",
+            "elapsedMs": 1544.6,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "tlsMs": 1159.9,
+                    "headerMs": 1544.3,
+                    "reused": false,
+                    "bytes": 283,
+                    "totalMs": 1544.5
+                }
+            ]
+        },
+        {
+            "mode": "whoami",
+            "elapsedMs": 390.8,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "headerMs": 389.8,
+                    "reused": true,
+                    "bytes": 283,
+                    "totalMs": 390.3
+                }
+            ]
+        },
+        {
+            "mode": "separate",
+            "elapsedMs": 3503.9,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "tlsMs": 1172.6,
+                    "headerMs": 1562.1,
+                    "reused": false,
+                    "bytes": 283,
+                    "totalMs": 1562.4
+                },
+                {
+                    "op": "computer.list",
+                    "headerMs": 392.7,
+                    "reused": true,
+                    "bytes": 1171,
+                    "totalMs": 393.1
+                },
+                {
+                    "op": "computer.bindings",
+                    "tlsMs": 1165.2,
+                    "headerMs": 1552.5,
+                    "reused": false,
+                    "bytes": 12,
+                    "totalMs": 1552.7
+                },
+                {
+                    "op": "computer.select",
+                    "headerMs": 387.6,
+                    "reused": true,
+                    "bytes": 109,
+                    "totalMs": 387.7
+                }
+            ]
+        },
+        {
+            "mode": "separate",
+            "elapsedMs": 3484.4,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "tlsMs": 1163.1,
+                    "headerMs": 1549.9,
+                    "reused": false,
+                    "bytes": 283,
+                    "totalMs": 1550
+                },
+                {
+                    "op": "computer.list",
+                    "headerMs": 388.9,
+                    "reused": true,
+                    "bytes": 1171,
+                    "totalMs": 389.6
+                },
+                {
+                    "op": "computer.bindings",
+                    "tlsMs": 1162,
+                    "headerMs": 1547.3,
+                    "reused": false,
+                    "bytes": 12,
+                    "totalMs": 1547.4
+                },
+                {
+                    "op": "computer.select",
+                    "headerMs": 386.1,
+                    "reused": true,
+                    "bytes": 109,
+                    "totalMs": 386.3
+                }
+            ]
+        },
+        {
+            "mode": "whoami",
+            "elapsedMs": 387.2,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "headerMs": 386.8,
+                    "reused": true,
+                    "bytes": 283,
+                    "totalMs": 387
+                }
+            ]
+        },
+        {
+            "mode": "whoami",
+            "elapsedMs": 389.7,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "headerMs": 389,
+                    "reused": true,
+                    "bytes": 283,
+                    "totalMs": 389.5
+                }
+            ]
+        },
+        {
+            "mode": "separate",
+            "elapsedMs": 3505.6,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "tlsMs": 1165.8,
+                    "headerMs": 1553.5,
+                    "reused": false,
+                    "bytes": 283,
+                    "totalMs": 1553.7
+                },
+                {
+                    "op": "computer.list",
+                    "headerMs": 393.1,
+                    "reused": true,
+                    "bytes": 1171,
+                    "totalMs": 393.9
+                },
+                {
+                    "op": "computer.bindings",
+                    "tlsMs": 1176.8,
+                    "headerMs": 1561.9,
+                    "reused": false,
+                    "bytes": 12,
+                    "totalMs": 1562.1
+                },
+                {
+                    "op": "computer.select",
+                    "headerMs": 388.5,
+                    "reused": true,
+                    "bytes": 109,
+                    "totalMs": 388.7
+                }
+            ]
+        },
+        {
+            "mode": "separate",
+            "elapsedMs": 3499.1,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "tlsMs": 1167.8,
+                    "headerMs": 1554.2,
+                    "reused": false,
+                    "bytes": 283,
+                    "totalMs": 1554.3
+                },
+                {
+                    "op": "computer.list",
+                    "headerMs": 388.6,
+                    "reused": true,
+                    "bytes": 1171,
+                    "totalMs": 388.7
+                },
+                {
+                    "op": "computer.bindings",
+                    "tlsMs": 1163.6,
+                    "headerMs": 1557.6,
+                    "reused": false,
+                    "bytes": 12,
+                    "totalMs": 1557.7
+                },
+                {
+                    "op": "computer.select",
+                    "headerMs": 386.6,
+                    "reused": true,
+                    "bytes": 109,
+                    "totalMs": 386.7
+                }
+            ]
+        },
+        {
+            "mode": "whoami",
+            "elapsedMs": 446.7,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "headerMs": 446.4,
+                    "reused": true,
+                    "bytes": 283,
+                    "totalMs": 446.6
+                }
+            ]
+        },
+        {
+            "mode": "whoami",
+            "elapsedMs": 387.1,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "headerMs": 387,
+                    "reused": true,
+                    "bytes": 283,
+                    "totalMs": 387.1
+                }
+            ]
+        },
+        {
+            "mode": "separate",
+            "elapsedMs": 3491.1,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "tlsMs": 1164.9,
+                    "headerMs": 1554.1,
+                    "reused": false,
+                    "bytes": 283,
+                    "totalMs": 1554.3
+                },
+                {
+                    "op": "computer.list",
+                    "headerMs": 391.4,
+                    "reused": true,
+                    "bytes": 1170,
+                    "totalMs": 391.5
+                },
+                {
+                    "op": "computer.bindings",
+                    "tlsMs": 1163.4,
+                    "headerMs": 1549.2,
+                    "reused": false,
+                    "bytes": 12,
+                    "totalMs": 1549.3
+                },
+                {
+                    "op": "computer.select",
+                    "headerMs": 386.3,
+                    "reused": true,
+                    "bytes": 109,
+                    "totalMs": 386.4
+                }
+            ]
+        },
+        {
+            "mode": "separate",
+            "elapsedMs": 3491.5,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "tlsMs": 1163.2,
+                    "headerMs": 1550.7,
+                    "reused": false,
+                    "bytes": 283,
+                    "totalMs": 1550.8
+                },
+                {
+                    "op": "computer.list",
+                    "headerMs": 387.4,
+                    "reused": true,
+                    "bytes": 1170,
+                    "totalMs": 387.5
+                },
+                {
+                    "op": "computer.bindings",
+                    "tlsMs": 1163.4,
+                    "headerMs": 1549.9,
+                    "reused": false,
+                    "bytes": 12,
+                    "totalMs": 1550.4
+                },
+                {
+                    "op": "computer.select",
+                    "headerMs": 389.4,
+                    "reused": true,
+                    "bytes": 109,
+                    "totalMs": 389.6
+                }
+            ]
+        },
+        {
+            "mode": "whoami",
+            "elapsedMs": 386.3,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "headerMs": 386.1,
+                    "reused": true,
+                    "bytes": 283,
+                    "totalMs": 386.2
+                }
+            ]
+        },
+        {
+            "mode": "whoami",
+            "elapsedMs": 387,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "headerMs": 386.6,
+                    "reused": true,
+                    "bytes": 283,
+                    "totalMs": 386.8
+                }
+            ]
+        },
+        {
+            "mode": "separate",
+            "elapsedMs": 3508.8,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "tlsMs": 1164.9,
+                    "headerMs": 1553.9,
+                    "reused": false,
+                    "bytes": 283,
+                    "totalMs": 1554.2
+                },
+                {
+                    "op": "computer.list",
+                    "headerMs": 392.2,
+                    "reused": true,
+                    "bytes": 1170,
+                    "totalMs": 392.6
+                },
+                {
+                    "op": "computer.bindings",
+                    "tlsMs": 1172,
+                    "headerMs": 1562.2,
+                    "reused": false,
+                    "bytes": 12,
+                    "totalMs": 1562.9
+                },
+                {
+                    "op": "computer.select",
+                    "headerMs": 388,
+                    "reused": true,
+                    "bytes": 109,
+                    "totalMs": 388.2
+                }
+            ]
+        },
+        {
+            "mode": "separate",
+            "elapsedMs": 3500.8,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "tlsMs": 1168.6,
+                    "headerMs": 1556.7,
+                    "reused": false,
+                    "bytes": 283,
+                    "totalMs": 1557
+                },
+                {
+                    "op": "computer.list",
+                    "headerMs": 391.1,
+                    "reused": true,
+                    "bytes": 1170,
+                    "totalMs": 391.4
+                },
+                {
+                    "op": "computer.bindings",
+                    "tlsMs": 1162,
+                    "headerMs": 1553.9,
+                    "reused": false,
+                    "bytes": 12,
+                    "totalMs": 1554
+                },
+                {
+                    "op": "computer.select",
+                    "headerMs": 388.9,
+                    "reused": true,
+                    "bytes": 109,
+                    "totalMs": 389
+                }
+            ]
+        },
+        {
+            "mode": "whoami",
+            "elapsedMs": 387.5,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "headerMs": 387.3,
+                    "reused": true,
+                    "bytes": 283,
+                    "totalMs": 387.4
+                }
+            ]
+        },
+        {
+            "mode": "whoami",
+            "elapsedMs": 391,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "headerMs": 390.6,
+                    "reused": true,
+                    "bytes": 283,
+                    "totalMs": 390.8
+                }
+            ]
+        },
+        {
+            "mode": "separate",
+            "elapsedMs": 3507.3,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "tlsMs": 1186.4,
+                    "headerMs": 1572.3,
+                    "reused": false,
+                    "bytes": 283,
+                    "totalMs": 1572.6
+                },
+                {
+                    "op": "computer.list",
+                    "headerMs": 388.1,
+                    "reused": true,
+                    "bytes": 1170,
+                    "totalMs": 388.3
+                },
+                {
+                    "op": "computer.bindings",
+                    "tlsMs": 1161.5,
+                    "headerMs": 1547.1,
+                    "reused": false,
+                    "bytes": 12,
+                    "totalMs": 1547.3
+                },
+                {
+                    "op": "computer.select",
+                    "headerMs": 386.4,
+                    "reused": true,
+                    "bytes": 109,
+                    "totalMs": 386.5
+                }
+            ]
+        },
+        {
+            "mode": "separate",
+            "elapsedMs": 3535.4,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "tlsMs": 1164.7,
+                    "headerMs": 1552.4,
+                    "reused": false,
+                    "bytes": 283,
+                    "totalMs": 1552.7
+                },
+                {
+                    "op": "computer.list",
+                    "headerMs": 393.1,
+                    "reused": true,
+                    "bytes": 1171,
+                    "totalMs": 393.2
+                },
+                {
+                    "op": "computer.bindings",
+                    "tlsMs": 1206.8,
+                    "headerMs": 1592.4,
+                    "reused": false,
+                    "bytes": 12,
+                    "totalMs": 1592.7
+                },
+                {
+                    "op": "computer.select",
+                    "headerMs": 388.5,
+                    "reused": true,
+                    "bytes": 109,
+                    "totalMs": 388.7
+                }
+            ]
+        },
+        {
+            "mode": "whoami",
+            "elapsedMs": 386.4,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "headerMs": 386.3,
+                    "reused": true,
+                    "bytes": 283,
+                    "totalMs": 386.3
+                }
+            ]
+        },
+        {
+            "mode": "whoami",
+            "elapsedMs": 389.1,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "headerMs": 388.6,
+                    "reused": true,
+                    "bytes": 283,
+                    "totalMs": 389
+                }
+            ]
+        },
+        {
+            "mode": "separate",
+            "elapsedMs": 3501.3,
+            "steps": [
+                {
+                    "op": "whoami",
+                    "tlsMs": 1168.4,
+                    "headerMs": 1556.1,
+                    "reused": false,
+                    "bytes": 283,
+                    "totalMs": 1556.3
+                },
+                {
+                    "op": "computer.list",
+                    "headerMs": 388.3,
+                    "reused": true,
+                    "bytes": 1171,
+                    "totalMs": 388.7
+                },
+                {
+                    "op": "computer.bindings",
+                    "tlsMs": 1163.4,
+                    "headerMs": 1552.4,
+                    "reused": false,
+                    "bytes": 12,
+                    "totalMs": 1552.6
+                },
+                {
+                    "op": "computer.select",
+                    "headerMs": 391.5,
+                    "reused": true,
+                    "bytes": 109,
+                    "totalMs": 391.5
+                }
+            ]
+        }
+    ],
+    "licensedProject": true,
+    "selected": true
+}

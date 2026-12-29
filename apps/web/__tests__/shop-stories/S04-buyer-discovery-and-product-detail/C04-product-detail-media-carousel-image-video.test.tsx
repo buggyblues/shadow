@@ -8,8 +8,9 @@ describe('S04/C04 product detail media carousel image video', () => {
   beforeEach(() => resetMocks())
   it('详情页应渲染图片媒体', async () => {
     fetchApiMock.mockImplementation((path: string) => {
-      if (String(path).includes('/reviews')) return Promise.resolve([])
-      if (String(path).includes('/products/p1'))
+      if (String(path).includes('/api/products/p1/reviews'))
+        return Promise.resolve({ items: [], nextOffset: null })
+      if (String(path).includes('/api/products/p1'))
         return Promise.resolve({
           id: 'p1',
           shopId: 's1',

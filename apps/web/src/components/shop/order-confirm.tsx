@@ -4,6 +4,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, CheckCircle2, Package, ReceiptText, Wallet, WalletCards } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { spaceProduct, checkout } from '../../lib/shop-api'
 import { fetchApi } from '../../lib/api'
 import {
   type CommerceDeliveryEntitlement,
@@ -14,12 +15,7 @@ import {
 import { showToast } from '../../lib/toast'
 import { useRechargeStore } from '../../stores/recharge.store'
 import { useShopStore } from '../../stores/shop.store'
-import type { Product, ProductMediaItem, SkuItem } from './shop-page'
 import { PriceDisplay } from './ui/currency'
-
-function createIdempotencyKey(prefix: string) {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`
-}
 
 interface OrderConfirmProps {
   serverId: string
@@ -42,11 +38,8 @@ export function OrderConfirm({ serverId, productId, skuId, quantity, onBack }: O
   } | null>(null)
 
   const { data: product } = useQuery({
-    queryKey: ['shop-product', productId],
-    queryFn: () =>
-      fetchApi<Product & { media: ProductMediaItem[]; skus: SkuItem[] }>(
-        `/api/servers/${serverId}/shop/products/${productId}`,
-      ),
+    queryKey: ['shop-product', productId, serverId],
+    queryFn: () => spaceProduct(serverId, productId),
   })
 
   const { data: wallet } = useQuery({
@@ -55,11 +48,7 @@ export function OrderConfirm({ serverId, productId, skuId, quantity, onBack }: O
   })
 
   const payMutation = useMutation({
-    mutationFn: (data: { items: Array<{ productId: string; skuId?: string; quantity: number }> }) =>
-      fetchApi<CommercePurchaseOrder>(`/api/servers/${serverId}/shop/orders`, {
-        method: 'POST',
-        body: JSON.stringify({ ...data, idempotencyKey: createIdempotencyKey('shop-order') }),
-      }),
+    mutationFn: checkout,
     onSuccess: async (res) => {
       queryClient.invalidateQueries({ queryKey: ['shop-orders', serverId] })
       queryClient.invalidateQueries({ queryKey: ['wallet'] })
@@ -101,6 +90,8 @@ export function OrderConfirm({ serverId, productId, skuId, quantity, onBack }: O
 
   const handlePay = () => {
     payMutation.mutate({
+      shopId: product.shopId,
+      expectedAmount: totalAmount,
       items: [{ productId: product.id, skuId: skuId ?? undefined, quantity }],
     })
   }

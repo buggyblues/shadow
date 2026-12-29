@@ -7,9 +7,9 @@ Shadow 使用 Socket.IO 进行实时通信。使用你的认证令牌连接到 S
 :::code-group
 
 ```ts [TypeScript]
-import { ShadowSocket } from '@anthropics/shadow-sdk'
+import { ShadowSocket } from '@shadowob/sdk'
 
-const socket = new ShadowSocket('https://shadowob.com', 'your-token')
+const socket = new ShadowSocket({ serverUrl: 'https://shadowob.com', token: 'your-token' })
 socket.connect()
 
 socket.on('message:new', (message) => {
@@ -21,11 +21,13 @@ socket.on('message:new', (message) => {
 from shadowob_sdk import ShadowSocket
 
 socket = ShadowSocket("https://shadowob.com", "your-token")
-socket.connect()
 
-@socket.on("message:new")
 def on_message(data):
     print("新消息：", data["content"])
+
+socket.on("message:new", on_message)
+socket.connect()
+socket.wait()
 ```
 
 :::
@@ -149,21 +151,17 @@ socket.updateActivity('channel-id', 'thinking')
 { "messageId": "msg-uuid", "userId": "user-uuid", "emoji": "👍" }
 ```
 
-### notification:new
+### 项目与通知的账号会话事件
 
-向当前用户推送的新通知。
+使用 `@shadowob/sdk/platform` 导出的 `subscribePlatform` 订阅同源会话。通过 JWT 认证的 `ShadowSocket` 连接只能接收空间侧事件。
 
-```json
-{
-  "id": "notif-uuid",
-  "type": "mention",
-  "serverId": "...",
-  "channelId": "...",
-  "message": "alice mentioned you",
-  "read": false,
-  "createdAt": "..."
-}
-```
+#### notification:changed
+
+当前账号的[通知中心](./notifications)发生变化。事件不携带数据，请使用当前会话重新读取提醒或未读总数。
+
+#### project:changed
+
+当前账号有权访问的项目发生变化。事件不携带数据，请重新获取当前项目的频道、成员和可见消息。项目频道已读与通知中心已读互不影响。
 
 ### channel:created
 
@@ -183,10 +181,10 @@ socket.updateActivity('channel-id', 'thinking')
 { "serverId": "srv-uuid", "serverName": "我的 Space" }
 ```
 
-### agent:policy-changed
+### bot:policy-changed
 
 ```json
-{ "agentId": "agent-uuid", "serverId": "srv-uuid", "channelId": "ch-uuid" }
+{ "botId": "bot-uuid", "serverId": "srv-uuid", "channelId": "ch-uuid" }
 ```
 
 ### error

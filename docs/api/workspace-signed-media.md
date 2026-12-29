@@ -2,7 +2,13 @@
 
 Workspace file and attachment media must be resolved through authorized endpoints. Raw `/shadow/uploads/...` paths remain blocked from direct browser access.
 
-Identity images are not part of this flow. User avatars, server icons, Buddy avatars, and other avatar-like identity images are returned by APIs as stable public image URLs such as `/api/media/avatar/...` or as their original external HTTPS URL. Space Apps and integrations should render those URLs directly and should not refresh, proxy, or persist a short-lived media URL for avatars.
+## Public avatars
+
+Upload one `file` to `POST /api/v1/business/account/avatar` with a first-party session. The TypeScript and Python methods are `uploadAvatar` and `upload_avatar`. Use a PNG, JPEG, WebP or AVIF image up to 5 MiB and 25 million pixels. The optional `kind` field must be `avatar`. The service decodes the image and publishes a re-encoded copy. Assign the returned `avatarUrl` with `PATCH /api/v1/me`. Set it to `null` to clear the profile. An uploaded public image may remain accessible after clearing the field.
+
+Both deployments accept the same avatar upload. Assign the returned public ID on the profile or Space. Profile changes authorize the upload owner or the creative service's `application_avatar_ownership_v1` thumbnail projection. Migrations 0188 and 0202 map public user and Space images to `/api/avatars/:id`. A migrated image remains readable only while its original subject references it. The public endpoint never accepts a storage key.
+
+Use `GET /api/attachments/:id/media-url?disposition=attachment` for message downloads. Fetch the URL from the JSON response before its expiration.
 
 ## Get A Signed Workspace Media URL
 

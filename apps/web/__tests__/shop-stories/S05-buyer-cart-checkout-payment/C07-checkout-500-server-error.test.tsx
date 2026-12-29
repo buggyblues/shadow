@@ -29,7 +29,7 @@ describe('S05/C07 checkout 500 server error', () => {
             unitPrice: 10,
           },
         ])
-      if (String(path).includes('/shop/orders') && options?.method === 'POST')
+      if (String(path).includes('/api/shops/s1/orders') && options?.method === 'POST')
         return Promise.reject(new Error('shop.orderError(500)'))
       return Promise.resolve({})
     })
