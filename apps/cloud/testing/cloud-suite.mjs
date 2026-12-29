@@ -122,7 +122,10 @@ try {
           ...(name === 'plugin-parity-probe-flow' ? ['--browser'] : []),
           ...(name === 'platform-hot-reload' ? ['--plugins-only'] : []),
         ],
-        name === 'project-device-worker-flow' ? { NINOID_TEST_NATIVE_TOOLS: '1' } : {},
+        {
+          ...(name === 'project-device-worker-flow' && { NINOID_TEST_NATIVE_TOOLS: '1' }),
+          ...(name === 'browser-flow' && { NINOID_TEST_INBOX: '1' }),
+        },
       )
     }
   } else throw Error('Unknown hosted test suite')

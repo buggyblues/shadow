@@ -40,10 +40,38 @@ if (process.env.NINOID_TEST_WORKSPACE_BUCKET && process.env.NINOID_S3_BUCKET) {
   process.env.SHADOW_WORKSPACE_BUCKET = process.env.NINOID_TEST_WORKSPACE_BUCKET
   process.env.SHADOW_CREATIVE_BUCKET = process.env.NINOID_S3_BUCKET
 }
-const site = await accountFixture(publicOrigin, [], schema)
+// Cold community runs use two browser sessions in one disposable schema.
+// Keep the CLI-only fixtures small, and never route other business modules here.
+const inbox =
+  process.env.NINOID_TEST_INBOX === '1' &&
+  upstream > 0 &&
+  /^cold_community_[0-9a-f]{24}$/.test(schema)
+const tables = [
+  'agents',
+  'agent_listings',
+  'rental_contracts',
+  'friendships',
+  'channels',
+  'channel_members',
+  'servers',
+  'members',
+  'messages',
+  'conversation_reads',
+  'message_submissions',
+  'attachments',
+  'reactions',
+  'threads',
+  'message_interactive_submissions',
+]
+const site = await accountFixture(publicOrigin, inbox ? tables : [], schema)
+if (inbox) {
+  // Keep search_path private while resolving the peer presence enum in directory queries.
+  await site.client`CREATE DOMAIN user_status AS public.user_status`
+  const { createAppContainer } = await import('../../src/bootstrap/services')
+  const { businessRoutes } = await import('../../src/bootstrap/business')
+  site.app.route('/api/v1/business', businessRoutes(createAppContainer(site.db)))
+}
 const handle = getRequestListener(site.app.fetch)
-// This private CLI fixture serves only the identity, notification and hosted app subset.
-// Exercise the first-party business gateway through businessFixture or the compiled API.
 const account =
   /^\/api\/v1\/(?:session|sessions(?:\/[^/]+)?|me(?:\/permissions)?|creators\/(?:[^/]+|by-handle\/[^/]+)|notification-center(?:\/read-all|\/[^/]+\/read)?)\/?$/
 server.on('request', (req, res) => {
@@ -52,6 +80,7 @@ server.on('request', (req, res) => {
     !upstream ||
     path.startsWith('/api/auth/') ||
     account.test(path) ||
+    (inbox && /^\/api\/v1\/business\/(?:friends|channels|messages)(?:\/|$)/.test(path)) ||
     /^\/api\/v1\/hosted-apps(?:\/|$)/.test(path)
   ) {
     void handle(req, res)

@@ -3,7 +3,7 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { db } from '../src/db'
 import { commerceIdempotencyKeys, commerceOffers, members, servers, users } from '../src/db/schema'
-import { businessFixture } from './fixtures/business'
+import { businessFixture, origin } from './fixtures/business'
 import { messageBucket } from './fixtures/message-bucket'
 
 describe.runIf(process.env.DATABASE_URL)(
@@ -627,3 +627,39 @@ describe.runIf(process.env.DATABASE_URL)(
     )
   },
 )
+
+// An explicitly supplied, built Hub enables the cross-repository browser check.
+// Keep the normal server suite independent of a creative checkout and Chromium.
+if (process.env.SHADOW_TEST_MARKET_BROWSER && process.env.DATABASE_URL) {
+  it('completes a file purchase in the Hub and revokes delivery on refund', async () => {
+    const { checkMarketBrowser } = await import('./fixtures/market-browser.mjs')
+    const fixture = businessFixture()
+    const cleanup = await messageBucket()
+    const ids: string[] = []
+    async function createPerson() {
+      const person = await fixture.account()
+      ids.push(person.id)
+      return person
+    }
+    try {
+      const seller = await createPerson()
+      const buyer = await createPerson()
+      await fixture.container
+        .resolve('ledgerService')
+        .credit({ userId: buyer.id, type: 'topup', amount: 800 })
+      await checkMarketBrowser(
+        process.env.SHADOW_TEST_MARKET_BROWSER,
+        fixture.app,
+        origin,
+        seller,
+        buyer,
+      )
+    } finally {
+      try {
+        if (ids.length) await db.delete(users).where(inArray(users.id, ids))
+      } finally {
+        await cleanup()
+      }
+    }
+  }, 120_000)
+}

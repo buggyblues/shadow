@@ -97,6 +97,18 @@ export JWT_SECRET="$(openssl rand -hex 32)"
 )
 ```
 
+## 社区交互回归
+
+在隔离的创作服务集成环境运行 `node apps/cloud/testing/integration.mjs --suite flow browser-flow`，会使用同一临时数据库 schema 下的两个浏览器账号，验证好友搜索、私信、分享和协作邀请。
+
+商家测试还可以接入已构建的 Hub。准备好本机测试数据库、Redis、对象存储和 Chromium 后，在 `apps/server` 里运行以下命令。目录指向 `apps/studio/hub/dist` 的绝对路径。
+
+```sh
+SHADOW_TEST_MARKET_BROWSER="$SHADOW_COMMUNITY_DIST" pnpm exec vitest run __tests__/merchant.integration.test.ts
+```
+
+浏览器只加载本地构建文件，并把接口请求交给测试进程中的账号服务。两个临时账号会完成文件商品上架、改价确认、购买与评价、下架后再次下载、退款和权限回收。省略变量时保留原有的接口测试。
+
 ## 覆盖与信任边界
 
 跨端验收按[业务接入要求](../../../docs/decisions/infrastructure-and-creative-runtime.md)分别验证两个部署入口。完整服务和账号服务挂载的路由与实时事件不同。测试夹具通过后，还需核对目标网关的实际可达性、权限拒绝和撤权行为。
