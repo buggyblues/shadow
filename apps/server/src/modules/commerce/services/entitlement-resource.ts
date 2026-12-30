@@ -6,6 +6,7 @@ export type ProductEntitlementResourceConfig = {
   renewalPeriodSeconds?: number | null
   repeatable?: boolean
   privilegeDescription?: string
+  skuFiles?: Array<{ skuCode: string; resourceId: string; privilegeDescription?: string }>
 }
 
 export type ProductWithEntitlementConfig = {
@@ -28,8 +29,20 @@ export function firstProductEntitlementConfig(product: ProductWithEntitlementCon
 export function resolveProductEntitlementResource(
   product: ProductWithEntitlementConfig,
   config = firstProductEntitlementConfig(product),
+  skuCode?: string | null,
 ) {
   if (!config) return null
+  // A code is read from the selected catalog row, never accepted from a buyer.
+  const file =
+    config.resourceType === 'shop_file' && skuCode
+      ? config.skuFiles?.find((candidate) => candidate.skuCode === skuCode)
+      : undefined
+  if (file)
+    config = {
+      ...config,
+      resourceId: file.resourceId,
+      privilegeDescription: file.privilegeDescription ?? config.privilegeDescription,
+    }
   return {
     config,
     resourceType: asNonEmptyString(config.resourceType, 'service'),

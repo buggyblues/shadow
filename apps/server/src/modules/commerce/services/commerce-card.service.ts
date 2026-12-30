@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { implicitSku, selectSku } from '../sku-selection'
-import type { ChannelDao } from '../../messaging/data/channel.dao'
-import type { ServerDao } from '../../community/data/server.dao'
 import { apiError } from '../../../lib/api-error'
+import type { ServerDao } from '../../community/data/server.dao'
+import type { ChannelDao } from '../../messaging/data/channel.dao'
+import { implicitSku, selectSku } from '../sku-selection'
 import type { CommerceOfferService } from './commerce-offer.service'
 import { resolveProductEntitlementResource } from './entitlement-resource'
 
@@ -184,10 +184,7 @@ export class CommerceCardService {
       ? selectSku(product.skus, product.basePrice, skuId)
       : implicitSku(product.skus, product.basePrice)
     if (sku && sku.stock <= 0) throw apiError('SKU_NOT_AVAILABLE', 400)
-    const config = Array.isArray(product.entitlementConfig)
-      ? product.entitlementConfig[0]
-      : product.entitlementConfig
-    const resource = resolveProductEntitlementResource(product)
+    const resource = resolveProductEntitlementResource(product, undefined, sku?.skuCode)
     const imageUrl = sku?.imageUrl ?? product.media?.[0]?.url ?? null
 
     return {
@@ -205,12 +202,13 @@ export class CommerceCardService {
         summary: product.summary,
         imageUrl,
         shopName: shop.name,
-        deliveryPromise: config?.privilegeDescription ?? product.summary ?? null,
+        deliveryPromise: resource?.config.privilegeDescription ?? product.summary ?? null,
         price: offer.priceOverride ?? sku?.price ?? product.basePrice,
         currency: offer.currency ?? product.currency,
         productType: product.type,
         billingMode: product.billingMode,
-        durationSeconds: config?.durationSeconds ?? config?.renewalPeriodSeconds ?? null,
+        durationSeconds:
+          resource?.config.durationSeconds ?? resource?.config.renewalPeriodSeconds ?? null,
         resourceType: resource?.resourceType,
         resourceId: resource?.resourceId,
         capability: resource?.capability,

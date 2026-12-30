@@ -1,16 +1,17 @@
 import { zValidator } from '@hono/zod-validator'
-import { z } from 'zod'
-import { commandKey } from '../../lib/economy-input'
-import type { AppContainer } from '../../bootstrap/services'
-import { messageOffer } from './services/commerce-card.service'
-import { UUID_RE, errorResponse } from './shared'
 import type { Hono } from 'hono'
+import { z } from 'zod'
+import type { AppContainer } from '../../bootstrap/services'
+import { commandKey } from '../../lib/economy-input'
+import { messageOffer } from './services/commerce-card.service'
+import { errorResponse, UUID_RE } from './shared'
 
 const purchaseProductSchema = z
   .object({
     autoRenew: z.boolean().optional(),
     expectedAmount: z.number().int().positive().max(2147483647),
     skuId: z.string().uuid().optional(),
+    expectedFileId: z.string().uuid().optional(),
     idempotencyKey: commandKey,
   })
   .strict()
@@ -41,6 +42,7 @@ export function registerShopCheckout(h: Hono, container: AppContainer) {
           skuId: input.skuId,
           autoRenew: input.autoRenew,
           expectedAmount: input.expectedAmount,
+          expectedFileId: input.expectedFileId,
           idempotencyKey: input.idempotencyKey,
           destination,
           actor: c.get('actor'),
@@ -88,6 +90,7 @@ export function registerShopCheckout(h: Hono, container: AppContainer) {
           skuId: input.skuId,
           autoRenew: input.autoRenew,
           expectedAmount: input.expectedAmount,
+          expectedFileId: input.expectedFileId,
           idempotencyKey: input.idempotencyKey,
           actor: c.get('actor'),
         }),
@@ -126,6 +129,7 @@ export function registerShopCheckout(h: Hono, container: AppContainer) {
           messageCard: { messageId, cardId },
           autoRenew: input.autoRenew,
           expectedAmount: input.expectedAmount,
+          expectedFileId: input.expectedFileId,
           idempotencyKey: input.idempotencyKey,
           destination: { kind: 'channel', id: message.channelId },
           actor: c.get('actor'),

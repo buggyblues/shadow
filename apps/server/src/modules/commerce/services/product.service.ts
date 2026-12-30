@@ -1,17 +1,12 @@
 import { apiError } from '../../../lib/api-error'
-import type { ProductDao, ProductMediaDao, SkuDao } from '../data/product.dao'
+import type {
+  EntitlementConfigInput,
+  ProductDao,
+  ProductMediaDao,
+  SkuDao,
+} from '../data/product.dao'
 
-type EntitlementConfig = {
-  resourceType?: string
-  resourceId?: string
-  capability?: string
-  durationSeconds?: number | null
-  renewalPeriodSeconds?: number | null
-  repeatable?: boolean
-  privilegeDescription?: string
-}
-
-export type EntitlementConfigInput = EntitlementConfig | EntitlementConfig[]
+export type { EntitlementConfigInput } from '../data/product.dao'
 
 type DesktopPetPackProductInput = {
   type?: 'physical' | 'entitlement' | string | null

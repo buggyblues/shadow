@@ -625,6 +625,142 @@ describe.runIf(process.env.DATABASE_URL)(
         }
       },
     )
+    it.runIf(process.env.SHADOW_TEST_OBJECT_STORE === '1')(
+      'quotes and delivers the file of the selected SKU in direct and basket purchases',
+      async () => {
+        const dispose = await messageBucket()
+        try {
+          const files = '/shops/' + shop + '/files'
+          const upload = async (text: string) => {
+            const data = new FormData()
+            data.set('message', JSON.stringify({ idempotencyKey: randomUUID() }))
+            data.set('file', new File([text], text + '.txt'))
+            return (await json(seller.request(files, 'POST', data), 201)).id as string
+          }
+          const base = await upload('base')
+          const full = await upload('full')
+          const replacement = await upload('new')
+          const config = (resourceId: string, skuCode = 'extra') => ({
+            resourceType: 'shop_file',
+            resourceId: base,
+            capability: 'download',
+            repeatable: false,
+            skuFiles: [{ skuCode, resourceId, privilegeDescription: 'Bonus animation frames' }],
+          })
+          const skus = [
+            { price: 120, stock: 2, specValues: ['Basic'] },
+            { price: 198, stock: 2, specValues: ['Deluxe'], skuCode: 'extra' },
+          ]
+          const listing = {
+            ...draft(),
+            basePrice: 120,
+            status: 'active',
+            specNames: ['Edition'],
+            skus,
+            entitlementConfig: config(full),
+            globalPublic: true,
+          }
+          await json(seller.request('/me/shop', 'POST', { visibility: 'public' }))
+          const save = (fields: Record<string, unknown>, status: number) =>
+            json(
+              seller.request(catalog(), 'POST', {
+                ...listing,
+                ...fields,
+                idempotencyKey: randomUUID(),
+              }),
+              status,
+            )
+          await save({ entitlementConfig: config(full, 'absent') }, 400)
+          await save({ skus: skus.map((s) => ({ ...s, skuCode: 'extra' })) }, 400)
+          await save({ entitlementConfig: config(randomUUID()) }, 403)
+          const other = await json(peer.request('/me/shop'))
+          await json(peer.request('/shops/' + other.id + '/products', 'POST', listing), 403)
+          const entry = await save({}, 201)
+          await json(seller.request(files + '/' + full, 'DELETE'), 409)
+          const fresh = await product(entry.id)
+          const edition = (price: number) =>
+            fresh.skus.find((s: { price: number }) => s.price === price).id as string
+          const quote = (price: number) =>
+            json(
+              buyer.request(
+                '/commerce/offers/' +
+                  entry.defaultOfferId +
+                  '/checkout-preview?skuId=' +
+                  edition(price),
+              ),
+            )
+          expect((await quote(120)).entitlement.resourceId).toBe(base)
+          expect((await quote(198)).entitlement.resourceId).toBe(full)
+          const target = catalog() + '/' + entry.id + '/purchase'
+          const expected = {
+            skuId: edition(198),
+            expectedAmount: 198,
+            expectedFileId: full,
+            idempotencyKey: randomUUID(),
+          }
+          const before = await wallet(buyer)
+          await json(buyer.request(target, 'POST', { ...expected, expectedFileId: base }), 409)
+          await json(buyer.request(target, 'POST', { ...expected, expectedAmount: 120 }), 409)
+          expect(await wallet(buyer)).toBe(before)
+          const sale = await json(buyer.request(target, 'POST', expected), 201)
+          expect(sale.entitlement.resourceId).toBe(full)
+          expect(await wallet(buyer)).toBe(before - 198)
+          const path = '/entitlements/' + sale.entitlement.id + '/download'
+          expect(await (await buyer.request(path)).text()).toBe('full')
+          await json(peer.request(path), 404)
+          await update(entry.id, { entitlementConfig: config(replacement) })
+          expect((await quote(198)).entitlement.resourceId).toBe(replacement)
+          expect((await json(buyer.request(target, 'POST', expected), 201)).order.id).toBe(
+            sale.order.id,
+          )
+          expect(await (await buyer.request(path)).text()).toBe('full')
+          const balance = await wallet(peer)
+          await json(
+            peer.request(target, 'POST', { ...expected, idempotencyKey: randomUUID() }),
+            409,
+          )
+          expect(await wallet(peer)).toBe(balance)
+          const storeOrders = '/shops/' + shop + '/orders'
+          const basket = await json(
+            peer.request(storeOrders, 'POST', {
+              items: [{ productId: entry.id, skuId: edition(198), quantity: 1 }],
+              expectedAmount: 198,
+              idempotencyKey: randomUUID(),
+            }),
+            201,
+          )
+          const owned = await json(peer.request('/entitlements'))
+          const right = owned.find((r: { orderId: string }) => r.orderId === basket.id)
+          expect(right.resourceId).toBe(replacement)
+          const otherPath = '/entitlements/' + right.id + '/download'
+          expect(await (await peer.request(otherPath)).text()).toBe('new')
+          await json(
+            seller.request(storeOrders + '/' + sale.order.id + '/status', 'PUT', {
+              status: 'refunded',
+            }),
+          )
+          await json(buyer.request(path), 403)
+          expect(await wallet(buyer)).toBe(before)
+          expect(await (await peer.request(otherPath)).text()).toBe('new')
+          const basic = await json(
+            buyer.request(target, 'POST', {
+              skuId: edition(120),
+              expectedFileId: base,
+              expectedAmount: 120,
+              idempotencyKey: randomUUID(),
+            }),
+            201,
+          )
+          expect(
+            await (
+              await buyer.request('/entitlements/' + basic.entitlement.id + '/download')
+            ).text(),
+          ).toBe('base')
+        } finally {
+          await dispose()
+        }
+      },
+    )
   },
 )
 

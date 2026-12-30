@@ -1,8 +1,3 @@
-import { requireEconomyActivity } from '../../security/economy-account'
-import type { CommunityAssetService } from '../community/services/community-asset.service'
-import { basketDeliveries, enqueueDeliveries, checkBasketOffers } from './order-deliveries'
-import type { DeliveryPolicyService } from './services/delivery-policy.service'
-import { selectSku } from './sku-selection'
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { nanoid } from 'nanoid'
 import type { Database } from '../../db'
@@ -18,19 +13,24 @@ import {
 } from '../../db/schema'
 import { apiError } from '../../lib/api-error'
 import type { Actor } from '../../security/actor'
+import { requireEconomyActivity } from '../../security/economy-account'
 import type { EconomyAuditService } from '../billing/services/economy-audit.service'
 import type { EconomyIdempotencyService } from '../billing/services/economy-idempotency.service'
 import type { EconomyPolicyService } from '../billing/services/economy-policy.service'
+import type { LedgerService } from '../billing/services/ledger.service'
+import type { SettlementService } from '../billing/services/settlement.service'
+import type { CommunityAssetService } from '../community/services/community-asset.service'
+import { preventsRepurchase, requireGrantIssuer } from './grant-policy'
+import { sellerForShop } from './merchant-policy'
+import { basketDeliveries, checkBasketOffers, enqueueDeliveries } from './order-deliveries'
+import { reserveOrderFunds, settleCartOrder } from './order-funds'
+import type { DeliveryPolicyService } from './services/delivery-policy.service'
 import {
   productAllowsRepeatPurchase,
   resolveProductEntitlementResource,
 } from './services/entitlement-resource'
-import type { LedgerService } from '../billing/services/ledger.service'
-import type { SettlementService } from '../billing/services/settlement.service'
 import type { ShopScopeService } from './services/shop-scope.service'
-import { requireGrantIssuer, preventsRepurchase } from './grant-policy'
-import { sellerForShop } from './merchant-policy'
-import { reserveOrderFunds, settleCartOrder } from './order-funds'
+import { selectSku } from './sku-selection'
 
 export type CartPurchase = { productId: string; skuId?: string | null; quantity: number }
 export type ShippingAddress = NonNullable<(typeof orders.$inferSelect)['shippingAddress']>
@@ -184,6 +184,7 @@ export async function cartOrder(
           let price = product.basePrice
           let imageUrl = media.find((m) => m.productId === product.id)?.url
           let specs: string[] = []
+          let skuCode: string | null = null
           if (item.skuId) {
             const [sku] = await tx
               .update(skus)
@@ -200,6 +201,7 @@ export async function cartOrder(
             if (!sku) throw apiError('INSUFFICIENT_STOCK')
             price = sku.price
             specs = sku.specValues ?? []
+            skuCode = sku.skuCode
             imageUrl = sku.imageUrl ?? imageUrl
           }
           if (!Number.isSafeInteger(price) || price < 0) throw apiError('CHECKOUT_PRICE_INVALID')
@@ -220,7 +222,7 @@ export async function cartOrder(
               : [product.entitlementConfig]
             if (!configs.length) throw apiError('ENTITLEMENT_PRODUCT_CONFIG_MISSING')
             for (const config of configs) {
-              const resource = resolveProductEntitlementResource(product, config)
+              const resource = resolveProductEntitlementResource(product, config, skuCode)
               if (!resource || !config) throw apiError('ENTITLEMENT_PRODUCT_CONFIG_MISSING')
               await requireGrantIssuer(tx, shopId, resource)
               if (resource.resourceType === 'service') instant = false

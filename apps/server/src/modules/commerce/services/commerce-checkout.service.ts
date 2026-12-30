@@ -64,10 +64,7 @@ export class CommerceCheckoutService {
       isActiveWindow(offer) &&
       !skuRequired &&
       (!sku || sku.stock > 0)
-    const resource = resolveProductEntitlementResource(product)
-    const config = Array.isArray(product.entitlementConfig)
-      ? product.entitlementConfig[0]
-      : product.entitlementConfig
+    const resource = resolveProductEntitlementResource(product, undefined, sku?.skuCode)
     const deliverables = await this.deps.commerceOfferService.listDeliverablesForOffer(offer.id)
     await this.deps.deliveryPolicyService.preview(shop.id, resource, deliverables)
     const paidFileDeliverable = deliverables.find(
@@ -143,7 +140,8 @@ export class CommerceCheckoutService {
         billingMode: product.billingMode,
         price,
         currency: offer.currency ?? product.currency,
-        durationSeconds: config?.durationSeconds ?? config?.renewalPeriodSeconds ?? null,
+        durationSeconds:
+          resource?.config.durationSeconds ?? resource?.config.renewalPeriodSeconds ?? null,
       },
       entitlement: resource
         ? {

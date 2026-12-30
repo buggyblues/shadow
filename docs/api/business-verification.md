@@ -80,3 +80,9 @@
 Use the shop manager session to send a multipart upload to `POST /shops/{shopId}/files` under the business API. The `message` part contains a fresh `idempotencyKey`. The `file` part is a single nonempty file up to 64 MiB. Keep that key for retries of the same upload. Storage is private and counts against the uploader's quota. Only the public cover belongs in product media.
 
 Set the product type to `entitlement`, with `resourceType` set to `shop_file`, `resourceId` set to the returned ID and `capability` set to `download`. Publish the shop and set `globalPublic` on the active product for discovery. Test with a second account and the price from checkout preview. The buyer downloads via `GET /entitlements/{entitlementId}/download`. Changing the product to a new upload keeps older purchases on the original file. Revoked and expired purchases cannot download. Unreferenced files may be deleted by the uploader via `DELETE /shops/{shopId}/files/{fileId}`.
+
+### File editions
+
+For a single `shop_file` grant, use `entitlementConfig.skuFiles` to override the download for selected variants. Each entry supplies a unique `skuCode` matching one active SKU, the `resourceId` of a complete delivery upload from this store and an optional `privilegeDescription`. Other variants use the default file. An override is not an additional entitlement. A non-repeatable product still permits one active purchase.
+
+Preview with the selected `skuId`, then send that SKU, `expectedAmount` and the quoted `entitlement.resourceId` as `expectedFileId` when purchasing. A changed file returns HTTP 409 before a debit, even at the same price. Refresh and confirm the new terms. Direct, offer, message-card and basket checkouts resolve the SKU on the server. Completed orders retain the exact file they purchased.

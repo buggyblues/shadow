@@ -331,7 +331,7 @@ TypeScript、浏览器和 Python 均使用 `client.business`。按路径顺序�
 - `SendMessage` 含 `content string`、`replyToId id?`、`clientId id?`、`metadata OutgoingMetadata?`
 - `Voice` 含 `clientId string?`、`muted boolean?`、`deafened boolean?`
 - `Redeem` 含 `code string`
-- `Buy` 含 `idempotencyKey key`、`skuId id?`、`autoRenew boolean?`、`expectedAmount integer`、`destinationKind string?`、`destinationId id?`
+- `Buy` 含 `idempotencyKey key`、`skuId id?`、`expectedFileId id?`、`autoRenew boolean?`、`expectedAmount integer`、`destinationKind string?`、`destinationId id?`
 - `Reason` 含 `reason string?`
 - `Recharge` 含 `tier string`、`customAmount integer?`、`currency string?`、`idempotencyKey key`
 - `Confirm` 含 `paymentIntentId string`
@@ -636,7 +636,7 @@ TypeScript、浏览器和 Python 均使用 `client.business`。按路径顺序�
 - `OwnedRentalListings` 含 `items OwnedRentalListing[]`、`nextOffset integer?`
 - `OutgoingMetadata` 含 `cards OfferCardInput[]`
 - `OfferCardInput` 含 `kind string`、`offerId id`、`skuId id?`
-- `BuyMessageCard` 含 `idempotencyKey key`、`skuId id?`、`autoRenew boolean?`、`expectedAmount integer`
+- `BuyMessageCard` 含 `idempotencyKey key`、`skuId id?`、`expectedFileId id?`、`autoRenew boolean?`、`expectedAmount integer`
 - `RefundProgress` 含 `id id`、`entitlementId id`、`status string`、`refundAmount integer?`、`createdAt string?`、`decidedAt string?`
 - `RefundProgressPage` 含 `items RefundProgress[]`、`nextOffset integer?`
 - `CardChoice` 含 `kind string`、`offerId id`、`productId id`、`shopId id`、`shopScope CardScope`、`skuId id?`、`snapshot CardSnapshot`、`purchase CardPurchase`

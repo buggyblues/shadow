@@ -2,16 +2,7 @@ import { and, count, desc, eq, ilike, inArray, notInArray, or, sql } from 'drizz
 import type { Database, DatabaseTransaction } from '../../../db'
 import { productMedia, products, skus } from '../../../db/schema'
 
-type EntitlementConfig = {
-  resourceType?: string
-  resourceId?: string
-  capability?: string
-  durationSeconds?: number | null
-  renewalPeriodSeconds?: number | null
-  privilegeDescription?: string
-}
-
-type EntitlementConfigInput = EntitlementConfig | EntitlementConfig[]
+export type EntitlementConfigInput = NonNullable<typeof products.$inferInsert.entitlementConfig>
 
 export class ProductDao {
   constructor(private deps: { db: Database | DatabaseTransaction }) {}

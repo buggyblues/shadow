@@ -8,7 +8,7 @@ import type { EconomyAuditService } from '../../billing/services/economy-audit.s
 import type { EconomyIdempotencyService } from '../../billing/services/economy-idempotency.service'
 import { ProductDao, ProductMediaDao, SkuDao } from '../data/product.dao'
 import { syncDefaultOffer } from '../default-offer'
-import { requireGrantIssuer } from '../grant-policy'
+import { requireGrantIssuer, requireShopFiles } from '../grant-policy'
 import { lockMerchant } from '../merchant-policy'
 import { requireShopImages } from '../shop-images'
 import type { createProductSchema, updateProductSchema } from '../validation/shop.schema'
@@ -29,6 +29,22 @@ function catalog(tx: DatabaseTransaction) {
 
 async function validateListing(tx: DatabaseTransaction, product: Detail) {
   await requireShopImages(tx, product.shopId, product.media)
+  const delivery = product.entitlementConfig
+  if (delivery && !Array.isArray(delivery) && delivery.skuFiles) {
+    if (product.type !== 'entitlement' || delivery.resourceType !== 'shop_file')
+      throw apiError('PRODUCT_SKU_SPEC_MISMATCH', 400)
+    const counts = new Map<string, number>()
+    for (const { skuCode, isActive } of product.skus) {
+      if (isActive && skuCode) counts.set(skuCode, (counts.get(skuCode) ?? 0) + 1)
+    }
+    if (delivery.skuFiles.some((file) => counts.get(file.skuCode) !== 1))
+      throw apiError('PRODUCT_SKU_SPEC_MISMATCH', 400)
+    await requireShopFiles(
+      tx,
+      product.shopId,
+      delivery.skuFiles.map((file) => file.resourceId),
+    )
+  }
   if (product.status === 'archived') return
   if (product.categoryId) {
     const [category] = await tx

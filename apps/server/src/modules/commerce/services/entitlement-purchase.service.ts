@@ -78,6 +78,7 @@ export class EntitlementPurchaseService {
     productId: string
     destination?: { kind: 'channel'; id: string }
     skuId?: string
+    expectedFileId?: string
     autoRenew?: boolean
     expectedAmount: number
     idempotencyKey: string
@@ -91,6 +92,7 @@ export class EntitlementPurchaseService {
       offerId: offer.id,
       destination: input.destination,
       skuId: input.skuId,
+      expectedFileId: input.expectedFileId,
       autoRenew: input.autoRenew,
       expectedAmount: input.expectedAmount,
       idempotencyKey: input.idempotencyKey,
@@ -103,6 +105,7 @@ export class EntitlementPurchaseService {
     offerId: string
     messageCard?: { messageId: string; cardId: string }
     skuId?: string
+    expectedFileId?: string
     autoRenew?: boolean
     expectedAmount: number
     idempotencyKey: string
@@ -144,6 +147,7 @@ export class EntitlementPurchaseService {
           input.destination?.id,
           input.autoRenew ?? false,
           input.expectedAmount,
+          ...(input.expectedFileId ? [{ expectedFileId: input.expectedFileId }] : []),
           ...(input.messageCard ? [input.messageCard.messageId, input.messageCard.cardId] : []),
         ]),
       )
@@ -253,10 +257,16 @@ export class EntitlementPurchaseService {
           ].includes(tag),
         ) ?? null)
     const desktopPetPack = productDesktopPetPackMetadata(product)
-    const entitlementResource = resolveProductEntitlementResource(product)
+    const entitlementResource = resolveProductEntitlementResource(product, undefined, sku?.skuCode)
     if (!entitlementResource) {
       throw apiError('ENTITLEMENT_PRODUCT_CONFIG_MISSING', 400)
     }
+    if (
+      input.expectedFileId !== undefined &&
+      (entitlementResource.resourceType !== 'shop_file' ||
+        input.expectedFileId !== entitlementResource.resourceId)
+    )
+      throw apiError('PRODUCT_CHANGED', 409)
     const grantsInstantly = entitlementResource.resourceType !== 'service'
     const { config } = entitlementResource
     const durationSeconds = config.durationSeconds ?? config.renewalPeriodSeconds ?? null
@@ -321,6 +331,7 @@ export class EntitlementPurchaseService {
         {
           product,
           shop,
+          skuCode: sku?.skuCode,
         },
         tx,
       )
@@ -380,6 +391,7 @@ export class EntitlementPurchaseService {
               eq(skus.productId, product.id),
               eq(skus.isActive, true),
               eq(skus.price, sku.price),
+              sql`${skus.skuCode} is not distinct from ${sku.skuCode}`,
               sql`${skus.stock} >= 1`,
             ),
           )

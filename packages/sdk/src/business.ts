@@ -420,6 +420,7 @@ export interface BusinessRedeem {
 export interface BusinessBuy {
   idempotencyKey: string
   skuId?: string
+  expectedFileId?: string
   autoRenew?: boolean
   expectedAmount: number
   destinationKind?: string
@@ -3000,6 +3001,7 @@ export interface BusinessOfferCardInput {
 export interface BusinessBuyMessageCard {
   idempotencyKey: string
   skuId?: string
+  expectedFileId?: string
   autoRenew?: boolean
   expectedAmount: number
 }

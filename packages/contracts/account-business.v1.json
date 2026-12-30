@@ -360,6 +360,7 @@
     "Buy": {
       "idempotencyKey": "key",
       "skuId": "id?",
+      "expectedFileId": "id?",
       "autoRenew": "boolean?",
       "expectedAmount": "integer",
       "destinationKind": "string?",
@@ -2635,6 +2636,7 @@
     "BuyMessageCard": {
       "idempotencyKey": "key",
       "skuId": "id?",
+      "expectedFileId": "id?",
       "autoRenew": "boolean?",
       "expectedAmount": "integer"
     },

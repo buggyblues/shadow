@@ -431,6 +431,7 @@ class BusinessBuyRequired(TypedDict):
 
 class BusinessBuy(BusinessBuyRequired, total=False):
     skuId: str
+    expectedFileId: str
     autoRenew: bool
     destinationKind: str
     destinationId: str
@@ -3012,6 +3013,7 @@ class BusinessBuyMessageCardRequired(TypedDict):
 
 class BusinessBuyMessageCard(BusinessBuyMessageCardRequired, total=False):
     skuId: str
+    expectedFileId: str
     autoRenew: bool
 
 class BusinessRefundProgressRequired(TypedDict):

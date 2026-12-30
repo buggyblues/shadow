@@ -151,6 +151,47 @@ export async function checkMarketBrowser(dist, app, origin, seller, buyer) {
     assert.equal((await (await buyer.request('/wallet')).json()).balance, 800)
     const revoked = await buyer.request('/entitlements/' + grant.id + '/download')
     assert.equal(revoked.status, 403)
+
+    const pack = '海岛模板-' + randomUUID().slice(0, 10)
+    const extra = {
+      name: '完整素材版.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from(randomUUID()),
+    }
+    await owner.goto(origin + '/community/?tab=market')
+    await owner.locator('.market-toolbar').getByText('我的店铺').click()
+    await button(owner.locator('.market-shop'), '发布商品').click()
+    await field('商品名称').fill(pack)
+    await field('价格（虾币）').fill('120')
+    await field('选择文件').setInputFiles(file)
+    await button(edit, '添加规格').click()
+    await button(edit, '添加规格').click()
+    const options = edit.locator('.market-option')
+    await options.first().getByLabel('规格', { exact: true }).fill('基础版')
+    const deluxe = options.last()
+    await deluxe.getByLabel('规格', { exact: true }).fill('完整素材版')
+    await deluxe.getByLabel('价格（虾币）', { exact: true }).fill('198')
+    await deluxe.getByRole('switch').check()
+    await expect(button(edit, '上架')).toBeDisabled()
+    await deluxe.getByLabel('选择文件', { exact: true }).setInputFiles(extra)
+    await deluxe.getByLabel('此规格包含').fill('额外 32 组动画素材')
+    await button(edit, '上架').click()
+    await expect(owner.locator('.market-inventory')).toContainText(pack)
+    await reader.goto(origin + '/community/?tab=market')
+    await search.fill(pack)
+    await search.press('Enter')
+    await reader.locator('.market-listing').filter({ hasText: pack }).click()
+    await expect(button(reader, '基础版')).toHaveAttribute('aria-pressed', 'true')
+    await expect(reader.locator('.purchase-bar')).toContainText('120')
+    await button(reader, '完整素材版').click()
+    await expect(reader.locator('.product-info')).toContainText('额外 32 组动画素材')
+    await expect(reader.locator('.purchase-bar')).toContainText('198')
+    await button(reader, '立即购买').click()
+    await expect(receipt).toContainText('完整素材版')
+    await expect(receipt).toContainText('602')
+    await pay.click()
+    await download(reader, extra)
+    assert.equal((await (await buyer.request('/wallet')).json()).balance, 602)
   } finally {
     await browser.close()
   }

@@ -251,6 +251,8 @@ export const products = pgTable(
           renewalPeriodSeconds?: number | null
           /** Whether a buyer can purchase this entitlement repeatedly while active. */
           repeatable?: boolean
+          /** One optional replacement package per merchant SKU, resolved before checkout. */
+          skuFiles?: Array<{ skuCode: string; resourceId: string; privilegeDescription?: string }>
           /** Human-readable description of the privilege */
           privilegeDescription?: string
         }

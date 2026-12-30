@@ -1,7 +1,7 @@
-import { grantStatus, requireGrantIssuer } from '../grant-policy'
-import type { EntitlementDao } from '../data/entitlement.dao'
 import type { entitlements, products, shops } from '../../../db/schema'
 import { apiError } from '../../../lib/api-error'
+import type { EntitlementDao } from '../data/entitlement.dao'
+import { grantStatus, requireGrantIssuer } from '../grant-policy'
 import { resolveProductEntitlementResource } from './entitlement-resource'
 
 type EntitlementRecord = typeof entitlements.$inferSelect
@@ -28,10 +28,10 @@ export class EntitlementProvisionerService {
   ) {}
 
   async validateProductConfig(
-    input: { product: ProductRecord; shop: ShopRecord },
+    input: { product: ProductRecord; shop: ShopRecord; skuCode?: string | null },
     tx: Parameters<typeof requireGrantIssuer>[0],
   ) {
-    const resource = resolveProductEntitlementResource(input.product)
+    const resource = resolveProductEntitlementResource(input.product, undefined, input.skuCode)
     if (!resource) {
       throw apiError('ENTITLEMENT_PRODUCT_CONFIG_MISSING', 400)
     }

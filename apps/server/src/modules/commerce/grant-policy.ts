@@ -62,25 +62,30 @@ function issuerOwnsResource(shop: Value, kind: Value, resource: Value) {
   else true end`
 }
 
+export async function requireShopFiles(tx: Tx, shopId: string, ids: string[]) {
+  const files = [...new Set(ids)]
+  const locked = await tx
+    .select({ id: shopFiles.id })
+    .from(shopFiles)
+    .where(
+      and(
+        eq(shopFiles.shopId, shopId),
+        eq(shopFiles.purpose, 'delivery'),
+        inArray(sql<string>`${shopFiles.id}::text`, files),
+      ),
+    )
+    .orderBy(shopFiles.id)
+    .for('share')
+  if (locked.length !== files.length) throw apiError('ENTITLEMENT_ISSUER_FORBIDDEN', 403)
+}
+
 export async function requireGrantIssuer(
   tx: Tx,
   shopId: string,
   resource: { resourceId: string; resourceType: string },
 ) {
   if (resource.resourceType === 'shop_file') {
-    const [row] = await tx
-      .select({ id: shopFiles.id })
-      .from(shopFiles)
-      .where(
-        and(
-          eq(shopFiles.shopId, shopId),
-          eq(shopFiles.purpose, 'delivery'),
-          sql`${shopFiles.id}::text = ${resource.resourceId}`,
-        ),
-      )
-      .for('share')
-    if (!row) throw apiError('ENTITLEMENT_ISSUER_FORBIDDEN', 403)
-    return
+    return requireShopFiles(tx, shopId, [resource.resourceId])
   }
   if (!['workspace_file', 'external_app'].includes(resource.resourceType)) return
   if (resource.resourceType === 'workspace_file') {

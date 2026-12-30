@@ -154,8 +154,13 @@ export function registerShopFiles(h: Hono, container: AppContainer) {
         .limit(1)
       if (image) throw apiError('SHOP_FILE_IN_USE', 409)
       const ref = JSON.stringify({ resourceType: 'shop_file', resourceId: fileId })
+      const option = JSON.stringify({
+        resourceType: 'shop_file',
+        skuFiles: [{ resourceId: fileId }],
+      })
       const [used] = await tx.execute(sql`SELECT 1 FROM ${products} WHERE shop_id=${shopId}
-        AND (entitlement_config @> ${ref}::jsonb OR entitlement_config @> jsonb_build_array(${ref}::jsonb))
+        AND (entitlement_config @> ${ref}::jsonb OR entitlement_config @> jsonb_build_array(${ref}::jsonb)
+          OR entitlement_config @> ${option}::jsonb)
         UNION ALL SELECT 1 FROM ${entitlements} WHERE shop_id=${shopId}
           AND resource_type='shop_file' AND resource_id=${fileId} LIMIT 1`)
       if (used) throw apiError('SHOP_FILE_IN_USE', 409)

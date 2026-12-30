@@ -52,7 +52,27 @@ export const entitlementConfigSchema = z
     renewalPeriodSeconds: z.number().int().positive().max(315576000).nullable().optional(),
     repeatable: z.boolean().optional(),
     privilegeDescription: z.string().max(500).optional(),
+    skuFiles: z
+      .array(
+        z
+          .object({
+            skuCode: z.string().min(1).max(100),
+            resourceId: z.string().uuid(),
+            privilegeDescription: z.string().trim().max(500).optional(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(250)
+      .optional(),
   })
+  .refine(
+    (value) =>
+      !value.skuFiles ||
+      (value.resourceType === 'shop_file' &&
+        new Set(value.skuFiles.map((file) => file.skuCode)).size === value.skuFiles.length),
+    'File options require distinct SKU codes and a shop file',
+  )
   .refine(
     (value) =>
       value.resourceType !== 'shop_file' ||
@@ -62,7 +82,11 @@ export const entitlementConfigSchema = z
 
 const entitlementConfigListSchema = z.union([
   entitlementConfigSchema,
-  z.array(entitlementConfigSchema).min(1).max(24),
+  z
+    .array(entitlementConfigSchema)
+    .min(1)
+    .max(24)
+    .refine((configs) => !configs.some((config) => config.skuFiles)),
 ])
 
 const productFields = z.object({
