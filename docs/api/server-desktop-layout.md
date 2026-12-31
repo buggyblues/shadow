@@ -53,15 +53,6 @@ Request and response body:
       "title": "Workspace",
       "x": 24,
       "y": 56
-    },
-    {
-      "id": "buddy-inbox:550e8400-e29b-41d4-a716-446655440001",
-      "kind": "buddy-inbox",
-      "agentId": "550e8400-e29b-41d4-a716-446655440001",
-      "channelId": "550e8400-e29b-41d4-a716-446655440002",
-      "title": "Planner Buddy",
-      "x": 128,
-      "y": 56
     }
   ],
   "widgets": [
@@ -84,9 +75,8 @@ Request and response body:
       "widthCells": 10,
       "heightCells": 4,
       "rotation": -3,
-      "defaultAgentId": "550e8400-e29b-41d4-a716-446655440001",
-      "inboxViewMode": "chat",
-      "placeholder": "Ask Buddy anything",
+      "defaultBotId": "550e8400-e29b-41d4-a716-446655440001",
+      "placeholder": "Ask Bot anything",
       "completionItems": ["Summarize today", "Draft a reply"],
       "updatedAt": "2026-06-24T00:00:00.000Z"
     },
@@ -183,18 +173,13 @@ Supported `items`:
 - `workspace-node`: references a workspace file or folder by `workspaceNodeId`.
 - `builtin-app`: references a first-party desktop app by `builtinKey`.
 - `space-app`: references an installed Space App by `appKey`, optionally `appId`.
-- `buddy-inbox`: references a Buddy by `agentId` and optionally its inbox
-  `channelId`; clients resolve the latest Buddy profile, avatar, and presence at
-  render time.
 
 All item coordinates are finite numbers from `0` through `10000`.
 
 Supported `widgets`:
 
 - `sticky-note`: a yellow announcement sticky note with Markdown content.
-- `chat-input`: a compact composer that targets a server Buddy inbox, can
-  default to chat or task mode, and may define custom placeholder copy and
-  ordered input completions.
+- `chat-input`: a compact chat composer with an optional default Bot, placeholder text, and ordered input completions.
 - `photo`: a Polaroid-style image frame backed by an image URL or workspace
   image file.
 - `typewriter`: an animated plain text layer with configurable typing speed,
@@ -235,8 +220,7 @@ Chat-input fields and limits:
 
 - `widthCells`: integer from `6` through `16`.
 - `heightCells`: integer from `2` through `8`.
-- `defaultAgentId`: optional Buddy agent UUID or `null`.
-- `inboxViewMode`: `chat` or `tasks`.
+- `defaultBotId`: optional Bot UUID or `null`.
 
 Typewriter fields and limits:
 

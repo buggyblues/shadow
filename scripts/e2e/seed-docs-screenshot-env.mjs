@@ -1,10 +1,8 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import {
-  createDocsDesktopLayout,
   createDocsScreenshotFixture,
   createDocsScreenshotFixtures,
-  LEGACY_DOCS_SCREENSHOT_FILE_NAMES,
 } from './docs-screenshot-faker.mjs'
 
 const origin = (process.env.E2E_ORIGIN ?? 'http://127.0.0.1:3000').replace(/\/$/, '')
@@ -24,7 +22,7 @@ const WORKSPACE_ASSET_FOLDER_NAME = 'Wallpapers'
 
 const admin = {
   email: process.env.ADMIN_EMAIL ?? 'admin@shadowob.app',
-  password: process.env.ADMIN_PASSWORD ?? 'admin123456',
+  password: process.env.ADMIN_PASSWORD ?? 'isolated-e2e-only',
 }
 
 let cachedAdminSession = null
@@ -460,31 +458,6 @@ async function uploadWorkspaceBlob(
   })
 }
 
-async function uploadRemoteWorkspaceImage(
-  owner,
-  server,
-  { name, url },
-  { replace = false, parentId } = {},
-) {
-  const existingFiles = await findWorkspaceFiles(owner, server, name)
-  if (replace)
-    await Promise.all(existingFiles.map((file) => deleteWorkspaceFile(owner, server, file)))
-  const existing = !replace
-    ? parentId === undefined
-      ? existingFiles[0]
-      : existingFiles.find((file) => file.parentId === parentId)
-    : null
-  if (existing) return existing
-
-  const response = await fetch(url)
-  if (!response.ok) {
-    throw new Error(`Failed to fetch docs screenshot image ${url}: ${response.status}`)
-  }
-  const mime = response.headers.get('content-type')?.split(';')[0] || 'image/jpeg'
-  const blob = new Blob([await response.arrayBuffer()], { type: mime })
-  return uploadWorkspaceBlob(owner, server, { name, mime, blob }, { parentId })
-}
-
 async function uploadLocalWorkspaceImage(
   owner,
   server,
@@ -503,10 +476,7 @@ async function ensureWorkspaceFiles(owner, server) {
   }
 
   const assetFolder = await ensureWorkspaceAssetFolder(owner, server)
-  const staleRootAssetPrefixes = [
-    `docs-${fixture.scenario.key}-wallpaper-${fixture.hash}`,
-    `docs-${fixture.scenario.key}-reference-${fixture.hash}`,
-  ]
+  const staleRootAssetPrefixes = [`docs-${fixture.scenario.key}-reference-${fixture.hash}`]
   const staleRootAssets = (
     await Promise.all(
       staleRootAssetPrefixes.map((prefix) => searchWorkspaceFiles(owner, server, prefix)),
@@ -520,25 +490,6 @@ async function ensureWorkspaceFiles(owner, server) {
     )
   await Promise.all(staleRootAssets.map((file) => deleteWorkspaceFile(owner, server, file)))
 
-  const wallpaper = fixture.media.wallpaperAsset
-    ? await uploadLocalWorkspaceImage(
-        owner,
-        server,
-        {
-          name: fixture.media.wallpaperName,
-          asset: fixture.media.wallpaperAsset,
-        },
-        { replace: true, parentId: assetFolder.id },
-      )
-    : await uploadRemoteWorkspaceImage(
-        owner,
-        server,
-        {
-          name: fixture.media.wallpaperName,
-          url: fixture.media.wallpaperUrl,
-        },
-        { replace: true, parentId: assetFolder.id },
-      )
   const workspacePhoto = fixture.media.workspacePhotoAsset
     ? await uploadLocalWorkspaceImage(
         owner,
@@ -550,71 +501,42 @@ async function ensureWorkspaceFiles(owner, server) {
         { replace: true, parentId: assetFolder.id },
       )
     : null
-  if (!wallpaper) throw new Error('Docs screenshot wallpaper upload failed')
   if (fixture.media.workspacePhotoAsset && !workspacePhoto) {
     throw new Error('Docs screenshot workspace photo upload failed')
   }
-  const legacyGeneratedFiles = (
-    await Promise.all([
-      findWorkspaceFile(owner, server, `docs-wallpaper-${fixture.hash}.html`),
-      findWorkspaceFile(owner, server, `docs-os-sketch-${fixture.hash}.svg`),
-    ])
-  ).filter(Boolean)
-  const legacyMarkdownFiles = (
-    await Promise.all(
-      LEGACY_DOCS_SCREENSHOT_FILE_NAMES.map((name) => findWorkspaceFile(owner, server, name)),
-    )
-  ).filter(Boolean)
-
-  await requestJson(`/api/servers/${server.slug ?? server.id}`, {
-    method: 'PATCH',
-    token: owner.accessToken,
-    body: {
-      wallpaperType: 'image',
-      wallpaperWorkspaceFileId: wallpaper.id,
-      wallpaperInteractive: false,
-    },
-  })
-
   return {
     markdownFiles,
     assetFolder,
-    wallpaper,
-    allFiles: [
-      ...markdownFiles,
-      assetFolder,
-      wallpaper,
-      ...(workspacePhoto ? [workspacePhoto] : []),
-      ...legacyGeneratedFiles,
-      ...legacyMarkdownFiles,
-    ],
+    allFiles: [...markdownFiles, assetFolder, ...(workspacePhoto ? [workspacePhoto] : [])],
   }
 }
 
 async function ensureAgents(owner, server) {
-  const existingAgents = await requestJson('/api/agents', { token: owner.accessToken })
+  const existingAgents = await requestJson('/api/bots', { token: owner.accessToken })
   const ensured = []
 
   for (const agent of fixture.agents) {
     const avatarUpload = await uploadMediaAsset(owner.accessToken, agent.avatarAsset, {
       kind: 'avatar',
     })
-    const agentInput = { ...agent, avatarUrl: avatarUpload?.url ?? agent.avatarUrl }
-    delete agentInput.avatarAsset
-    delete agentInput.avatarAssetPublicPath
+    const agentInput = {
+      name: agent.name,
+      description: agent.description,
+      avatarUrl: avatarUpload?.url ?? agent.avatarUrl,
+      allowedServerIds: [server.id],
+    }
     let record = existingAgents.find(
       (item) =>
-        item.botUser?.username === agentInput.username ||
-        item.botUser?.displayName === agentInput.name,
+        item.botUser?.username === agent.username || item.botUser?.displayName === agentInput.name,
     )
     if (!record) {
-      record = await requestJson('/api/agents', {
+      record = await requestJson('/api/bots', {
         method: 'POST',
         token: owner.accessToken,
-        body: agentInput,
+        body: { ...agentInput, username: agent.username, kernelType: agent.kernelType },
       })
     } else {
-      record = await requestJson(`/api/agents/${record.id}`, {
+      record = await requestJson(`/api/bots/${record.id}`, {
         method: 'PATCH',
         token: owner.accessToken,
         body: agentInput,
@@ -625,10 +547,10 @@ async function ensureAgents(owner, server) {
 
   for (const agent of ensured) {
     try {
-      await requestJson(`/api/servers/${server.slug ?? server.id}/agents`, {
+      await requestJson(`/api/servers/${server.slug ?? server.id}/bots`, {
         method: 'POST',
         token: owner.accessToken,
-        body: { agentIds: [agent.id] },
+        body: { botIds: [agent.id] },
       })
     } catch (error) {
       if (error.status !== 409) throw error
@@ -639,6 +561,9 @@ async function ensureAgents(owner, server) {
 }
 
 async function ensureShop(owner, server) {
+  const { id: shopId } = await requestJson(`/api/servers/${server.slug ?? server.id}/shop`, {
+    token: owner.accessToken,
+  })
   const categories = await requestJson(`/api/servers/${server.slug ?? server.id}/shop/categories`, {
     token: owner.accessToken,
   })
@@ -655,19 +580,16 @@ async function ensureShop(owner, server) {
     })
   }
 
-  const productResult = await requestJson(
-    `/api/servers/${server.slug ?? server.id}/shop/products`,
-    {
-      token: owner.accessToken,
-    },
-  )
-  const products = Array.isArray(productResult) ? productResult : (productResult.products ?? [])
+  const productResult = await requestJson(`/api/shops/${shopId}/products`, {
+    token: owner.accessToken,
+  })
+  const products = productResult.items
   const ensuredProducts = []
 
   for (const product of fixture.shop.products) {
     let record = products.find((item) => item.slug === product.slug)
     if (!record) {
-      record = await requestJson(`/api/servers/${server.slug ?? server.id}/shop/products`, {
+      record = await requestJson(`/api/shops/${shopId}/products`, {
         method: 'POST',
         token: owner.accessToken,
         body: {
@@ -698,75 +620,6 @@ async function ensureSpaceApps(owner, server) {
       body: { manifest },
     })
     ensured.push(record)
-  }
-
-  return ensured
-}
-
-async function ensureCloudComputer(owner) {
-  const list = await requestJson('/api/cloud-computers?includeHistory=1&limit=100&offset=0', {
-    token: owner.accessToken,
-  })
-  const existing = Array.isArray(list)
-    ? list.find(
-        (item) =>
-          item.name === fixture.cloudComputer.name &&
-          !['destroyed', 'deleted'].includes(String(item.status ?? '').toLowerCase()),
-      )
-    : null
-
-  if (existing) return existing
-
-  return requestJson('/api/cloud-computers', {
-    method: 'POST',
-    token: owner.accessToken,
-    body: {
-      name: fixture.cloudComputer.name,
-    },
-  })
-}
-
-async function ensureBuddyInboxes(owner, server, agents) {
-  const ensured = []
-  const serverKey = server.slug ?? server.id
-
-  for (const [index, agent] of agents.slice(0, 2).entries()) {
-    const result = await requestJson(`/api/servers/${serverKey}/inboxes/${agent.id}`, {
-      method: 'POST',
-      token: owner.accessToken,
-    })
-    ensured.push(result)
-
-    const channel = result.channel
-    if (!channel?.id || index > 0) continue
-
-    const title = fixture.inboxTask.title
-    const existing = messageList(
-      await requestJson(`/api/channels/${channel.id}/messages?limit=100`, {
-        token: owner.accessToken,
-      }),
-    )
-    const hasTask = existing.some((message) => JSON.stringify(message).includes(title))
-    if (hasTask) continue
-
-    await requestJson(`/api/servers/${serverKey}/inboxes/${agent.id}/tasks`, {
-      method: 'POST',
-      token: owner.accessToken,
-      body: {
-        title,
-        body: fixture.inboxTask.body,
-        priority: 'normal',
-        tags: fixture.inboxTask.tags,
-        idempotencyKey: `docs:${fixture.hash}:${fixture.scenario.key}:handoff:${agent.id}`,
-        source: {
-          kind: 'docs_screenshot_seed',
-          scenario: fixture.scenario.name,
-        },
-        privacy: {
-          dataClass: 'server-private',
-        },
-      },
-    })
   }
 
   return ensured
@@ -808,21 +661,6 @@ async function ensureMessages(sessions, channels) {
   }
 }
 
-async function updateDesktopLayout(owner, server, workspaceFiles, agents, spaceApps) {
-  const layout = createDocsDesktopLayout({
-    fixture,
-    files: workspaceFiles.allFiles,
-    agents,
-    spaceApps,
-  })
-  await requestJson(`/api/servers/${server.slug ?? server.id}/desktop-layout`, {
-    method: 'PATCH',
-    token: owner.accessToken,
-    body: layout,
-  })
-  return layout
-}
-
 async function seedFixture(nextFixture) {
   fixture = nextFixture
   const owner = await ensureUserAccount(fixture.owner, 'owner')
@@ -841,11 +679,8 @@ async function seedFixture(nextFixture) {
   const channels = await ensureChannels(owner, server)
   const workspace = await ensureWorkspaceFiles(owner, server)
   const agents = await ensureAgents(owner, server)
-  const inboxes = await ensureBuddyInboxes(owner, server, agents)
   const shop = await ensureShop(owner, server)
   const spaceApps = await ensureSpaceApps(owner, server)
-  const cloudComputer = await ensureCloudComputer(owner)
-  const layout = await updateDesktopLayout(owner, server, workspace, agents, spaceApps)
   await ensureMessages({ owner, teammates }, channels)
 
   return {
@@ -892,19 +727,12 @@ async function seedFixture(nextFixture) {
         name: file.name,
         mime: file.mime,
       })),
-      wallpaperFileId: workspace.wallpaper.id,
     },
     publicAssets: fixture.media.publicAssets,
     agents: agents.map((agent) => ({
       id: agent.id,
       name: agent.botUser?.displayName ?? agent.name,
       username: agent.botUser?.username ?? agent.username,
-    })),
-    inboxes: inboxes.map((entry) => ({
-      agentId: entry.agent?.id,
-      agentName: entry.agent?.user?.displayName ?? entry.agent?.user?.username,
-      channelId: entry.channel?.id,
-      channelName: entry.channel?.name,
     })),
     shop: {
       categoryId: shop.category.id,
@@ -917,19 +745,11 @@ async function seedFixture(nextFixture) {
       name: app.name,
       iconUrl: app.iconUrl,
     })),
-    cloudComputer: {
-      id: cloudComputer.id,
-      name: cloudComputer.name,
-      status: cloudComputer.status,
-      description: fixture.cloudComputer.description,
-    },
-    desktopLayout: layout,
-    inboxTask: fixture.inboxTask,
     capture: {
-      ...fixture.desktop.capture,
-      screenshot: fixture.desktop.screenshot,
+      ...fixture.view.capture,
+      screenshot: fixture.view.screenshot,
     },
-    screenshots: [fixture.desktop.screenshot],
+    screenshots: [fixture.view.screenshot],
   }
 }
 
@@ -940,7 +760,7 @@ async function main() {
   for (const nextFixture of fixtures) {
     const scenario = await seedFixture(nextFixture)
     scenarios.push(scenario)
-    console.log(`Seeded docs desktop scenario "${scenario.server.name}" (${scenario.scenario.key})`)
+    console.log(`Seeded docs IM scenario "${scenario.server.name}" (${scenario.scenario.key})`)
   }
 
   const primary = scenarios[0]

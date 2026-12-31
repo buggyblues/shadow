@@ -19,11 +19,10 @@ import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { Server as SocketIOServer } from 'socket.io'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createApp } from '../src/app'
-import { type AppContainer, createAppContainer } from '../src/container'
+import { createApp } from '../src/bootstrap/application'
+import { type AppContainer, createAppContainer } from '../src/bootstrap/services'
 import type { Database } from '../src/db'
 import * as schema from '../src/db/schema'
-import { signAccessToken } from '../src/lib/jwt'
 import { setupWebSocket } from '../src/ws'
 
 const TEST_DB_URL = process.env.DATABASE_URL ?? 'postgresql://shadow:shadow@localhost:5432/shadow'
@@ -33,6 +32,7 @@ let db: Database
 let container: AppContainer
 let httpServer: HttpServer
 let io: SocketIOServer
+let stopNotificationCenter: (() => Promise<void>) | undefined
 let baseUrl: string
 
 let userId: string
@@ -106,7 +106,7 @@ beforeAll(async () => {
     cors: { origin: '*' },
     transports: ['websocket'],
   })
-  setupWebSocket(io, container)
+  stopNotificationCenter = await setupWebSocket(io, container)
   container.register({ io: asValue(io) })
 
   await new Promise<void>((resolve) => {
@@ -126,11 +126,8 @@ beforeAll(async () => {
     passwordHash: 'not-used',
   })
   userId = user1!.id
-  userToken = signAccessToken({
-    userId,
-    email: user1!.email,
-    username: user1!.username,
-  })
+  userToken = (await container.resolve('accountCredentials').createSessionTokens(user1!))
+    .accessToken
 
   const user2 = await userDao.create({
     email: `rtm-e2e-2-${ts}@test.local`,
@@ -139,11 +136,8 @@ beforeAll(async () => {
   })
   user2Id = user2!.id
   user2Username = user2!.username
-  user2Token = signAccessToken({
-    userId: user2Id,
-    email: user2!.email,
-    username: user2!.username,
-  })
+  user2Token = (await container.resolve('accountCredentials').createSessionTokens(user2!))
+    .accessToken
 
   // Create server + channel + memberships
   const serverDao = container.resolve('serverDao')
@@ -180,6 +174,7 @@ afterAll(async () => {
   ws2?.disconnect()
   // Give presence gateway time to process disconnect before closing
   await new Promise((r) => setTimeout(r, 500))
+  await stopNotificationCenter?.()
   io?.close()
   httpServer?.close()
   await sql?.end()
@@ -332,21 +327,6 @@ describe('Socket.IO Real-time (mobile pattern)', () => {
       }),
     )
 
-    const reviewerNotification = waitForRawEventMatching<{
-      kind: string
-      userId: string
-      referenceId: string
-      scopeServerId: string
-      scopeChannelId: string
-      metadata?: { requestId?: string; channelName?: string }
-    }>(
-      ws1,
-      'notification:new',
-      (notification) =>
-        notification.kind === 'channel.access_requested' &&
-        notification.userId === userId &&
-        notification.scopeChannelId === privateChannel.id,
-    )
     const requestRes = await fetch(`${baseUrl}/api/channels/${privateChannel.id}/join-requests`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${user2Token}` },
@@ -355,19 +335,6 @@ describe('Socket.IO Real-time (mobile pattern)', () => {
     const requestBody = (await requestRes.json()) as { requestId: string; status: string }
     expect(requestBody.status).toBe('pending')
     expect(requestBody.requestId).toBeTruthy()
-    await expect(reviewerNotification).resolves.toEqual(
-      expect.objectContaining({
-        kind: 'channel.access_requested',
-        referenceId: requestBody.requestId,
-        scopeServerId: serverId,
-        scopeChannelId: privateChannel.id,
-        metadata: expect.objectContaining({
-          requestId: requestBody.requestId,
-          channelName: privateChannel.name,
-        }),
-      }),
-    )
-
     const accessPending = await fetch(`${baseUrl}/api/channels/${privateChannel.id}/access`, {
       headers: { Authorization: `Bearer ${user2Token}` },
     })
@@ -378,19 +345,10 @@ describe('Socket.IO Real-time (mobile pattern)', () => {
       }),
     )
 
-    const requesterNotification = waitForRawEventMatching<{
-      kind: string
-      userId: string
-      referenceId: string
-      scopeChannelId: string
-      metadata?: { approved?: boolean }
-    }>(
+    const joined = waitForRawEventMatching<{ channelId: string }>(
       ws2,
-      'notification:new',
-      (notification) =>
-        notification.kind === 'channel.access_approved' &&
-        notification.userId === user2Id &&
-        notification.scopeChannelId === privateChannel.id,
+      'channel:member-added',
+      (value) => value.channelId === privateChannel.id,
     )
     const reviewRes = await fetch(`${baseUrl}/api/channel-join-requests/${requestBody.requestId}`, {
       method: 'PATCH',
@@ -401,14 +359,7 @@ describe('Socket.IO Real-time (mobile pattern)', () => {
       body: JSON.stringify({ status: 'approved' }),
     })
     expect(reviewRes.status).toBe(200)
-    await expect(requesterNotification).resolves.toEqual(
-      expect.objectContaining({
-        kind: 'channel.access_approved',
-        referenceId: privateChannel.id,
-        scopeChannelId: privateChannel.id,
-        metadata: expect.objectContaining({ approved: true }),
-      }),
-    )
+    await expect(joined).resolves.toMatchObject({ channelId: privateChannel.id })
 
     const accessAfter = await fetch(`${baseUrl}/api/channels/${privateChannel.id}/access`, {
       headers: { Authorization: `Bearer ${user2Token}` },
@@ -463,20 +414,6 @@ describe('Socket.IO Real-time (mobile pattern)', () => {
       }),
     )
 
-    const reviewerNotification = waitForRawEventMatching<{
-      kind: string
-      userId: string
-      referenceId: string
-      scopeServerId: string
-      metadata?: { requestId?: string; serverName?: string }
-    }>(
-      ws1,
-      'notification:new',
-      (notification) =>
-        notification.kind === 'server.access_requested' &&
-        notification.userId === userId &&
-        notification.scopeServerId === privateServer.id,
-    )
     const requestRes = await fetch(`${baseUrl}/api/servers/${privateServer.id}/join-requests`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${user2Token}` },
@@ -485,31 +422,10 @@ describe('Socket.IO Real-time (mobile pattern)', () => {
     const requestBody = (await requestRes.json()) as { requestId: string; status: string }
     expect(requestBody.status).toBe('pending')
     expect(requestBody.requestId).toBeTruthy()
-    await expect(reviewerNotification).resolves.toEqual(
-      expect.objectContaining({
-        kind: 'server.access_requested',
-        referenceId: requestBody.requestId,
-        scopeServerId: privateServer.id,
-        metadata: expect.objectContaining({
-          requestId: requestBody.requestId,
-          serverName: privateServer.name,
-        }),
-      }),
-    )
-
-    const requesterNotification = waitForRawEventMatching<{
-      kind: string
-      userId: string
-      referenceId: string
-      scopeServerId: string
-      metadata?: { approved?: boolean }
-    }>(
+    const joined = waitForRawEventMatching<{ serverId: string }>(
       ws2,
-      'notification:new',
-      (notification) =>
-        notification.kind === 'server.access_approved' &&
-        notification.userId === user2Id &&
-        notification.scopeServerId === privateServer.id,
+      'server:joined',
+      (value) => value.serverId === privateServer.id,
     )
     const reviewRes = await fetch(`${baseUrl}/api/servers/join-requests/${requestBody.requestId}`, {
       method: 'PATCH',
@@ -520,14 +436,7 @@ describe('Socket.IO Real-time (mobile pattern)', () => {
       body: JSON.stringify({ status: 'approved' }),
     })
     expect(reviewRes.status).toBe(200)
-    await expect(requesterNotification).resolves.toEqual(
-      expect.objectContaining({
-        kind: 'server.access_approved',
-        referenceId: privateServer.id,
-        scopeServerId: privateServer.id,
-        metadata: expect.objectContaining({ approved: true }),
-      }),
-    )
+    await expect(joined).resolves.toMatchObject({ serverId: privateServer.id })
 
     const accessAfter = await fetch(`${baseUrl}/api/servers/${privateServer.id}/access`, {
       headers: { Authorization: `Bearer ${user2Token}` },
@@ -695,7 +604,7 @@ describe('Socket.IO Real-time (mobile pattern)', () => {
     )
   })
 
-  it('keeps socket replies in the channel and notifies the replied user', async () => {
+  it('keeps socket replies in the channel with the original reply target', async () => {
     await Promise.all([ws1.joinChannel(channelId), ws2.joinChannel(channelId)])
 
     const rootRes = await fetch(`${baseUrl}/api/channels/${channelId}/messages`, {
@@ -704,7 +613,7 @@ describe('Socket.IO Real-time (mobile pattern)', () => {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${userToken}`,
       },
-      body: JSON.stringify({ content: 'Reply target for notification test' }),
+      body: JSON.stringify({ content: 'Reply target' }),
     })
     expect(rootRes.status).toBe(201)
     const root = (await rootRes.json()) as { id: string }
@@ -719,44 +628,19 @@ describe('Socket.IO Real-time (mobile pattern)', () => {
       ws1,
       'message:new',
       (msg) =>
-        msg.content === 'Buddy-style channel reply' &&
+        msg.content === 'Bot-style channel reply' &&
         msg.channelId === channelId &&
         msg.replyToId === root.id,
     )
-    const receivedNotification = waitForRawEventMatching<{
-      kind: string
-      userId: string
-      referenceId: string
-      scopeChannelId?: string | null
-      metadata?: { preview?: string }
-    }>(
-      ws1,
-      'notification:new',
-      (notification) =>
-        notification.kind === 'message.reply' &&
-        notification.userId === userId &&
-        notification.scopeChannelId === channelId,
-    )
-
     ws2.sendMessage({
       channelId,
-      content: 'Buddy-style channel reply',
+      content: 'Bot-style channel reply',
       replyToId: root.id,
     })
 
     const reply = await receivedReply
     expect(reply.replyToId).toBe(root.id)
     expect(reply.threadId ?? null).toBeNull()
-    await expect(receivedNotification).resolves.toEqual(
-      expect.objectContaining({
-        kind: 'message.reply',
-        referenceId: reply.id,
-        scopeChannelId: channelId,
-        metadata: expect.objectContaining({
-          preview: 'Buddy-style channel reply',
-        }),
-      }),
-    )
   })
 
   it('suggests and persists structured channel/user mentions', async () => {
@@ -792,12 +676,6 @@ describe('Socket.IO Real-time (mobile pattern)', () => {
       'message:new',
       (msg) => msg.content.startsWith('Mention ') && (msg.metadata?.mentions?.length ?? 0) >= 2,
     )
-    const notified = waitForRawEventMatching<{ type: string; userId: string }>(
-      ws2,
-      'notification:new',
-      (notification) => notification.type === 'mention' && notification.userId === user2Id,
-    )
-
     ws1.sendMessage({
       channelId,
       content: `Mention ${user2Username} and channel`,
@@ -838,10 +716,9 @@ describe('Socket.IO Real-time (mobile pattern)', () => {
         }),
       ]),
     )
-    await notified
   })
 
-  it('creates mention notifications for raw @username websocket messages', async () => {
+  it('broadcasts canonical mentions for raw @username websocket messages', async () => {
     await Promise.all([ws1.joinChannel(channelId), ws2.joinChannel(channelId)])
 
     const received = waitForRawEventMatching<{
@@ -856,23 +733,6 @@ describe('Socket.IO Real-time (mobile pattern)', () => {
         msg.content.startsWith('Raw mention ') &&
         (msg.metadata?.mentions ?? []).some((mention) => mention.targetId === user2Id),
     )
-    const notified = waitForRawEventMatching<{
-      kind: string
-      type: string
-      userId: string
-      referenceId: string
-      scopeChannelId: string
-      metadata?: { preview?: string }
-    }>(
-      ws2,
-      'notification:new',
-      (notification) =>
-        notification.kind === 'message.mention' &&
-        notification.type === 'mention' &&
-        notification.userId === user2Id &&
-        notification.scopeChannelId === channelId,
-    )
-
     ws1.sendMessage({
       channelId,
       content: `Raw mention @${user2Username}`,
@@ -888,14 +748,6 @@ describe('Socket.IO Real-time (mobile pattern)', () => {
         sourceToken: `@${user2Username}`,
       }),
     ])
-    await expect(notified).resolves.toEqual(
-      expect.objectContaining({
-        kind: 'message.mention',
-        metadata: expect.objectContaining({
-          preview: `Raw mention <@${user2Id}>`,
-        }),
-      }),
-    )
   })
 
   it('user1 receives message:typing from user2', async () => {
@@ -1018,5 +870,199 @@ describe('Socket.IO Real-time (mobile pattern)', () => {
     ws1.sendMessage({ channelId, content: 'After reconnect' })
     const msg = await received
     expect(msg.content).toBe('After reconnect')
+  })
+
+  it('revokes the connected Bot during rotation and never restores old credentials on simultaneous edits', async () => {
+    const service = container.resolve('botService')
+    const name = 'rotate' + Date.now()
+    const agent = await service.create({
+      name,
+      username: name,
+      kernelType: 'external',
+      ownerId: userId,
+      config: { lastToken: 'untrusted', lastTokenHash: 'untrusted' },
+    })
+    expect(agent.config).not.toHaveProperty('lastToken')
+    expect(agent.config).not.toHaveProperty('lastTokenHash')
+    const first = await service.generateToken(agent.id, userId)
+    const oldConnection = new ShadowSocket({ serverUrl: baseUrl, token: first.token })
+    oldConnection.connect()
+    let replacement: ShadowSocket | undefined
+    try {
+      await oldConnection.waitForConnect()
+      const config = (token: string) =>
+        fetch(baseUrl + '/api/bots/' + agent.id + '/config', {
+          headers: { Authorization: 'Bearer ' + token },
+        })
+      expect((await config(first.token)).status).toBe(200)
+      const disconnected = waitForRawEvent(oldConnection, 'disconnect')
+      const [second] = await Promise.all([
+        service.generateToken(agent.id, userId),
+        service.updateSlashCommands(agent.id, userId, [{ name: 'status' }]),
+        service.update(agent.id, userId, { description: 'Visible summary' }),
+      ])
+      await disconnected
+      expect(oldConnection.connected).toBe(false)
+      expect((await config(first.token)).status).toBe(401)
+      expect((await config(second.token)).status).toBe(200)
+      expect(await service.getSlashCommands(agent.id, userId)).toEqual([
+        expect.objectContaining({ name: 'status' }),
+      ])
+      expect((await service.getById(agent.id))?.config.description).toBe('Visible summary')
+      replacement = new ShadowSocket({ serverUrl: baseUrl, token: second.token })
+      replacement.connect()
+      await replacement.waitForConnect()
+      // Another process has its own notification transport. Packet-time
+      // revalidation must also work without a local disconnect broadcast.
+      const remote = createAppContainer(db)
+      const remoteDisconnect = waitForRawEvent(replacement, 'disconnect')
+      await remote.resolve('botService').generateToken(agent.id, userId)
+      replacement.raw.emit('channel:join', { channelId })
+      await remoteDisconnect
+      expect(replacement.connected).toBe(false)
+      expect(ws1.connected).toBe(true)
+      expect(ws2.connected).toBe(true)
+    } finally {
+      oldConnection.disconnect()
+      replacement?.disconnect()
+      await service.delete(agent.id, userId)
+    }
+  })
+
+  it('routes a WebSocket thread reply once and re-checks both rooms after remote removal', async () => {
+    const remote = createAppContainer(db)
+    const room = await container
+      .resolve('channelService')
+      .create(serverId, { name: 'Thread-live', type: 'text', isPrivate: true }, userId)
+    await container.resolve('channelService').addMember(room.id, user2Id, userId)
+    expect((await ws1.joinChannel(room.id)).ok).toBe(true)
+    expect((await ws2.joinChannel(room.id)).ok).toBe(true)
+    const messages = container.resolve('messageService')
+    const parent = await messages.send(room.id, userId, { content: 'Parent' })
+    const thread = await messages.createThread(room.id, userId, {
+      parentMessageId: parent.id,
+      name: 'Test live thread',
+    })
+    const join = () => ws2.raw.timeout(3000).emitWithAck('thread:join', { threadId: thread.id })
+    expect(await join()).toMatchObject({ ok: true })
+    const received: string[] = []
+    const collect = (m: { channelId: string; content: string }) => {
+      if (m.channelId === room.id) received.push(m.content)
+    }
+    ws2.raw.on('message:new', collect)
+    try {
+      const send = async (content: string) => {
+        const delivered = waitForRawEventMatching<{ content: string; threadId: string }>(
+          ws1,
+          'message:new',
+          (m) => m.content === content,
+        )
+        ws1.raw.emit('message:send', { channelId: room.id, threadId: thread.id, content })
+        expect((await delivered).threadId).toBe(thread.id)
+      }
+      await send('Visible reply')
+      await expect.poll(() => received.slice()).toEqual(['Visible reply'])
+      await remote.resolve('channelMemberDao').remove(room.id, user2Id)
+      await send('Removed subscriber cannot see this')
+      const subscribed = io.sockets.sockets.get(ws2.raw.id!)!.rooms
+      await expect
+        .poll(() => subscribed.has('channel:' + room.id) || subscribed.has('thread:' + thread.id))
+        .toBe(false)
+      expect(await join()).toMatchObject({ ok: false })
+      expect(received).toEqual(['Visible reply'])
+      await expect(
+        remote.resolve('messageService').send(room.id, user2Id, { content: 'Not allowed' }),
+      ).rejects.toMatchObject({ status: 403 })
+    } finally {
+      ws2.raw.off('message:new', collect)
+    }
+  })
+
+  it('rechecks block status for existing DM watchers and direct peer delivery', async () => {
+    const { channel } = await container
+      .resolve('channelService')
+      .getOrCreateDirectChannel(userId, user2Id)
+    const friendships = createAppContainer(db).resolve('friendshipDao')
+    expect((await ws2.joinChannel(channel.id)).ok).toBe(true)
+    await friendships.setBlock(userId, user2Id, true)
+    expect(await container.resolve('channelMemberDao').listActive(user2Id)).not.toContainEqual(
+      expect.objectContaining({ channelId: channel.id }),
+    )
+    const received: string[] = []
+    const collect = (m: { channelId: string }) => received.push(m.channelId)
+    ws2.raw.on('message:new', collect)
+    try {
+      io.to('channel:' + channel.id)
+        .to('user:' + user2Id)
+        .emit('message:new', { channelId: channel.id, content: 'stale fanout' })
+      await expect
+        .poll(() => io.sockets.sockets.get(ws2.raw.id!)?.rooms.has('channel:' + channel.id))
+        .toBe(false)
+      expect(received).not.toContain(channel.id)
+      expect((await ws2.joinChannel(channel.id)).ok).toBe(false)
+    } finally {
+      ws2.raw.off('message:new', collect)
+      await friendships.setBlock(userId, user2Id, false)
+    }
+  })
+
+  it('does not deliver an event to an idle device revoked on another node', async () => {
+    const person = await container.resolve('userDao').findById(user2Id)
+    const { accessToken } = await container
+      .resolve('accountCredentials')
+      .createSessionTokens(person!)
+    const subscriber = new ShadowSocket({ serverUrl: baseUrl, token: accessToken })
+    subscriber.connect()
+    try {
+      await subscriber.waitForConnect()
+      expect((await subscriber.joinChannel(channelId)).ok).toBe(true)
+      const socket = io.sockets.sockets.get(subscriber.raw.id!)!
+      const received: string[] = []
+      subscriber.raw.on('message:new', (m) => received.push(m.content))
+      await createAppContainer(db).resolve('userSessionDao').revoke(socket.data.sessionId, user2Id)
+      const delivered = waitForRawEventMatching<{ content: string }>(
+        ws1,
+        'message:new',
+        (m) => m.content === 'Other active devices',
+      )
+      ws1.sendMessage({ channelId, content: 'Other active devices' })
+      await delivered
+      await expect.poll(() => socket.rooms.has('channel:' + channelId)).toBe(false)
+      expect(received).toEqual([])
+    } finally {
+      subscriber.disconnect()
+    }
+  })
+
+  it('rejects malformed events and activity outside the sender’s Space without losing the connection', async () => {
+    expect(await ws2.raw.timeout(2500).emitWithAck('channel:join', null)).toMatchObject({
+      ok: false,
+    })
+    expect(await ws2.raw.timeout(2500).emitWithAck('voice:leave', null)).toMatchObject({
+      ok: false,
+    })
+    expect(
+      await ws2.raw.timeout(2500).emitWithAck('presence:update', { status: 'busy' }),
+    ).toMatchObject({ ok: false })
+    const secret = await container
+      .resolve('channelService')
+      .create(serverId, { name: 'Private status', type: 'text', isPrivate: true }, userId)
+    await ws1.joinChannel(secret.id)
+    const events: string[] = []
+    const collect = (p: { channelId: string }) => events.push(p.channelId)
+    ws1.raw.on('presence:activity', collect)
+    try {
+      const active = waitForRawEventMatching<{ channelId: string }>(
+        ws1,
+        'presence:activity',
+        (m) => m.channelId === channelId,
+      )
+      ws2.raw.emit('presence:activity', { channelId: secret.id, activity: 'uninvited' })
+      ws2.raw.emit('presence:activity', { channelId, activity: 'working' })
+      await active
+      expect(events).toEqual([channelId])
+    } finally {
+      ws1.raw.off('presence:activity', collect)
+    }
   })
 })

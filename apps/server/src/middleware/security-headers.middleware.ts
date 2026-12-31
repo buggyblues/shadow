@@ -1,5 +1,4 @@
 import type { Context, Next } from 'hono'
-import { cloudExposureHostFromRequestHost } from '../lib/cloud-exposure-gateway'
 
 /**
  * Security HTTP headers middleware.
@@ -15,16 +14,15 @@ export async function securityHeadersMiddleware(c: Context, next: Next): Promise
   await next()
 
   const isPaidFileGrantView = /^\/api\/paid-files\/[^/]+\/view\/[^/]+$/.test(c.req.path)
-  const isCloudExposureGateway =
-    c.req.path.startsWith('/api/cloud/exposures/gateway/') ||
-    Boolean(cloudExposureHostFromRequestHost(c.req.header('host')))
-
   c.header('X-Content-Type-Options', 'nosniff')
-  if (!isPaidFileGrantView && !isCloudExposureGateway) {
+  const embeddedApp =
+    /^\/api\/v1\/hosted-apps\/[a-f0-9-]{36}\/play$/i.test(c.req.path) &&
+    c.res.headers.get('X-Frame-Options') === 'SAMEORIGIN'
+  if (!isPaidFileGrantView && !embeddedApp) {
     c.header('X-Frame-Options', 'DENY')
   }
   c.header('X-XSS-Protection', '0')
-  c.header('Referrer-Policy', 'strict-origin-when-cross-origin')
+  c.header('Referrer-Policy', embeddedApp ? 'no-referrer' : 'strict-origin-when-cross-origin')
 
   // HSTS only in production
   if (process.env.NODE_ENV === 'production') {

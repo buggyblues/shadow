@@ -11,41 +11,47 @@ describe('S01/C03 order review multi item', () => {
 
   it('应提交被选中的商品 productId', async () => {
     fetchApiMock.mockImplementation((path: string, options?: RequestInit) => {
-      if (String(path).includes('/shop/orders/o1/review') && options?.method === 'POST') {
+      if (String(path).includes('/api/orders/o1/reviews') && options?.method === 'POST') {
         return Promise.resolve({ ok: true })
       }
-      if (String(path).includes('/shop/orders/o1/reviews')) return Promise.resolve([])
-      if (String(path).includes('/shop/orders') && (!options?.method || options.method === 'GET')) {
-        return Promise.resolve([
-          {
-            id: 'o1',
-            orderNo: 'NO0001',
-            shopId: 's1',
-            buyerId: 'u1',
-            status: 'delivered',
-            totalAmount: 30,
-            currency: 'CNY',
-            createdAt: '2026-01-01T00:00:00.000Z',
-            items: [
-              {
-                id: 'i1',
-                productId: 'p1',
-                productName: '商品A',
-                specValues: [],
-                price: 10,
-                quantity: 1,
-              },
-              {
-                id: 'i2',
-                productId: 'p2',
-                productName: '商品B',
-                specValues: [],
-                price: 20,
-                quantity: 1,
-              },
-            ],
-          },
-        ])
+      if (String(path).includes('/api/orders/o1/reviews')) return Promise.resolve([])
+      if (
+        String(path).includes('/api/orders?shopId=s1') &&
+        (!options?.method || options.method === 'GET')
+      ) {
+        return Promise.resolve({
+          items: [
+            {
+              id: 'o1',
+              orderNo: 'NO0001',
+              shopId: 's1',
+              buyerId: 'u1',
+              status: 'delivered',
+              totalAmount: 30,
+              currency: 'CNY',
+              createdAt: '2026-01-01T00:00:00.000Z',
+              items: [
+                {
+                  id: 'i1',
+                  productId: 'p1',
+                  productName: '商品A',
+                  specValues: [],
+                  price: 10,
+                  quantity: 1,
+                },
+                {
+                  id: 'i2',
+                  productId: 'p2',
+                  productName: '商品B',
+                  specValues: [],
+                  price: 20,
+                  quantity: 1,
+                },
+              ],
+            },
+          ],
+          nextOffset: null,
+        })
       }
       return Promise.resolve({})
     })
@@ -60,7 +66,7 @@ describe('S01/C03 order review multi item', () => {
 
     await waitFor(() => {
       const call = fetchApiMock.mock.calls.find(
-        (c) => String(c[0]).includes('/shop/orders/o1/review') && c[1]?.method === 'POST',
+        (c) => String(c[0]).includes('/api/orders/o1/reviews') && c[1]?.method === 'POST',
       )
       expect(call).toBeTruthy()
       const body = JSON.parse(String(call?.[1]?.body)) as { productId: string }

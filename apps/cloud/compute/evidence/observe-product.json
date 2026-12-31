@@ -1,0 +1,14 @@
+{
+    "batchCalls": 96,
+    "changedBudgetRetry": true,
+    "committed": 1,
+    "committedInReply": true,
+    "conflictDenied": true,
+    "earlyState": "queued",
+    "includingReconcileAndCliMs": 648,
+    "invalidRejected": 6,
+    "reconciled": true,
+    "returnedComplete": 91,
+    "sharedBinding": true,
+    "workers": 32
+}

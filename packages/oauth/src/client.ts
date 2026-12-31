@@ -1,5 +1,5 @@
 import type {
-  ShadowOAuthBuddy,
+  ShadowOAuthBot,
   ShadowOAuthChannel,
   ShadowOAuthCommerceEntitlementAccess,
   ShadowOAuthCommerceEntitlementRedeemInput,
@@ -254,25 +254,25 @@ export class ShadowOAuth {
   }
 
   /**
-   * Create a Buddy bot. Requires `buddies:create` scope.
+   * Create a Bot. Requires `bots:create` scope.
    */
-  async createBuddy(
+  async createBot(
     accessToken: string,
     data: { name: string; kernelType?: string },
-  ): Promise<ShadowOAuthBuddy> {
-    return this.oauthPost<ShadowOAuthBuddy>('/api/oauth/buddies', accessToken, data)
+  ): Promise<ShadowOAuthBot> {
+    return this.oauthPost<ShadowOAuthBot>('/api/oauth/bots', accessToken, data)
   }
 
   /**
-   * Send a message as a Buddy. Requires `buddies:manage` scope.
+   * Send a message as a Bot. Requires `bots:manage` scope.
    */
-  async sendBuddyMessage(
+  async sendBotMessage(
     accessToken: string,
-    buddyId: string,
+    botId: string,
     data: { channelId: string; content: string },
   ): Promise<ShadowOAuthMessage> {
     return this.oauthPost<ShadowOAuthMessage>(
-      `/api/oauth/buddies/${buddyId}/messages`,
+      `/api/oauth/bots/${botId}/messages`,
       accessToken,
       data,
     )

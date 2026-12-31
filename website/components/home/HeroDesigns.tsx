@@ -1,5 +1,5 @@
+import { useI18n } from '@rspress/core/runtime'
 import { useEffect, useState } from 'react'
-import { useI18n } from 'rspress/runtime'
 import {
   BoltIcon,
   BookIcon,
@@ -177,12 +177,12 @@ const scenes: Record<Locale, Scene[]> = {
     },
     {
       type: 'terminal',
-      title: 'OpenClaw 终端',
+      title: 'Shadow 终端',
       accentColor: 'emerald',
       actionLabel: '运行命令',
       lines: [
         { prefix: '$', text: 'shadow connect --buddy coding-cat', color: 'emerald' },
-        { text: '✅ 已通过 OpenClaw 连接 CodingCat', color: 'emerald' },
+        { text: '✅ 已通过 Shadow 连接 CodingCat', color: 'emerald' },
         { prefix: '>', text: 'analyze report.pdf --summary', color: 'cyan' },
         { text: '📋 分析完成！核心结论已输出到 output.md', color: 'emerald' },
         { prefix: '$', text: 'shadow buddy list --online', color: 'emerald' },
@@ -327,12 +327,12 @@ const scenes: Record<Locale, Scene[]> = {
     },
     {
       type: 'terminal',
-      title: 'OpenClaw Terminal',
+      title: 'Shadow Terminal',
       accentColor: 'emerald',
       actionLabel: 'Run',
       lines: [
         { prefix: '$', text: 'shadow connect --buddy coding-cat', color: 'emerald' },
-        { text: '✅ Connected to CodingCat via OpenClaw', color: 'emerald' },
+        { text: '✅ Connected to CodingCat via Shadow', color: 'emerald' },
         { prefix: '>', text: 'analyze report.pdf --summary', color: 'cyan' },
         { text: '📋 Analysis done! Key findings output to output.md', color: 'emerald' },
         { prefix: '$', text: 'shadow buddy list --online', color: 'emerald' },

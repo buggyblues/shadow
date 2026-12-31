@@ -5,7 +5,9 @@ description: Entry point for Shadow platform API authentication, resource groups
 
 # API
 
-Shadow APIs use HTTPS and JSON. Send requests to your Shadow service URL and pass authentication in the `Authorization` header.
+Shadow APIs use HTTPS and JSON. Public developer APIs accept an `Authorization` header. Project channels and the [notification center](./notifications) require a first-party account session.
+
+The example origin below serves the full Shadow API. The Ninoid gateway exposes selected routes. A shared account does not make every endpoint available on every host.
 
 ```text
 https://shadowob.com
@@ -26,11 +28,12 @@ See [Authentication And Permissions](./authentication) for tokens and access bou
 | Group | Covers |
 | --- | --- |
 | Community | Spaces, channels, messages, threads, DMs, workspace, search, media, and discover. |
-| AI | Agents, cloud computers, and official model proxy. |
+| Membership | The full service supports `GET /api/membership/me` and `POST /api/membership/redeem-invite`. Admin operations require separate privileges. |
+| AI | [Bots](./bots) and the official model proxy. |
 | Apps | Platform Apps and Space Apps. |
 | Social | Friendships, invites, notifications, and profile comments. |
 | Commerce | Shop, economy, recharge, and task center. |
-| Cloud | Cloud templates, plugins, CLI, SaaS runtime, and low-level deployment APIs. |
+| Cloud | [Workspaces, sandbox jobs, cloud computers, hosted agents and applications](./cloud). |
 
 ## Realtime Events
 

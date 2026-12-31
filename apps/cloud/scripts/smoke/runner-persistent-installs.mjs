@@ -98,16 +98,16 @@ function ensureLayout() {
     fixtures,
     fakeBin,
     join(home, '.local/bin'),
+    join(home, '.config'),
     join(home, '.cache/npm'),
     join(home, '.cache/pip'),
     join(home, '.shadow-tools/apt'),
-    join(home, '.codex'),
     join(root, 'tmp'),
     join(root, 'workspace/.agents'),
   ]) {
     mkdirSync(dir, { recursive: true })
   }
-  writeFileSync(join(home, '.codex/auth.json'), '{"smoke":true}\n')
+  writeFileSync(join(home, '.config/runner.json'), '{"smoke":true}\n')
 }
 
 function writeNpmFixture() {
@@ -237,7 +237,15 @@ function installAndVerify() {
   writeFakeAptTools()
 
   log('installing local npm package into persistent npm prefix')
-  run('npm', ['install', '-g', '--no-audit', '--fund=false', npmFixture])
+  run('npm', [
+    'install',
+    '-g',
+    '--offline',
+    '--ignore-scripts',
+    '--no-audit',
+    '--fund=false',
+    npmFixture,
+  ])
   assertOutput('shadow-runner-npm-smoke', ['--version'], 'npm shadow-smoke')
 
   log('installing local pip console tool into persistent Python userbase')
@@ -263,8 +271,8 @@ function verifyAfterRestart() {
   assertOutput('shadow-runner-npm-smoke', ['--version'], 'npm shadow-smoke')
   assertOutput('shadow-runner-pip-smoke', [], 'pip shadow-smoke')
   assertOutput('shadow-runner-apt-smoke', [], 'apt shadow-smoke')
-  if (!existsSync(join(home, '.codex/auth.json'))) {
-    throw new Error('Codex default auth marker was not persisted under runner home')
+  if (!existsSync(join(home, '.config/runner.json'))) {
+    throw new Error('Runner configuration marker was not persisted under the home directory')
   }
 }
 

@@ -1,7 +1,9 @@
 import { sql } from 'drizzle-orm'
 import {
+  bigint,
   boolean,
   index,
+  integer,
   jsonb,
   pgTable,
   text,
@@ -15,7 +17,7 @@ import { threads } from './threads'
 import { users } from './users'
 
 export interface MessageMentionMetadata {
-  kind: 'user' | 'buddy' | 'app' | 'channel' | 'server' | 'here' | 'everyone'
+  kind: 'user' | 'bot' | 'app' | 'channel' | 'server' | 'here' | 'everyone'
   targetId: string
   token: string
   label: string
@@ -37,250 +39,13 @@ export interface MessageMentionMetadata {
   isPrivate?: boolean
 }
 
-export type MessageCardStatus =
-  | 'queued'
-  | 'claimed'
-  | 'running'
-  | 'completed'
-  | 'failed'
-  | 'canceled'
-  | 'transferred'
-
-export interface MessageCardSourceMetadata {
-  kind: 'user' | 'pat' | 'oauth' | 'agent' | 'system' | 'space_app' | 'buddy'
+export type MessageCardMetadata = {
   id?: string
-  label?: string
-  userId?: string
-  agentId?: string
-  appId?: string
-  appKey?: string
-  appName?: string | null
-  iconUrl?: string | null
-  serverId?: string
-  channelId?: string
-  command?: string
-  resource?: {
-    kind: string
-    id: string
-    label?: string
-    url?: string
-    [key: string]: unknown
-  }
-  [key: string]: unknown
-}
-
-export type TaskMessageCardTagMetadata =
-  | string
-  | {
-      id?: string
-      label: string
-      color?: string
-      [key: string]: unknown
-    }
-
-export interface MessageCardAppMetadata {
-  id?: string
-  appId?: string
-  appKey?: string
-  name?: string | null
-  label?: string | null
-  iconUrl?: string | null
-  logoUrl?: string | null
-  avatarUrl?: string | null
-  imageUrl?: string | null
-  url?: string | null
-  [key: string]: unknown
-}
-
-export interface TaskMessageCardReplyMetadata {
-  id?: string
-  messageId?: string
-  cardId?: string
-  authorId?: string
-  authorLabel?: string
-  authorAvatarUrl?: string | null
-  content: string
-  createdAt: string
-  source?: MessageCardSourceMetadata
-  [key: string]: unknown
-}
-
-export interface MessageCardClaimMetadata {
-  id: string
-  actor: MessageCardSourceMetadata
-  claimedAt: string
-  expiresAt: string
-  renewedAt?: string
-  attempt?: number
-  fence?: number
-  revision?: number
-  runtime?: {
-    instanceId: string
-    type: string
-    version?: string
-  }
-}
-
-export interface MessageCardCapabilityMetadata {
-  kind: 'task'
-  scope: string[]
-  issuedAt: string
-  expiresAt: string
-  claimId?: string
-  binding?: {
-    messageId?: string
-    cardId: string
-    workspaceId?: string
-    runtimeInstanceId?: string
-    fence?: number
-    revision?: number
-  }
-}
-
-export interface TaskMessageRequirementSkillMetadata {
-  kind: 'runtime-skill'
-  package: string
-  version?: string
-  required?: boolean
-  [key: string]: unknown
-}
-
-export interface TaskMessageRequirementToolMetadata {
   kind: string
-  name: string
-  required?: boolean
-  [key: string]: unknown
-}
-
-export interface TaskMessageRequirementsMetadata {
-  capabilities?: string[]
-  skills?: TaskMessageRequirementSkillMetadata[]
-  tools?: TaskMessageRequirementToolMetadata[]
-  [key: string]: unknown
-}
-
-export interface TaskMessageExpectedArtifactMetadata {
-  kind: string
-  mimeTypes?: string[]
-  maxBytes?: number
-  required?: boolean
-  [key: string]: unknown
-}
-
-export interface TaskMessageOutputContractMetadata {
-  expectedArtifacts?: TaskMessageExpectedArtifactMetadata[]
-  submitCommand?: {
-    appKey: string
-    command: string
-    [key: string]: unknown
-  }
-  [key: string]: unknown
-}
-
-export type TaskMessagePrivacyDataClassMetadata =
-  | 'public'
-  | 'server-private'
-  | 'channel-private'
-  | 'financial'
-  | 'secret'
-  | 'cloud-secret'
-
-export interface TaskMessagePrivacyMetadata {
-  dataClass: TaskMessagePrivacyDataClassMetadata
-  redactionRequired?: boolean
-  [key: string]: unknown
-}
-
-export interface TaskMessageCardMetadata {
-  id: string
-  kind: 'task'
-  version: number
-  title: string
-  body?: string
-  status: MessageCardStatus
-  priority?: 'low' | 'normal' | 'medium' | 'high'
-  tags?: TaskMessageCardTagMetadata[]
-  app?: MessageCardAppMetadata
-  assignee?: {
-    agentId?: string
-    userId?: string
-    label?: string
-  }
-  source?: MessageCardSourceMetadata
-  requirements?: TaskMessageRequirementsMetadata
-  outputContract?: TaskMessageOutputContractMetadata
-  privacy?: TaskMessagePrivacyMetadata
-  claim?: MessageCardClaimMetadata
-  capability?: MessageCardCapabilityMetadata
-  progress?: Array<{
-    at: string
-    status: MessageCardStatus
-    note?: string
-    actor?: MessageCardSourceMetadata
-  }>
-  replies?: TaskMessageCardReplyMetadata[]
-  createdAt: string
-  updatedAt?: string
-  data?: Record<string, unknown> & {
-    task?: {
-      workspaceId?: string
-      parentTask?: {
-        messageId: string
-        cardId: string
-        channelId: string
-        threadId: string
-        title?: string
-        [key: string]: unknown
-      }
-      [key: string]: unknown
-    }
-  }
-}
-
-export interface TaskResultMessageCardMetadata {
-  id: string
-  kind: 'task_result'
-  version: number
-  title: string
-  body?: string
-  idempotencyKey?: string
-  taskMessageId: string
-  taskCardId: string
-  status: MessageCardStatus
-  delivery?: string
-  createdAt?: string
-  updatedAt?: string
-  sourceTask?: {
-    messageId: string
-    cardId: string
-    channelId: string
-    threadId?: string | null
-    title?: string
-    assignee?: unknown
-    [key: string]: unknown
-  }
-  parentTask?: {
-    messageId: string
-    cardId: string
-    channelId: string
-    threadId?: string | null
-    title?: string
-    [key: string]: unknown
-  }
+  version?: number
+  title?: string
   data?: Record<string, unknown>
-  [key: string]: unknown
-}
-
-export type MessageCardMetadata =
-  | TaskMessageCardMetadata
-  | TaskResultMessageCardMetadata
-  | ({
-      id?: string
-      kind: string
-      version?: number
-      title?: string
-      data?: Record<string, unknown>
-    } & Record<string, unknown>)
+} & Record<string, unknown>
 
 /**
  * Message metadata structure.
@@ -291,11 +56,6 @@ export interface MessageMetadata {
   mentions?: MessageMentionMetadata[]
   /** Unified extensible message cards. New card-like surfaces should use this field. */
   cards?: MessageCardMetadata[]
-  /**
-   * @deprecated Compatibility-only commerce card array.
-   * New card-like protocols must use `cards`; do not use this field for new product decisions.
-   */
-  commerceCards?: Array<Record<string, unknown>>
   /** Custom metadata extensions */
   [key: string]: unknown
 }
@@ -313,6 +73,14 @@ export const messages = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     threadId: uuid('thread_id').references(() => threads.id, { onDelete: 'set null' }),
     replyToId: uuid('reply_to_id'),
+    projectRequestId: uuid('project_request_id'),
+    projectThreadRootId: uuid('project_thread_root_id'),
+    projectPosition: bigint('project_position', { mode: 'bigint' }),
+    projectRevision: integer('project_revision').default(1).notNull(),
+    projectDeletedAt: timestamp('project_deleted_at', { withTimezone: true }),
+    projectMentions: uuid('project_mentions').array().notNull().default(sql`'{}'::uuid[]`),
+    projectInputHash: text('project_input_hash'),
+    projectReference: jsonb('project_reference').$type<{ pageId: string; nodeId?: string }>(),
     isEdited: boolean('is_edited').default(false).notNull(),
     isPinned: boolean('is_pinned').default(false).notNull(),
     /** Metadata for agent chains, custom data, etc. */
@@ -321,6 +89,23 @@ export const messages = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({
+    projectReplies: index('messages_project_replies')
+      .on(t.channelId, t.replyToId)
+      .where(sql`${t.projectPosition} is not null and ${t.replyToId} is not null`),
+    projectThread: index('messages_project_thread')
+      .on(t.channelId, t.projectThreadRootId, t.projectPosition)
+      .where(sql`${t.projectThreadRootId} is not null`),
+    projectPins: index('messages_project_pins')
+      .on(t.channelId, t.projectPosition)
+      .where(
+        sql`${t.projectPosition} is not null and ${t.isPinned} and ${t.projectDeletedAt} is null`,
+      ),
+    projectRequest: uniqueIndex('messages_project_request')
+      .on(t.channelId, t.authorId, t.projectRequestId)
+      .where(sql`${t.projectRequestId} IS NOT NULL`),
+    projectPosition: uniqueIndex('messages_project_position')
+      .on(t.channelId, t.projectPosition)
+      .where(sql`${t.projectPosition} IS NOT NULL`),
     messagesChannelIdIdx: index('messages_channel_id_idx').on(t.channelId),
     messagesThreadIdIdx: index('messages_thread_id_idx').on(t.threadId),
     messagesCreatedAtIdx: index('messages_created_at_idx').on(t.createdAt),

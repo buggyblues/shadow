@@ -5,7 +5,9 @@ description: 虾豆开放平台 API 的入口、认证方式和主要资源分�
 
 # API
 
-虾豆 API 使用 HTTPS 和 JSON。请求发送到虾豆服务地址，认证信息放在 `Authorization` header 中。
+虾豆 API 使用 HTTPS 和 JSON。通用开放接口使用 `Authorization` 请求头。[统一通知中心](./notifications)与项目频道使用同源账号会话。
+
+以下地址用于虾豆完整服务。Ninoid 网关按部署开放部分接口，共用账号不代表各站点提供相同路由。
 
 ```text
 https://shadowob.com
@@ -26,11 +28,12 @@ https://shadowob.com
 | 分组 | 说明 |
 | --- | --- |
 | Space | Space、频道、消息、线程、私信、工作区、搜索、媒体和发现。 |
-| AI | Agent、云电脑和官方模型代理。 |
+| 会员 | 完整服务提供 `GET /api/membership/me` 和 `POST /api/membership/redeem-invite`。后台管理操作另行校验权限。 |
+| AI | [Bot](./bots) 和官方模型代理。 |
 | 应用 | Platform Apps 和 Space Apps。 |
 | 社交 | 好友、邀请码、通知和主页留言。 |
 | 商业 | 商店、经济、充值和任务中心。 |
-| 云 | Cloud 模版、插件、CLI、SaaS 运行时和底层部署接口。 |
+| 云 | [工作区、沙盒任务、云电脑、托管 Agent 和应用](./cloud)。 |
 
 ## 实时事件
 

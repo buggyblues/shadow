@@ -7,7 +7,7 @@ import { useAppStatus } from '../../hooks/use-app-status'
 import { useUnreadCount } from '../../hooks/use-unread-count'
 import { fetchApi } from '../../lib/api'
 import { useAuthStore } from '../../stores/auth.store'
-import { MyBuddySettingsContent } from '../buddy-management'
+import { BuddySettings } from '../buddy-rentals'
 import { PersonalShopPage } from '../commerce'
 import { DirectChatView } from '../dm-chat'
 import { UnifiedContactSidebar } from '../friends'
@@ -16,13 +16,7 @@ import { TaskSettings } from './tasks'
 import { WalletSettings, type WalletSettingsSection } from './wallet'
 
 type SettingsTab = 'dm' | 'buddy' | 'tasks' | 'wallet' | 'shop'
-type SettingsModalTab =
-  | 'profile'
-  | 'account'
-  | 'appearance'
-  | 'notification'
-  | 'subscriptions'
-  | 'developer'
+type SettingsModalTab = 'profile' | 'account' | 'appearance' | 'subscriptions' | 'developer'
 type MergedSettingsSection =
   | 'invite'
   | 'entitlements'
@@ -31,7 +25,6 @@ type MergedSettingsSection =
   | 'actions'
   | 'orders'
   | 'market'
-  | 'buddies'
 
 interface NavItem {
   id: SettingsTab
@@ -75,21 +68,15 @@ function resolveSettingsLocationFromPath(pathname: string): {
     return { tab: 'buddy' }
   }
 
-  if (path === '/settings/dm') {
-    return { tab: 'buddy' }
+  if (path === '/settings/dm' || path === '/settings/friends') {
+    return { tab: 'dm' }
   }
 
   if (path.startsWith('/settings/buddy/market')) {
     return { tab: 'buddy', section: 'market' }
   }
 
-  if (
-    path.startsWith('/settings/buddy/detail') ||
-    path.startsWith('/settings/buddy/create') ||
-    path === '/settings/buddy'
-  ) {
-    return { tab: 'buddy', section: 'buddies' }
-  }
+  if (path === '/settings/buddy') return { tab: 'buddy' }
 
   if (path === '/settings/invite') {
     return { tab: 'tasks', section: 'invite' }
@@ -128,9 +115,7 @@ function resolveSettingsLocationFromPath(pathname: string): {
     path === '/settings/profile' ||
     path === '/settings/account' ||
     path === '/settings/appearance' ||
-    path === '/settings/notification' ||
     path === '/settings/subscriptions' ||
-    path === '/settings/friends' ||
     path === '/settings/quickstart'
   ) {
     return { tab: 'buddy' }
@@ -144,7 +129,6 @@ function resolveModalTabFromPath(pathname: string): SettingsModalTab | undefined
   if (path === '/settings/profile') return 'profile'
   if (path === '/settings/account') return 'account'
   if (path === '/settings/appearance') return 'appearance'
-  if (path === '/settings/notification') return 'notification'
   if (path === '/settings/subscriptions') return 'subscriptions'
   return undefined
 }
@@ -154,7 +138,12 @@ export function SettingsPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const unreadCount = useUnreadCount()
-  const searchParams = useSearch({ strict: false }) as { dm?: string; tab?: string }
+  const searchParams = useSearch({ strict: false }) as {
+    dm?: string
+    tab?: string
+    request?: string
+    focus?: string
+  }
   const { user } = useAuthStore()
   const normalizedLocation = resolveSettingsLocationFromPath(location.pathname)
   const modalTabFromPath = resolveModalTabFromPath(location.pathname)
@@ -191,10 +180,12 @@ export function SettingsPage() {
 
   // Sync direct chat channel with URL search params
   useEffect(() => {
-    if (searchParams.dm !== undefined) {
+    if (searchParams.request) {
+      setActiveDirectChannelId(null)
+    } else if (searchParams.dm !== undefined) {
       setActiveDirectChannelId(searchParams.dm || null)
     }
-  }, [searchParams.dm])
+  }, [searchParams.dm, searchParams.request])
 
   const handleTabChange = (tab: SettingsTab) => {
     let nextPath = '/settings/buddy'
@@ -297,14 +288,7 @@ export function SettingsPage() {
           </GlassPanel>
         )}
 
-        {/* Buddy - full height split layout */}
-        {activeTab === 'buddy' && (
-          <div className="flex flex-1 min-h-0 gap-3">
-            <MyBuddySettingsContent
-              initialSection={activeSection === 'market' ? 'market' : 'buddies'}
-            />
-          </div>
-        )}
+        {activeTab === 'buddy' && <BuddySettings market={activeSection === 'market'} />}
 
         {/* DM - unified contact sidebar + chat */}
         {activeTab === 'dm' && (
@@ -317,6 +301,8 @@ export function SettingsPage() {
               )}
             >
               <UnifiedContactSidebar
+                request={searchParams.request}
+                requestFocus={searchParams.focus}
                 activeDirectChannelId={activeDirectChannelId}
                 onSelectChannel={(id) => {
                   setActiveDirectChannelId(id)
@@ -374,9 +360,7 @@ export function SettingsPage() {
                   ? 'account'
                   : searchParams.tab === 'appearance'
                     ? 'appearance'
-                    : searchParams.tab === 'notification'
-                      ? 'notification'
-                      : undefined
+                    : undefined
         }
       />
     </div>

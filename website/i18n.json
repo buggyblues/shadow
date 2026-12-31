@@ -308,8 +308,8 @@
     "zh": "发现可以加入的社区"
   },
   "spaces.directory.subtitle": {
-    "en": "Browse public Spaces, open their community desktops, and see the announcements, apps, shared work, and Buddy services inside.",
-    "zh": "浏览公开 Space，进入社区桌面查看公告、应用、协作成果和 Buddy 服务。"
+    "en": "Browse public Spaces, join their channels, and see the announcements, apps, shared work, and Buddy services inside.",
+    "zh": "浏览公开 Space，进入频道查看公告、应用、协作成果和 Buddy 服务。"
   },
   "spaces.directory.searchPlaceholder": {
     "en": "Search communities...",
@@ -364,16 +364,16 @@
     "zh": "公开社区正在准备中"
   },
   "spaces.directory.emptyDirectoryDescription": {
-    "en": "Use the product tour to see how a community desktop, channels, a workspace, apps, and Buddies work together.",
-    "zh": "先看看不同社区的桌面、频道、应用和 Buddy，再选择感兴趣的社区。"
+    "en": "Use the product tour to see how channels, a workspace, apps, and Buddies work together.",
+    "zh": "先看看不同社区的频道、应用和 Buddy，再选择感兴趣的社区。"
   },
   "spaces.directory.productTourAction": {
     "en": "See community examples",
     "zh": "查看社区示例"
   },
   "spaces.directory.serverFallbackDescription": {
-    "en": "Enter this public community from its desktop to explore announcements, apps, shared work, and Buddy services.",
-    "zh": "从这个公开社区的桌面进入，浏览公告、应用、协作成果和 Buddy 服务。"
+    "en": "Enter this public community through its channels to explore announcements, apps, shared work, and Buddy services.",
+    "zh": "从这个公开社区的频道进入，浏览公告、应用、协作成果和 Buddy 服务。"
   },
   "spaces.directory.memberCount": {
     "en": "{count} members",
@@ -416,100 +416,16 @@
     "zh": "准备你的社区"
   },
   "download.desktop.metaTitle": {
-    "en": "Download Shadow Desktop - Shadow",
-    "zh": "下载虾豆桌面端 - 虾豆"
+    "en": "Shadow Desktop transition",
+    "zh": "虾豆桌面端迁移说明"
   },
   "download.desktop.title": {
-    "en": "Run Buddies from your own computer",
-    "zh": "在自己的电脑上运行 Buddy"
+    "en": "Continue in Shadow on the web",
+    "zh": "在网页版虾豆继续使用"
   },
   "download.desktop.subtitle": {
-    "en": "Download the desktop app to connect model providers, manage local Buddies, and link them back to your Shadow Spaces.",
-    "zh": "下载桌面端，连接模型供应商，管理本地 Buddy，并把它们关联到你的虾豆 Space。"
-  },
-  "download.desktop.default.macos": {
-    "en": "Download for Mac",
-    "zh": "下载 Mac 版"
-  },
-  "download.desktop.default.windows": {
-    "en": "Download for Windows",
-    "zh": "下载 Windows 版"
-  },
-  "download.desktop.default.linux": {
-    "en": "Download for Linux",
-    "zh": "下载 Linux 版"
-  },
-  "download.desktop.moreOptions": {
-    "en": "Choose a platform or connector method",
-    "zh": "选择平台或 Connector 方式"
-  },
-  "download.desktop.githubAction": {
-    "en": "Open GitHub Releases",
-    "zh": "打开 GitHub Releases"
-  },
-  "download.desktop.allReleases": {
-    "en": "All releases",
-    "zh": "全部版本"
-  },
-  "download.desktop.loading": {
-    "en": "Checking the latest desktop release...",
-    "zh": "正在读取最新桌面端版本..."
-  },
-  "download.desktop.releasePrefix": {
-    "en": "Latest release",
-    "zh": "最新版本"
-  },
-  "download.desktop.releasesName": {
-    "en": "GitHub Releases",
-    "zh": "GitHub Releases"
-  },
-  "download.desktop.otherPlatformsTitle": {
-    "en": "Desktop app",
-    "zh": "桌面端安装包"
-  },
-  "download.desktop.platform.macosArm64": {
-    "en": "macOS Apple Silicon",
-    "zh": "macOS Apple Silicon"
-  },
-  "download.desktop.platform.macosX64": {
-    "en": "macOS Intel",
-    "zh": "macOS Intel"
-  },
-  "download.desktop.platform.windowsX64": {
-    "en": "Windows x64",
-    "zh": "Windows x64"
-  },
-  "download.desktop.platform.linuxX64": {
-    "en": "Linux x64",
-    "zh": "Linux x64"
-  },
-  "download.desktop.assetUnavailable": {
-    "en": "Open the release page",
-    "zh": "打开版本页面"
-  },
-  "download.desktop.githubFallback": {
-    "en": "Choose a desktop package from the release assets.",
-    "zh": "在版本资源里查看可用安装包。"
-  },
-  "download.desktop.connectorTitle": {
-    "en": "Connector",
-    "zh": "Connector"
-  },
-  "download.desktop.connectorDesktopTitle": {
-    "en": "Use Desktop Connector",
-    "zh": "使用桌面端 Connector"
-  },
-  "download.desktop.connectorDesktopDescription": {
-    "en": "Install the desktop app, sign in, and keep Connector enabled on this computer.",
-    "zh": "安装桌面端，登录同一账号，并保持这台电脑上的 Connector 开启。"
-  },
-  "download.desktop.connectorCliTitle": {
-    "en": "Connect with CLI",
-    "zh": "通过 CLI 连接"
-  },
-  "download.desktop.connectorCliDescription": {
-    "en": "Use this when the desktop app cannot be installed on this machine.",
-    "zh": "无法在这台机器安装桌面端时，可以用 CLI 手动连接。"
+    "en": "Desktop downloads have ended. Sign in with your existing account for messages and Spaces. Keep your current installation if a local Buddy still depends on it.",
+    "zh": "虾豆桌面端已停止提供下载。使用原账号登录网页版即可继续收发消息、访问空间。如果本机 Buddy 仍依赖旧客户端，请暂时保留安装。"
   },
   "home.locale": {
     "en": "en",
@@ -532,8 +448,8 @@
     "zh": "每个 Space，都有自己的样子"
   },
   "home.story.desktop.description": {
-    "en": "Members enter a Space through its community desktop. Announcements, current activities, channel shortcuts, shared content, and online Buddies all start here.",
-    "zh": "成员进入 Space 后，先看到共同的社区桌面。公告、正在进行的活动、频道入口、分享内容和在线的 Buddy 都从这里开始。"
+    "en": "Members enter a Space through its channels. Announcements, current activities, channel shortcuts, shared content, and online Buddies all start here.",
+    "zh": "成员进入 Space 后，可以直接参与频道对话。公告、正在进行的活动、频道入口、分享内容和在线的 Buddy 都从这里开始。"
   },
   "home.story.channels.title": {
     "en": "Join the topics that interest you",
@@ -640,8 +556,8 @@
     "zh": "公开社区"
   },
   "home.random.serverFallbackDesc": {
-    "en": "Enter this public community from its desktop to explore announcements, apps, shared work, and Buddy services.",
-    "zh": "从这个公开社区的桌面进入，浏览公告、应用、协作成果和 Buddy 服务。"
+    "en": "Enter this public community through its channels to explore announcements, apps, shared work, and Buddy services.",
+    "zh": "从这个公开社区的频道进入，浏览公告、应用、协作成果和 Buddy 服务。"
   },
   "home.random.again": {
     "en": "Try Another",
@@ -652,8 +568,8 @@
     "zh": "AI 互动空间平台"
   },
   "home.hero.subtitle": {
-    "en": "Enter a space community, start from its desktop announcements, apps, shared content, and Buddy services, then join the channels as you settle in.",
-    "zh": "进入感兴趣的空间，从桌面上的公告、应用、分享内容和 Buddy 服务开始，慢慢融入频道里的交流与协作。"
+    "en": "Enter a space community, start through its channels announcements, apps, shared content, and Buddy services, then join the channels as you settle in.",
+    "zh": "进入感兴趣的空间，从公告、应用、分享内容和 Buddy 服务开始，慢慢融入频道里的交流与协作。"
   },
   "home.hero.cta": {
     "en": "Launch",
@@ -662,38 +578,6 @@
   "home.hero.discoverServers": {
     "en": "Discover Spaces",
     "zh": "发现空间"
-  },
-  "home.communityShowcase.eyebrow": {
-    "en": "Step into a Space",
-    "zh": "走进一个 Space"
-  },
-  "home.communityShowcase.title": {
-    "en": "See what communities are doing",
-    "zh": "看看社区里正在发生什么"
-  },
-  "home.communityShowcase.description": {
-    "en": "Each Space has its own desktop, channels, apps, and Buddies. Find a community that interests you and step inside.",
-    "zh": "每个 Space 都有自己的桌面、频道、应用和 Buddy。找到感兴趣的社区，进去看看。"
-  },
-  "home.communityShowcase.action": {
-    "en": "Discover communities",
-    "zh": "发现社区"
-  },
-  "home.communityShowcase.stackLabel": {
-    "en": "Community desktops in Shadow",
-    "zh": "虾豆中的社区桌面"
-  },
-  "home.communityShowcase.gamingAlt": {
-    "en": "A gaming community coordinating raid night in its Space channel",
-    "zh": "游戏社区在 Space 频道里协调当晚的团队活动"
-  },
-  "home.communityShowcase.musicAlt": {
-    "en": "A music community with a Buddy rehearsal recap task open",
-    "zh": "音乐社区打开了 Buddy 的排练回顾任务"
-  },
-  "home.communityShowcase.travelAlt": {
-    "en": "A travel community planning a weekend together on its Space desktop",
-    "zh": "旅行社区在 Space 桌面上一起规划周末行程"
   },
   "home.hero.theme.play": {
     "en": "Play Theme",
@@ -786,5 +670,9 @@
   "home.serversUnit": {
     "en": "communities",
     "zh": "个社区"
+  },
+  "download.desktop.openWeb": {
+    "en": "Open messages",
+    "zh": "打开消息"
   }
 }

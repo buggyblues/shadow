@@ -1,6 +1,6 @@
 # Voice Channels
 
-Shadow voice channels use Agora RTC for media transport and Shadow auth for channel access. The server is the only place that reads Agora project secrets; web, mobile, CLI, SDK, and Buddy-style external systems receive short-lived RTC credentials only after Shadow authorization passes.
+Shadow voice channels use Agora RTC for media transport and Shadow auth for channel access. The server is the only place that reads Agora project secrets; web, mobile, CLI, SDK, and Bot-style external systems receive short-lived RTC credentials only after Shadow authorization passes.
 
 ## Configuration
 
@@ -27,7 +27,7 @@ All voice routes require `PolicyService.requireChannelRead(actor, channelId)`. T
 
 Required boundary:
 
-- Actor kind: user, PAT, OAuth, agent, or system actor converted to an authorized user-capable actor.
+- The service resolves an authorized user for each actor (`user`, `pat`, `oauth`, `bot` or `system`).
 - Resource: channel ID.
 - Action: `read` for join/state/leave/update, `manage` for voice policy updates.
 - Data class: channel-private RTC metadata.
@@ -43,10 +43,10 @@ OAuth/PAT scope alone is not sufficient. The actor must also have access to the 
 5. Client uses `credentials.screenUid` on a second Agora client when publishing screen share.
 6. Client sends state updates for mute, deafen, speaking, and screen sharing.
 7. Client renews credentials before `expiresAt` through REST or `voice:token:renew`.
-8. Client sends `voice:heartbeat` over Socket.IO while connected.
+8. Full-service clients send `voice:heartbeat` over Socket.IO while connected. First-party clients can send `PATCH /api/v1/business/channels/:id/voice/state` with just the active `clientId` every 30 seconds. A heartbeat preserves current flags.
 9. Client calls `leave`; the frontend/CLI also clears local UI/process state immediately.
 
-Each active connection should send a stable `clientId`. A new join receives distinct Agora `uid` and `screenUid` values, but live presence is collapsed to one participant per user in a channel. When the same user joins again from another client, the newer client becomes the live participant and the previous participant is removed from the voice state. If Redis is configured, presence is shared across server instances; otherwise the service falls back to in-memory presence for local development.
+Each active connection should send a stable `clientId`. A new join receives distinct Agora `uid` and `screenUid` values, but live presence is collapsed to one participant per user in a channel. When the same user joins again from another client, the newer client becomes the live participant and the previous participant is removed from the voice state. With Redis configured, an atomic update applies expiry, client replacement, partial state changes and removal across server instances. A failed shared store returns 503 instead of creating a second local participant. Without a Redis URL, presence is local to a single process. A heartbeat arriving more than 90 seconds after the previous update requires a new join.
 
 Participants that do not heartbeat for 90 seconds are removed. Empty sessions are retained for a 5 minute grace period before cleanup.
 
@@ -122,7 +122,9 @@ Marks the actor disconnected and broadcasts `voice:participant-left` when the li
 
 ### `POST /api/channels/:channelId/voice/renew`
 
-Issues fresh Agora credentials for a live client without changing presence.
+Issues fresh Agora credentials for a live client without changing presence. Supply the same `clientId` used at join. A displaced, disconnected or expired client receives HTTP 409 and must rejoin. Omit `clientId` only for a connection that joined without one.
+
+The [first-party API](account-business.md) exposes state, join, renew, leave and state updates under `/api/v1/business/channels/:id/voice`. A partial update preserves all omitted flags.
 
 ```json
 {
@@ -149,24 +151,18 @@ Updates local voice state.
 }
 ```
 
-### `GET /api/channels/:channelId/voice-policy?agentId=:agentId`
+### Bot voice policy
 
-Returns Buddy voice standby policy for a channel.
+A channel manager can update the `voice` fields of a Bot's channel policy. Read the effective values with `GET /api/bots/:id/policies/effective/:channelId`. Other policy and voice settings are unchanged when omitted.
 
-### `PUT /api/channels/:channelId/voice-policy`
+```http
+PATCH /api/bots/:id/policies
+Content-Type: application/json
 
-Requires channel manage permission. Stores Buddy voice standby policy.
-
-```json
-{
-  "agentId": "uuid",
-  "listen": true,
-  "autoJoin": true,
-  "consumeAudio": true,
-  "consumeScreenShare": true,
-  "screenshotIntervalSeconds": 30
-}
+{"policies":[{"serverId":"<space-uuid>","channelId":"<channel-uuid>","voice":{"listen":true,"autoJoin":true}}]}
 ```
+
+See [Bot policy](bot-access-policy.md#policy) for inheritance, access checks and deletion.
 
 ## Socket.IO Events
 
@@ -231,17 +227,17 @@ await voice.leave()
 
 ```python
 state = client.get_voice_state(channel_id)
-joined = client.join_voice_channel(channel_id, client_id="ai-buddy", muted=False)
+joined = client.join_voice_channel(channel_id, client_id="ai-bot", muted=False)
 client.update_voice_state(channel_id, speaking=True)
-client.renew_voice_credentials(channel_id, client_id="ai-buddy")
-client.leave_voice_channel(channel_id, client_id="ai-buddy")
+client.renew_voice_credentials(channel_id, client_id="ai-bot")
+client.leave_voice_channel(channel_id, client_id="ai-bot")
 ```
 
 The Python SDK exposes Shadow voice control and credentials. RTC media transport should be handled by a browser bridge, native Agora SDK, or an external process that can join Agora with the returned credentials.
 
 ## CLI Media Bridge
 
-`shadowob voice bridge <channel-id>` joins through the authenticated Shadow voice API, receives scoped Agora credentials from the server, and starts a local browser runtime to bridge RTC media for external systems such as AI Buddy.
+`shadowob voice bridge <channel-id>` joins through the authenticated Shadow voice API, receives scoped Agora credentials from the server, and starts a local browser runtime to bridge RTC media for external systems such as AI Bot.
 
 Supported flows:
 
@@ -291,11 +287,11 @@ model-audio-producer | shadowob voice bridge <channel-id> \
 shadowob voice bridge <channel-id> --install-browser --audio-out ./audio --json
 ```
 
-## AI Buddy Integration
+## AI Bot Integration
 
-For an Omni-style Buddy that listens, reasons, and speaks:
+For an Omni-style Bot that listens, reasons, and speaks:
 
-1. Use Shadow auth to get a token for the Buddy/user actor.
+1. Use Shadow auth to get a token for the Bot/user actor.
 2. Join the voice channel through REST or `shadowob voice bridge`.
 3. Consume remote WAV files from `--audio-out` or `--record-out`, or use the SDK credentials with a native Agora client.
 4. Consume screen-share WebM files from `--video-out` / `--record-out`, or PNG frames from `--screen-out` when visual grounding is enabled.

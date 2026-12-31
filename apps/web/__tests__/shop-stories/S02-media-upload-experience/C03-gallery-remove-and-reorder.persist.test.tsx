@@ -11,11 +11,12 @@ describe('S02/C03 gallery remove and reorder persist', () => {
     fetchApiMock.mockImplementation((path: string, options?: RequestInit) => {
       if (String(path).includes('/shop/categories')) return Promise.resolve([])
       if (
-        String(path).includes('/shop/products') &&
+        String(path).includes('/api/shops/s1/products') &&
         (!options?.method || options.method === 'GET')
       ) {
         return Promise.resolve({
-          products: [
+          nextOffset: null,
+          items: [
             {
               id: 'p1',
               shopId: 's1',
@@ -40,7 +41,7 @@ describe('S02/C03 gallery remove and reorder persist', () => {
           total: 1,
         })
       }
-      if (String(path).includes('/shop/products/p1') && options?.method === 'PUT')
+      if (String(path).includes('/api/shops/s1/products/p1') && options?.method === 'PUT')
         return Promise.resolve({ ok: true })
       return Promise.resolve({})
     })
@@ -55,7 +56,7 @@ describe('S02/C03 gallery remove and reorder persist', () => {
     await userEvent.click(screen.getByRole('button', { name: '保存更改' }))
     await waitFor(() => {
       const put = fetchApiMock.mock.calls.find(
-        (c) => String(c[0]).includes('/shop/products/p1') && c[1]?.method === 'PUT',
+        (c) => String(c[0]).includes('/api/shops/s1/products/p1') && c[1]?.method === 'PUT',
       )
       expect(put).toBeTruthy()
     })

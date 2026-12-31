@@ -11,19 +11,24 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { signAccessToken, signAgentToken, verifyToken } from '../src/lib/jwt'
-import { AgentService } from '../src/services/agent.service'
+import { BotService } from '../src/modules/agents/services/bot.service'
 
 // ─── Mock factories ────────────────────────────────────────────
 
 function createMockAgentDao(overrides = {}) {
-  return {
+  const dao = {
+    provision: vi.fn(async (work: (tx: object) => unknown) => work({})),
+    assertNotRented: vi.fn(),
+    edit: vi.fn(async (id: string, edit: (tx: object, agent: unknown) => unknown) =>
+      edit({}, await dao.findById(id)),
+    ),
     findById: vi.fn(),
     findByIds: vi.fn(),
     findByOwnerId: vi.fn(),
     findByUserId: vi.fn(),
     findByUserIds: vi.fn(),
-    findByLastToken: vi.fn(),
-    findByTokenHash: vi.fn(),
+    credentialActive: vi.fn(),
+    rotateCredential: vi.fn(),
     findAll: vi.fn(),
     create: vi.fn(),
     updateStatus: vi.fn(),
@@ -34,10 +39,13 @@ function createMockAgentDao(overrides = {}) {
     createBotUser: vi.fn(),
     ...overrides,
   }
+  return dao
 }
 
 function createMockUserDao(overrides = {}) {
   return {
+    deleteBot: vi.fn(),
+    contactProfiles: vi.fn().mockResolvedValue([]),
     findById: vi.fn(),
     findByIds: vi.fn(),
     findByEmail: vi.fn(),
@@ -109,7 +117,7 @@ describe('Agent Token (JWT)', () => {
 // 2. AGENT SERVICE
 // ═══════════════════════════════════════════════════════════════
 
-describe('AgentService', () => {
+describe('BotService', () => {
   describe('batch lookup', () => {
     it('loads Agent and identity records in two batched queries while preserving input order', async () => {
       const agentDao = createMockAgentDao({
@@ -131,13 +139,13 @@ describe('AgentService', () => {
         ]),
       })
       const userDao = createMockUserDao({
-        findByIds: vi.fn().mockResolvedValue([
+        contactProfiles: vi.fn().mockResolvedValue([
           { id: 'bot-1', displayName: 'One' },
           { id: 'bot-2', displayName: 'Two' },
           { id: 'owner-1', displayName: 'Owner' },
         ]),
       })
-      const service = new AgentService({
+      const service = new BotService({
         agentDao: agentDao as any,
         userDao: userDao as any,
         logger: createMockLogger() as any,
@@ -149,30 +157,30 @@ describe('AgentService', () => {
       expect(result[0]?.botUser?.displayName).toBe('One')
       expect(result[1]?.owner?.displayName).toBe('Owner')
       expect(agentDao.findByIds).toHaveBeenCalledOnce()
-      expect(userDao.findByIds).toHaveBeenCalledOnce()
+      expect(userDao.contactProfiles).toHaveBeenCalledOnce()
     })
   })
 
   describe('heartbeat', () => {
-    it('does not reactivate an explicitly stopped Buddy', async () => {
+    it('does not reactivate an explicitly stopped Bot', async () => {
       const agentDao = createMockAgentDao({
         findById: vi.fn().mockResolvedValue({
           id: 'agent-stopped',
-          userId: 'buddy-user',
+          userId: 'bot-user',
           ownerId: 'owner-1',
           status: 'stopped',
         }),
       })
-      const service = new AgentService({
+      const service = new BotService({
         agentDao: agentDao as any,
         userDao: createMockUserDao() as any,
         logger: createMockLogger() as any,
       })
 
-      await expect(service.heartbeat('agent-stopped', 'buddy-user')).rejects.toMatchObject({
-        message: 'Agent is stopped',
+      await expect(service.heartbeat('agent-stopped', 'bot-user')).rejects.toMatchObject({
+        message: 'Bot is stopped',
         status: 409,
-        code: 'agent_stopped',
+        code: 'bot_stopped',
       })
       expect(agentDao.updateHeartbeat).not.toHaveBeenCalled()
     })
@@ -204,7 +212,7 @@ describe('AgentService', () => {
       const userDao = createMockUserDao()
       const logger = createMockLogger()
 
-      const service = new AgentService({
+      const service = new BotService({
         agentDao: agentDao as any,
         userDao: userDao as any,
         logger: logger as any,
@@ -221,24 +229,31 @@ describe('AgentService', () => {
 
       expect(result.id).toBe('agent-1')
       expect(result.botUser.displayName).toBe('My Bot')
-      expect(agentDao.createBotUser).toHaveBeenCalledWith({
-        username: 'my-bot',
-        displayName: 'My Bot',
-      })
-      expect(agentDao.create).toHaveBeenCalledWith({
-        userId: 'bot-user-1',
-        kernelType: 'openclaw',
-        config: { description: 'A test bot', buddyMode: 'private', allowedServerIds: [] },
-        ownerId: 'owner-1',
-      })
+      expect(agentDao.createBotUser).toHaveBeenCalledWith(
+        {
+          username: 'my-bot',
+          displayName: 'My Bot',
+        },
+        {},
+      )
+      expect(agentDao.create).toHaveBeenCalledWith(
+        {
+          userId: 'bot-user-1',
+          kernelType: 'openclaw',
+          config: { description: 'A test bot', botMode: 'private', allowedServerIds: [] },
+          ownerId: 'owner-1',
+          status: 'running',
+        },
+        {},
+      )
     })
 
-    it('should persist explicit Buddy access mode and server whitelist', async () => {
+    it('should persist explicit Bot access mode and server whitelist', async () => {
       const botUser = {
         id: 'bot-user-shareable',
         email: 'agent-shareable@shadowob.bot',
         username: 'agent-shareable',
-        displayName: 'Shareable Buddy',
+        displayName: 'Shareable Bot',
         avatarUrl: null,
         isBot: true,
       }
@@ -246,7 +261,7 @@ describe('AgentService', () => {
         id: 'agent-shareable',
         userId: botUser.id,
         kernelType: 'openclaw',
-        config: { buddyMode: 'shareable', allowedServerIds: ['server-1'] },
+        config: { botMode: 'shareable', allowedServerIds: ['server-1'] },
         ownerId: 'owner-1',
         status: 'stopped',
       }
@@ -255,28 +270,32 @@ describe('AgentService', () => {
         createBotUser: vi.fn().mockResolvedValue(botUser),
         create: vi.fn().mockResolvedValue(agent),
       })
-      const service = new AgentService({
+      const service = new BotService({
         agentDao: agentDao as any,
         userDao: createMockUserDao() as any,
         logger: createMockLogger() as any,
       })
 
       await service.create({
-        name: 'Shareable Buddy',
-        username: 'shareable-buddy',
+        name: 'Shareable Bot',
+        username: 'shareable-bot',
         kernelType: 'openclaw',
         config: {},
-        buddyMode: 'shareable',
+        botMode: 'shareable',
         allowedServerIds: ['server-1', 'server-1', ' '],
         ownerId: 'owner-1',
       })
 
-      expect(agentDao.create).toHaveBeenCalledWith({
-        userId: botUser.id,
-        kernelType: 'openclaw',
-        config: { buddyMode: 'shareable', allowedServerIds: ['server-1'] },
-        ownerId: 'owner-1',
-      })
+      expect(agentDao.create).toHaveBeenCalledWith(
+        {
+          userId: botUser.id,
+          kernelType: 'openclaw',
+          config: { botMode: 'shareable', allowedServerIds: ['server-1'] },
+          ownerId: 'owner-1',
+          status: 'running',
+        },
+        {},
+      )
     })
 
     it('should update avatar if provided', async () => {
@@ -285,7 +304,7 @@ describe('AgentService', () => {
         email: 'agent-avatar-bot@shadowob.bot',
         username: 'agent-avatar-bot',
         displayName: 'Avatar Bot',
-        avatarUrl: null,
+        avatarUrl: 'https://shadowob.com/avatar.png',
         isBot: true,
       }
       const agent = {
@@ -309,7 +328,7 @@ describe('AgentService', () => {
       })
       const logger = createMockLogger()
 
-      const service = new AgentService({
+      const service = new BotService({
         agentDao: agentDao as any,
         userDao: userDao as any,
         logger: logger as any,
@@ -324,9 +343,11 @@ describe('AgentService', () => {
         ownerId: 'owner-1',
       })
 
-      expect(userDao.update).toHaveBeenCalledWith('bot-user-2', {
-        avatarUrl: 'https://shadowob.com/avatar.png',
-      })
+      expect(agentDao.createBotUser).toHaveBeenCalledWith(
+        expect.objectContaining({ avatarUrl: 'https://shadowob.com/avatar.png' }),
+        {},
+      )
+      expect(userDao.update).not.toHaveBeenCalled()
       expect(result.botUser.avatarUrl).toBe('https://shadowob.com/avatar.png')
     })
 
@@ -341,7 +362,7 @@ describe('AgentService', () => {
       const userDao = createMockUserDao()
       const logger = createMockLogger()
 
-      const service = new AgentService({
+      const service = new BotService({
         agentDao: agentDao as any,
         userDao: userDao as any,
         logger: logger as any,
@@ -371,7 +392,7 @@ describe('AgentService', () => {
       const userDao = createMockUserDao()
       const logger = createMockLogger()
 
-      const service = new AgentService({
+      const service = new BotService({
         agentDao: agentDao as any,
         userDao: userDao as any,
         logger: logger as any,
@@ -412,11 +433,11 @@ describe('AgentService', () => {
         findById: vi.fn().mockResolvedValue(agent),
       })
       const userDao = createMockUserDao({
-        findById: vi.fn().mockResolvedValue(botUser),
+        contactProfiles: vi.fn().mockResolvedValue([botUser]),
       })
       const logger = createMockLogger()
 
-      const service = new AgentService({
+      const service = new BotService({
         agentDao: agentDao as any,
         userDao: userDao as any,
         logger: logger as any,
@@ -434,7 +455,7 @@ describe('AgentService', () => {
       const userDao = createMockUserDao()
       const logger = createMockLogger()
 
-      const service = new AgentService({
+      const service = new BotService({
         agentDao: agentDao as any,
         userDao: userDao as any,
         logger: logger as any,
@@ -459,7 +480,7 @@ describe('AgentService', () => {
         findById: vi.fn().mockResolvedValue(agent),
         updateConfig: vi.fn().mockResolvedValue(agent),
       })
-      const service = new AgentService({
+      const service = new BotService({
         agentDao: agentDao as any,
         userDao: createMockUserDao() as any,
         logger: createMockLogger() as any,
@@ -470,7 +491,7 @@ describe('AgentService', () => {
           name: '/audit',
           description: ' Run a complete audit ',
           aliases: ['/a', 'audit', 'bad alias!'],
-          packId: 'seomachine-buddy',
+          packId: 'seomachine-bot',
           sourcePath: '/agent-packs/seomachine/commands/audit/SKILL.md',
           interaction: {
             kind: 'form',
@@ -488,7 +509,7 @@ describe('AgentService', () => {
           name: 'audit',
           description: 'Run a complete audit',
           aliases: ['a'],
-          packId: 'seomachine-buddy',
+          packId: 'seomachine-bot',
           sourcePath: '/agent-packs/seomachine/commands/audit/SKILL.md',
           interaction: {
             kind: 'form',
@@ -505,6 +526,7 @@ describe('AgentService', () => {
           slashCommands: commands,
           slashCommandsUpdatedAt: expect.any(String),
         }),
+        expect.any(Object),
       )
     })
 
@@ -522,7 +544,7 @@ describe('AgentService', () => {
       const agentDao = createMockAgentDao({
         findById: vi.fn().mockResolvedValue(agent),
       })
-      const service = new AgentService({
+      const service = new BotService({
         agentDao: agentDao as any,
         userDao: createMockUserDao() as any,
         logger: createMockLogger() as any,
@@ -564,7 +586,7 @@ describe('AgentService', () => {
       })
       const logger = createMockLogger()
 
-      const service = new AgentService({
+      const service = new BotService({
         agentDao: agentDao as any,
         userDao: userDao as any,
         logger: logger as any,
@@ -582,6 +604,17 @@ describe('AgentService', () => {
       expect(decoded.username).toBe('agent-test')
       expect(decoded.agentId).toBe('agent-1')
       expect(decoded.ownerId).toBe('owner-1')
+      expect(agentDao.rotateCredential).toHaveBeenCalledWith(
+        {},
+        {
+          agentId: 'agent-1',
+          userId: 'bot-user-1',
+          ownerId: 'owner-1',
+          digest: expect.stringMatching(/^[0-9a-f]{64}$/),
+          expiresAt: new Date(decoded.exp! * 1000),
+        },
+      )
+      expect(agentDao.updateConfig).not.toHaveBeenCalled()
     })
 
     it('should throw 404 if agent not found', async () => {
@@ -591,15 +624,13 @@ describe('AgentService', () => {
       const userDao = createMockUserDao()
       const logger = createMockLogger()
 
-      const service = new AgentService({
+      const service = new BotService({
         agentDao: agentDao as any,
         userDao: userDao as any,
         logger: logger as any,
       })
 
-      await expect(service.generateToken('nonexistent', 'owner-1')).rejects.toThrow(
-        'Agent not found',
-      )
+      await expect(service.generateToken('nonexistent', 'owner-1')).rejects.toThrow('Bot not found')
     })
 
     it('should throw 403 if not the owner', async () => {
@@ -615,69 +646,59 @@ describe('AgentService', () => {
       const userDao = createMockUserDao()
       const logger = createMockLogger()
 
-      const service = new AgentService({
+      const service = new BotService({
         agentDao: agentDao as any,
         userDao: userDao as any,
         logger: logger as any,
       })
 
       await expect(service.generateToken('agent-1', 'other-owner')).rejects.toThrow(
-        'Not the owner of this agent',
+        'Not the owner of this Bot',
       )
     })
   })
 
   describe('lifecycle', () => {
-    it('should start an agent', async () => {
+    it.each([
+      true,
+      false,
+    ])('changes participation to %s once under the owner lock', async (enabled) => {
       const agent = {
         id: 'agent-1',
-        userId: 'bot-user-1',
-        status: 'stopped',
-      }
-
-      const agentDao = createMockAgentDao({
-        findById: vi.fn().mockResolvedValue(agent),
-        updateStatus: vi.fn().mockResolvedValue({ ...agent, status: 'running' }),
-      })
-      const userDao = createMockUserDao()
-      const logger = createMockLogger()
-
-      const service = new AgentService({
-        agentDao: agentDao as any,
-        userDao: userDao as any,
-        logger: logger as any,
-      })
-
-      await service.start('agent-1')
-      expect(agentDao.updateStatus).toHaveBeenCalledWith('agent-1', 'running')
-    })
-
-    it('should stop an agent', async () => {
-      const agent = {
-        id: 'agent-1',
-        userId: 'bot-user-1',
         ownerId: 'owner-1',
-        status: 'running',
+        userId: 'bot-1',
+        status: enabled ? 'stopped' : 'running',
       }
-
       const agentDao = createMockAgentDao({
         findById: vi.fn().mockResolvedValue(agent),
-        updateStatus: vi.fn().mockResolvedValue({ ...agent, status: 'stopped' }),
+        updateStatus: vi.fn().mockImplementation((_id, status) => Object.assign(agent, { status })),
       })
       const userDao = createMockUserDao()
-      const logger = createMockLogger()
-
-      const service = new AgentService({
+      const service = new BotService({
         agentDao: agentDao as any,
         userDao: userDao as any,
-        logger: logger as any,
+        logger: createMockLogger() as any,
       })
-
-      await service.stop('agent-1')
-      expect(agentDao.updateStatus).toHaveBeenCalledWith('agent-1', 'stopped')
+      await expect(service.update(agent.id, 'someone-else', { enabled })).rejects.toMatchObject({
+        status: 403,
+      })
+      expect(agentDao.updateStatus).not.toHaveBeenCalled()
+      for (let retry = 0; retry < 2; retry++)
+        expect((await service.update(agent.id, agent.ownerId, { enabled }))?.enabled).toBe(enabled)
+      expect(agentDao.updateStatus).toHaveBeenCalledExactlyOnceWith(
+        agent.id,
+        enabled ? 'running' : 'stopped',
+        expect.any(Object),
+      )
+      if (!enabled)
+        expect(userDao.updateStatus).toHaveBeenCalledExactlyOnceWith(
+          agent.userId,
+          'offline',
+          agentDao.updateStatus.mock.calls[0][2],
+        )
     })
 
-    it('should delete an agent (stop first if running)', async () => {
+    it('deletes an unleased Bot and its Bot identity in the same transaction', async () => {
       const agent = {
         id: 'agent-1',
         userId: 'bot-user-1',
@@ -693,16 +714,18 @@ describe('AgentService', () => {
       const userDao = createMockUserDao()
       const logger = createMockLogger()
 
-      const service = new AgentService({
+      const service = new BotService({
         agentDao: agentDao as any,
         userDao: userDao as any,
         logger: logger as any,
       })
 
       await service.delete('agent-1')
-      expect(agentDao.updateStatus).toHaveBeenCalledWith('agent-1', 'stopped')
-      expect(agentDao.deleteByUserIdAndId).toHaveBeenCalledWith('owner-1', 'agent-1')
-      expect(userDao.delete).toHaveBeenCalledWith('bot-user-1')
+      expect(agentDao.assertNotRented).toHaveBeenCalledWith('agent-1', expect.any(Object))
+      const tx = agentDao.assertNotRented.mock.calls[0]![1]
+      expect(agentDao.deleteByUserIdAndId).toHaveBeenCalledWith('owner-1', 'agent-1', tx)
+      expect(userDao.deleteBot).toHaveBeenCalledWith('bot-user-1', tx)
+      expect(userDao.delete).not.toHaveBeenCalled()
     })
   })
 })
@@ -712,212 +735,84 @@ describe('AgentService', () => {
 // ═══════════════════════════════════════════════════════════════
 
 describe('Agent Handler (HTTP)', () => {
-  // We test the handler through Hono mock requests
-  // This pattern matches the existing e2e.test.ts approach
-
-  it('should expose agent API routes pattern', () => {
-    // Verify createAgentHandler assembles correct routes
-    // (Detailed integration tests would require a full DI container)
-    expect(typeof signAgentToken).toBe('function')
-    expect(typeof signAccessToken).toBe('function')
-  })
-
-  it('agent token should be accepted by authMiddleware', async () => {
+  async function authority(active: boolean, install = true) {
     const { Hono } = await import('hono')
-    const app = new Hono()
-
-    // Simulate authMiddleware
-    app.use('*', async (c, next) => {
-      const authHeader = c.req.header('Authorization')
-      if (!authHeader?.startsWith('Bearer ')) {
-        return c.json({ error: 'Unauthorized' }, 401)
-      }
-      const token = authHeader.slice(7)
-      try {
-        const payload = verifyToken(token)
-        c.set('user', payload as never)
-        await next()
-      } catch {
-        return c.json({ error: 'Invalid token' }, 401)
-      }
-    })
-
-    app.get('/api/auth/me', (c) => {
-      const user = c.get('user') as { userId: string; username: string }
-      return c.json({ id: user.userId, username: user.username })
-    })
-
-    // Generate an agent token
-    const agentToken = signAgentToken({
-      userId: 'bot-123',
-      email: 'agent-test@shadowob.bot',
-      username: 'agent-test',
-    })
-
-    const res = await app.request('/api/auth/me', {
-      headers: { Authorization: `Bearer ${agentToken}` },
-    })
-
-    expect(res.status).toBe(200)
-    const data = await res.json()
-    expect(data.id).toBe('bot-123')
-    expect(data.username).toBe('agent-test')
-  })
-
-  it('stored legacy agent token should be accepted as an opaque fallback', async () => {
-    const { Hono } = await import('hono')
-    const { authMiddleware, createStoredAgentTokenMiddleware } = await import(
+    const { authMiddleware, createCredentialMiddleware } = await import(
       '../src/middleware/auth.middleware'
     )
+    const agentDao = createMockAgentDao({ credentialActive: vi.fn().mockResolvedValue(active) })
+    const resolve = vi.fn((name: string) => {
+      if (name === 'agentDao') return agentDao
+      throw new Error(name)
+    })
     const app = new Hono()
-    const agentDao = createMockAgentDao({
-      findByTokenHash: vi.fn().mockResolvedValue(null),
-      findByLastToken: vi.fn().mockResolvedValue({ userId: 'bot-legacy' }),
-    })
-    const container = {
-      resolve: vi.fn((name: string) => {
-        if (name === 'agentDao') return agentDao
-        throw new Error(`Unexpected dependency: ${name}`)
-      }),
-    }
-
-    app.use(
-      '*',
-      createStoredAgentTokenMiddleware(
-        container as Parameters<typeof createStoredAgentTokenMiddleware>[0],
-      ),
+    if (install) app.use('*', createCredentialMiddleware({ resolve } as never))
+    app.get('/me', authMiddleware, (c) => c.json(c.get('actor')))
+    const call = (raw: string) =>
+      app.request('/me', { headers: { authorization: 'Bearer ' + raw } })
+    return { agentDao, resolve, call }
+  }
+  const ids = { userId: 'bot-1', ownerId: 'owner-1', agentId: 'agent-1' }
+  it('rejects unregistered and rotated credentials and never falls back to a signature alone', async () => {
+    const { call, agentDao } = await authority(false)
+    const token = signAgentToken(ids)
+    const res = await call(token)
+    expect(res.status).toBe(401)
+    expect(await res.json()).toMatchObject({ code: 'BOT_CREDENTIAL_REVOKED' })
+    expect(agentDao.credentialActive).toHaveBeenCalledWith(
+      'agent-1',
+      'owner-1',
+      'bot-1',
+      expect.stringMatching(/^[a-f0-9]{64}$/),
     )
-    app.use('*', authMiddleware)
-    app.get('/api/auth/me', (c) => {
-      const user = c.get('user') as { userId: string }
-      return c.json({ id: user.userId })
-    })
-
-    const res = await app.request('/api/auth/me', {
-      headers: { Authorization: 'Bearer legacy-agent-token' },
-    })
-
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ id: 'bot-legacy' })
-    expect(agentDao.findByTokenHash).toHaveBeenCalled()
-    expect(agentDao.findByLastToken).toHaveBeenCalledWith('legacy-agent-token')
+    const bare = await authority(true, false)
+    expect((await bare.call(token)).status).toBe(401)
+    expect(
+      (await bare.call(signAccessToken({ userId: 'owner-1', sessionId: 'device' }))).status,
+    ).toBe(401)
+    expect(bare.resolve).not.toHaveBeenCalled()
   })
-
-  it('valid agent JWT should be enriched with owner identity for policy checks', async () => {
-    const { Hono } = await import('hono')
-    const { authMiddleware, createStoredAgentTokenMiddleware } = await import(
-      '../src/middleware/auth.middleware'
-    )
-    const app = new Hono()
-    const agentToken = signAgentToken({
-      userId: 'bot-user-1',
-      email: 'agent-test@shadowob.bot',
-      username: 'agent-test',
-      scopes: ['rental:usage:write'],
-    })
-    const userDao = createMockUserDao({
-      findById: vi.fn().mockResolvedValue({ id: 'bot-user-1' }),
-    })
-    const agentDao = createMockAgentDao({
-      findByTokenHash: vi.fn().mockResolvedValue({
-        id: 'agent-1',
-        userId: 'bot-user-1',
-        ownerId: 'owner-1',
-      }),
-      findByUserId: vi.fn().mockResolvedValue(null),
-      findByLastToken: vi.fn().mockResolvedValue(null),
-    })
-    const container = {
-      resolve: vi.fn((name: string) => {
-        if (name === 'userDao') return userDao
-        if (name === 'agentDao') return agentDao
-        throw new Error(`Unexpected dependency: ${name}`)
-      }),
+  it('rejects plaintext, incorrect signatures, incomplete claims and expired JWTs without a database lookup', async () => {
+    const { call, resolve } = await authority(true)
+    const { default: jwt } = await import('jsonwebtoken')
+    const payload = {
+      ...ids,
+      typ: 'agent',
+      jti: 'credential',
+      aud: 'shadow:agent',
+      iss: process.env.JWT_ISSUER ?? 'shadow',
     }
-
-    app.use(
-      '*',
-      createStoredAgentTokenMiddleware(
-        container as Parameters<typeof createStoredAgentTokenMiddleware>[0],
-      ),
-    )
-    app.use('*', authMiddleware)
-    app.get('/api/auth/me', (c) => {
-      const actor = c.get('actor') as { kind: string; agentId?: string; ownerId?: string }
-      return c.json(actor)
-    })
-
-    const res = await app.request('/api/auth/me', {
-      headers: { Authorization: `Bearer ${agentToken}` },
-    })
-
+    for (const candidate of [
+      'opaque-value',
+      jwt.sign(payload, 'unrecognized-key', { expiresIn: 60 }),
+      jwt.sign(payload, process.env.JWT_SECRET!, { expiresIn: -5 }),
+      signAgentToken({ userId: ids.userId }),
+    ])
+      expect((await call(candidate)).status).toBe(401)
+    expect(resolve).not.toHaveBeenCalled()
+  })
+  it('binds the active signed Bot to its exact agent and human owner', async () => {
+    const { call, agentDao } = await authority(true)
+    const res = await call(signAgentToken(ids))
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({
-      kind: 'agent',
-      agentId: 'agent-1',
-      ownerId: 'owner-1',
+      userId: ids.userId,
+      ownerId: ids.ownerId,
+      botId: ids.agentId,
+      kind: 'bot',
     })
-    expect(agentDao.findByTokenHash).toHaveBeenCalled()
-  })
-
-  it('stored agent token should recover when a valid JWT points to a deleted bot user', async () => {
-    const { Hono } = await import('hono')
-    const { authMiddleware, createStoredAgentTokenMiddleware } = await import(
-      '../src/middleware/auth.middleware'
-    )
-    const app = new Hono()
-    const staleToken = signAgentToken({
-      userId: 'deleted-bot-user',
-      email: 'agent-stale@shadowob.bot',
-      username: 'agent-stale',
-    })
-    const userDao = createMockUserDao({
-      findById: vi.fn().mockResolvedValue(null),
-    })
-    const agentDao = createMockAgentDao({
-      findByTokenHash: vi.fn().mockResolvedValue(null),
-      findByLastToken: vi.fn().mockResolvedValue({ userId: 'current-bot-user' }),
-    })
-    const container = {
-      resolve: vi.fn((name: string) => {
-        if (name === 'userDao') return userDao
-        if (name === 'agentDao') return agentDao
-        throw new Error(`Unexpected dependency: ${name}`)
-      }),
-    }
-
-    app.use(
-      '*',
-      createStoredAgentTokenMiddleware(
-        container as Parameters<typeof createStoredAgentTokenMiddleware>[0],
-      ),
-    )
-    app.use('*', authMiddleware)
-    app.get('/api/auth/me', (c) => {
-      const user = c.get('user') as { userId: string }
-      return c.json({ id: user.userId })
-    })
-
-    const res = await app.request('/api/auth/me', {
-      headers: { Authorization: `Bearer ${staleToken}` },
-    })
-
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ id: 'current-bot-user' })
-    expect(userDao.findById).toHaveBeenCalledWith('deleted-bot-user')
-    expect(agentDao.findByTokenHash).toHaveBeenCalled()
-    expect(agentDao.findByLastToken).toHaveBeenCalledWith(staleToken)
+    expect(agentDao.credentialActive).toHaveBeenCalledTimes(1)
   })
 
   it('should return 409 when creating agent with duplicate username', async () => {
     const { Hono } = await import('hono')
-    const { createAgentHandler } = await import('../src/handlers/agent.handler')
+    const { createBotHandler } = await import('../src/modules/agents/routes/bot.handler')
 
     const app = new Hono()
 
     const container = {
       resolve: (name: string) => {
-        if (name === 'agentService') {
+        if (name === 'botService') {
           return {
             create: vi.fn().mockRejectedValue(
               Object.assign(new Error('Username already taken'), {
@@ -936,7 +831,7 @@ describe('Agent Handler (HTTP)', () => {
         if (name === 'agentListingDao') return { findByAgentIds: vi.fn().mockResolvedValue([]) }
         if (name === 'rentalContractDao')
           return { findActiveByListingId: vi.fn().mockResolvedValue(null) }
-        if (name === 'agentPolicyService') {
+        if (name === 'botPolicyService') {
           return {
             getRemoteConfig: vi.fn(),
             getPolicies: vi.fn(),
@@ -948,23 +843,20 @@ describe('Agent Handler (HTTP)', () => {
       },
     }
 
-    app.route('/api/agents', createAgentHandler(container as never))
-
-    const token = signAccessToken({
-      userId: 'owner-1',
-      email: 'owner@example.com',
-      username: 'owner',
+    app.use('*', async (c, next) => {
+      c.set('user', { userId: 'owner-1', tokenKind: 'jwt' })
+      await next()
     })
+    app.route('/api/bots', createBotHandler(container as never))
 
-    const res = await app.request('/api/agents', {
+    const res = await app.request('/api/bots', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({
-        name: 'Dup Buddy',
-        username: 'dup-buddy',
+        name: 'Dup Bot',
+        username: 'dup-bot',
         kernelType: 'openclaw',
         config: {},
       }),

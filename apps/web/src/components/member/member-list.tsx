@@ -1,3 +1,11 @@
+import {
+  availableBots,
+  channelPolicy,
+  changeChannelPolicy,
+  type ChannelPolicyChange,
+} from '../../lib/bots'
+import type { ShadowBotView } from '@shadowob/sdk'
+import type { BusinessBotPolicyPatch } from '@shadowob/sdk/platform'
 import { DecorativeImage, cn, GlassPanel } from '@shadowob/ui'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
@@ -25,7 +33,7 @@ import { BuddyListItem, memberToBuddyItem } from '../common/buddy-list-item'
 import { useConfirmStore } from '../common/confirm-dialog'
 import { useContextMenuPosition } from '../common/context-menu'
 import { InvitePanel } from '../common/invite-panel'
-import { normalizeBuddyAgentPresenceStatus } from '../common/presence-avatar'
+import { normalizeBotPresence } from '../common/presence-avatar'
 import { UserProfileCard } from '../common/user-profile-card'
 
 interface MemberUser {
@@ -45,7 +53,7 @@ interface Member {
   nickname: string | null
   joinedAt: string
   totalOnlineSeconds?: number
-  agent?: {
+  bot?: {
     ownerId?: string | null
     status?: string | null
     lastHeartbeat?: string | null
@@ -63,45 +71,16 @@ interface Member {
 
 export type MemberListInitialMember = Member
 
-type BuddyPolicyConfig = {
-  replyToUsers?: string[]
-  keywords?: string[]
-  mentionOnly?: boolean
-  replyToBuddy?: boolean
-  maxBuddyTurns?: number
-  smartReply?: boolean
-}
-
 type ReplyTriggerMode = 'replyAll' | 'mentionOnly' | 'disabled'
 
 function memberPresenceStatus(member: Member) {
   if (!member.user) return 'offline'
   if (!member.user.isBot) return member.user.status
-  return normalizeBuddyAgentPresenceStatus({
+  return normalizeBotPresence({
     userStatus: member.user.status,
-    agentStatus: member.agent?.status,
-    lastHeartbeat: member.agent?.lastHeartbeat,
+    botStatus: member.bot?.status,
+    lastHeartbeat: member.bot?.lastHeartbeat,
   })
-}
-
-interface BuddyAgent {
-  id: string
-  ownerId: string
-  accessRole?: 'owner' | 'tenant'
-  totalOnlineSeconds?: number
-  config?: Record<string, unknown>
-  owner?: {
-    id: string
-    username: string
-    displayName: string | null
-    avatarUrl: string | null
-  } | null
-  botUser?: {
-    id: string
-    username: string
-    displayName: string | null
-    avatarUrl: string | null
-  } | null
 }
 
 export const MemberList = memo(function MemberList({
@@ -172,8 +151,8 @@ export const MemberList = memo(function MemberList({
   })
 
   const { data: buddyAgents = [] } = useQuery({
-    queryKey: ['members-buddy-agents', currentServerId],
-    queryFn: () => fetchApi<BuddyAgent[]>('/api/agents?includeRentals=true'),
+    queryKey: ['members-bots', currentServerId],
+    queryFn: availableBots,
     enabled:
       !!currentServerId && (showInvitePanel || Boolean(profileMember) || Boolean(contextMenu)),
     staleTime: 60_000,
@@ -183,7 +162,7 @@ export const MemberList = memo(function MemberList({
     if (!currentServerId) return
     queryClient.invalidateQueries({ queryKey: ['members', currentServerId, currentChannelId] })
     queryClient.invalidateQueries({ queryKey: ['members', currentServerId] })
-    queryClient.invalidateQueries({ queryKey: ['members-buddy-agents', currentServerId] })
+    queryClient.invalidateQueries({ queryKey: ['members-bots', currentServerId] })
     queryClient.invalidateQueries({ queryKey: ['server-members', currentServerId] })
     if (currentChannelId) {
       queryClient.invalidateQueries({ queryKey: ['channel-members', currentChannelId] })
@@ -240,30 +219,14 @@ export const MemberList = memo(function MemberList({
     },
   })
 
-  // Update Buddy policy mutation.
   const updateBuddyPolicy = useMutation({
-    mutationFn: ({
-      channelId,
-      agentId,
-      mode,
-      config,
-    }: {
-      channelId: string
-      agentId: string
-      mode: string
-      config?: {
-        replyToUsers?: string[]
-        keywords?: string[]
-        mentionOnly?: boolean
-        replyToBuddy?: boolean
-        maxBuddyTurns?: number
-        smartReply?: boolean
-      }
-    }) =>
-      fetchApi(`/api/channels/${channelId}/agents/${agentId}/policy`, {
-        method: 'PUT',
-        body: JSON.stringify({ mode, config }),
-      }),
+    mutationFn: changeChannelPolicy,
+    onSuccess: (_, change) => {
+      queryClient.invalidateQueries({
+        queryKey: ['bot-policy', change.policy.channelId, change.botId],
+      })
+      setContextMenu(null)
+    },
   })
 
   // Context menu handler
@@ -307,16 +270,16 @@ export const MemberList = memo(function MemberList({
       const totalOnlineSeconds =
         typeof member.totalOnlineSeconds === 'number'
           ? member.totalOnlineSeconds
-          : typeof member.agent?.totalOnlineSeconds === 'number'
-            ? member.agent.totalOnlineSeconds
+          : typeof member.bot?.totalOnlineSeconds === 'number'
+            ? member.bot.totalOnlineSeconds
             : undefined
       meta.set(member.userId, {
         ownerName: member.creator?.nickname ?? member.creator?.username ?? undefined,
-        ownerId: member.agent?.ownerId ?? member.creator?.uid ?? undefined,
+        ownerId: member.bot?.ownerId ?? member.creator?.uid ?? undefined,
         ownerAvatarUrl: member.creator?.avatarUrl ?? null,
         description:
-          typeof member.agent?.config?.description === 'string'
-            ? member.agent.config.description
+          typeof member.bot?.config?.description === 'string'
+            ? member.bot.config.description
             : undefined,
         totalOnlineSeconds,
       })
@@ -495,12 +458,12 @@ export const MemberList = memo(function MemberList({
             for (const member of items) {
               if (!member.user?.isBot) continue
               const buddyUserId = member.userId
-              const ownerId = member.agent?.ownerId ?? member.creator?.uid
+              const ownerId = member.bot?.ownerId ?? member.creator?.uid
               const totalOnlineSeconds =
                 typeof member.totalOnlineSeconds === 'number'
                   ? member.totalOnlineSeconds
-                  : typeof member.agent?.totalOnlineSeconds === 'number'
-                    ? member.agent.totalOnlineSeconds
+                  : typeof member.bot?.totalOnlineSeconds === 'number'
+                    ? member.bot.totalOnlineSeconds
                     : undefined
               if (ownerId) buddyOwnerByUserId.set(buddyUserId, ownerId)
               buddyMetaByUserId.set(buddyUserId, {
@@ -508,8 +471,8 @@ export const MemberList = memo(function MemberList({
                 ownerId: ownerId ?? undefined,
                 ownerAvatarUrl: member.creator?.avatarUrl ?? null,
                 description:
-                  typeof member.agent?.config?.description === 'string'
-                    ? member.agent.config.description
+                  typeof member.bot?.config?.description === 'string'
+                    ? member.bot.config.description
                     : undefined,
                 totalOnlineSeconds,
               })
@@ -801,27 +764,9 @@ function BuddyContextMenu({
   setContextMenu: (m: null) => void
   activeChannelId: string | null
   activeServerId: string | null
-  buddyAgents: BuddyAgent[]
+  buddyAgents: ShadowBotView[]
   members: Member[]
-  updateBuddyPolicy: ReturnType<
-    typeof useMutation<
-      unknown,
-      Error,
-      {
-        channelId: string
-        agentId: string
-        mode: string
-        config?: {
-          replyToUsers?: string[]
-          keywords?: string[]
-          mentionOnly?: boolean
-          replyToBuddy?: boolean
-          maxBuddyTurns?: number
-          smartReply?: boolean
-        }
-      }
-    >
-  >
+  updateBuddyPolicy: ReturnType<typeof useMutation<unknown, Error, ChannelPolicyChange>>
   removeBuddyFromChannel: ReturnType<
     typeof useMutation<unknown, Error, { channelId: string; userId: string }>
   >
@@ -837,7 +782,6 @@ function BuddyContextMenu({
   const [customMentionOnly, setCustomMentionOnly] = useState(false)
   // Buddy interaction settings
   const [customReplyToBuddy, setCustomReplyToBuddy] = useState(true)
-  const [customMaxBuddyTurns, setCustomMaxBuddyTurns] = useState(4)
   const [customSmartReply, setCustomSmartReply] = useState(true)
   const [userPickerOpen, setUserPickerOpen] = useState(false)
   const [userPickerSearch, setUserPickerSearch] = useState('')
@@ -853,109 +797,62 @@ function BuddyContextMenu({
   // Use the hook for accurate position calculation
   const position = useContextMenuPosition(contextMenu.x, contextMenu.y, menuRef, 180)
 
-  // Fetch current policy for the Buddy in this channel.
   const { data: currentPolicy } = useQuery({
-    queryKey: ['agent-policy', activeChannelId, agent?.id],
-    queryFn: () =>
-      fetchApi<{
-        mentionOnly: boolean
-        listen: boolean
-        reply: boolean
-        config: Record<string, unknown>
-      }>(`/api/channels/${activeChannelId}/agents/${agent!.id}/policy`),
+    queryKey: ['bot-policy', activeChannelId, agent?.id],
+    queryFn: () => channelPolicy(agent!.id, activeChannelId!),
     enabled: !!isBuddy && !!activeChannelId && !!agent,
   })
-
-  const policyConfig = (currentPolicy?.config ?? {}) as BuddyPolicyConfig
-  const collaborationEnabled = policyConfig.replyToBuddy !== false
-  const collaborationExplicitlyDisabled = policyConfig.replyToBuddy === false
+  const policyConfig = currentPolicy?.config ?? {}
+  const collaborationEnabled = policyConfig.replyToBots === true
   const hasCustomRules = Boolean(
     policyConfig.replyToUsers?.length ||
       policyConfig.keywords?.length ||
       policyConfig.smartReply === false,
   )
+  const currentTriggerMode: ReplyTriggerMode =
+    currentPolicy?.reply === false
+      ? 'disabled'
+      : currentPolicy?.mentionOnly === false
+        ? 'replyAll'
+        : 'mentionOnly'
 
-  const currentTriggerMode: ReplyTriggerMode = (() => {
-    if (!currentPolicy) return 'replyAll'
-    if (!currentPolicy.reply) return 'disabled'
-    if (currentPolicy.mentionOnly) return 'mentionOnly'
-    return 'replyAll'
-  })()
-
-  const updateTriggerMode = (triggerMode: ReplyTriggerMode) => {
-    if (!activeChannelId || !agent) return
-    const mode =
-      triggerMode !== 'disabled' && (collaborationExplicitlyDisabled || hasCustomRules)
-        ? 'custom'
-        : triggerMode === 'disabled'
-          ? 'disabled'
-          : triggerMode
-    const config =
-      mode === 'custom'
-        ? {
-            ...(hasCustomRules && policyConfig.replyToUsers?.length
-              ? { replyToUsers: policyConfig.replyToUsers }
-              : {}),
-            ...(hasCustomRules && policyConfig.keywords?.length
-              ? { keywords: policyConfig.keywords }
-              : {}),
-            mentionOnly: triggerMode === 'mentionOnly',
-            ...(collaborationEnabled
-              ? {
-                  replyToBuddy: true,
-                  maxBuddyTurns: policyConfig.maxBuddyTurns ?? 4,
-                }
-              : { replyToBuddy: false }),
-            ...(policyConfig.smartReply === false ? { smartReply: false } : {}),
-          }
-        : undefined
+  // Use the effective policy's canonical Space ID even if navigation used a slug.
+  // A voice-only view cannot be used to write text permissions.
+  const savePolicy = (
+    patch: Omit<BusinessBotPolicyPatch, 'serverId' | 'channelId'>,
+    onSuccess?: () => void,
+  ) => {
+    if (
+      !agent ||
+      !activeChannelId ||
+      !currentPolicy ||
+      currentPolicy.channelId !== activeChannelId ||
+      currentPolicy.reply == null
+    )
+      return
     updateBuddyPolicy.mutate(
-      { channelId: activeChannelId, agentId: agent.id, mode, config },
       {
-        onSuccess: () => {
-          queryClient.invalidateQueries({
-            queryKey: ['agent-policy', activeChannelId, agent.id],
-          })
-          setContextMenu(null)
-        },
+        botId: agent.id,
+        policy: { serverId: currentPolicy.serverId, channelId: activeChannelId, ...patch },
       },
+      { onSuccess },
     )
   }
 
+  const updateTriggerMode = (mode: ReplyTriggerMode) => {
+    savePolicy({
+      reply: mode !== 'disabled',
+      ...(mode !== 'disabled' ? { listen: true, mentionOnly: mode === 'mentionOnly' } : {}),
+    })
+  }
+
   const toggleCollaboration = () => {
-    if (!activeChannelId || !agent) return
-    const nextEnabled = !collaborationEnabled
-    const triggerMode =
-      currentTriggerMode === 'disabled' && nextEnabled ? 'mentionOnly' : currentTriggerMode
-    const mode = triggerMode === 'disabled' && !nextEnabled ? 'disabled' : 'custom'
-    const config =
-      mode === 'custom'
-        ? {
-            ...(policyConfig.replyToUsers?.length
-              ? { replyToUsers: policyConfig.replyToUsers }
-              : {}),
-            ...(policyConfig.keywords?.length ? { keywords: policyConfig.keywords } : {}),
-            mentionOnly: triggerMode === 'mentionOnly',
-            ...(nextEnabled
-              ? {
-                  replyToBuddy: true,
-                  maxBuddyTurns: policyConfig.maxBuddyTurns ?? 4,
-                }
-              : { replyToBuddy: false }),
-            ...(policyConfig.smartReply === false ? { smartReply: false } : {}),
-          }
-        : undefined
-    updateBuddyPolicy.mutate(
-      { channelId: activeChannelId, agentId: agent.id, mode, config },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({
-            queryKey: ['agent-policy', activeChannelId, agent.id],
-          })
-          setContextMenu(null)
-        },
-      },
-    )
+    savePolicy({
+      ...(currentTriggerMode === 'disabled' && !collaborationEnabled
+        ? { reply: true, listen: true, mentionOnly: true }
+        : {}),
+      config: { replyToBots: !collaborationEnabled },
+    })
   }
 
   // Hover handlers for policy submenu
@@ -1131,23 +1028,11 @@ function BuddyContextMenu({
                   <button
                     type="button"
                     onClick={() => {
-                      // Pre-fill with current config (persisted values)
-                      const cfg = currentPolicy?.config as
-                        | {
-                            replyToUsers?: string[]
-                            keywords?: string[]
-                            mentionOnly?: boolean
-                            replyToBuddy?: boolean
-                            maxBuddyTurns?: number
-                            smartReply?: boolean
-                          }
-                        | undefined
-                      setCustomReplyToUsers(cfg?.replyToUsers ?? [])
-                      setCustomKeywords(cfg?.keywords?.join('\n') ?? '')
-                      setCustomMentionOnly(cfg?.mentionOnly ?? false)
-                      setCustomReplyToBuddy(cfg?.replyToBuddy !== false)
-                      setCustomMaxBuddyTurns(cfg?.maxBuddyTurns ?? 4)
-                      setCustomSmartReply(cfg?.smartReply ?? true)
+                      setCustomReplyToUsers(policyConfig.replyToUsers ?? [])
+                      setCustomKeywords((policyConfig.keywords ?? []).join('\n'))
+                      setCustomMentionOnly(currentPolicy?.mentionOnly !== false)
+                      setCustomReplyToBuddy(collaborationEnabled)
+                      setCustomSmartReply(policyConfig.smartReply ?? true)
                       setCustomPolicyOpen(true)
                       setPolicyOpen(false)
                     }}
@@ -1282,11 +1167,11 @@ function BuddyContextMenu({
                 </p>
                 {/* Selected user chips */}
                 <div className="flex flex-wrap gap-1.5 mb-2">
-                  {customReplyToUsers.map((username) => {
-                    const member = members.find((m) => m.user?.username === username)
+                  {customReplyToUsers.map((userId) => {
+                    const member = members.find((m) => m.userId === userId)
                     return (
                       <span
-                        key={username}
+                        key={userId}
                         className="inline-flex items-center gap-1 bg-primary/20 text-primary text-xs px-2 py-1 rounded-full"
                       >
                         {member?.user?.avatarUrl && (
@@ -1295,11 +1180,11 @@ function BuddyContextMenu({
                             className="w-3.5 h-3.5 rounded-full"
                           />
                         )}
-                        {member?.user?.displayName ?? username}
+                        {member?.user?.displayName ?? member?.user?.username ?? userId}
                         <button
                           type="button"
                           onClick={() =>
-                            setCustomReplyToUsers((prev) => prev.filter((u) => u !== username))
+                            setCustomReplyToUsers((prev) => prev.filter((u) => u !== userId))
                           }
                           className="ml-0.5 hover:text-danger transition"
                         >
@@ -1340,7 +1225,7 @@ function BuddyContextMenu({
                           )
                         })
                         .map((m) => {
-                          const selected = customReplyToUsers.includes(m.user!.username)
+                          const selected = customReplyToUsers.includes(m.userId)
                           return (
                             <button
                               key={m.userId}
@@ -1348,8 +1233,8 @@ function BuddyContextMenu({
                               onClick={() => {
                                 setCustomReplyToUsers((prev) =>
                                   selected
-                                    ? prev.filter((u) => u !== m.user!.username)
-                                    : [...prev, m.user!.username],
+                                    ? prev.filter((u) => u !== m.userId)
+                                    : [...prev, m.userId],
                                 )
                               }}
                               className="flex items-center gap-2 w-full px-3 py-1.5 text-sm hover:bg-bg-primary/50 transition"
@@ -1439,31 +1324,6 @@ function BuddyContextMenu({
                     {t('member.policyReplyToBuddyDesc')}
                   </p>
                 </div>
-
-                {/* Max Buddy turns */}
-                {customReplyToBuddy && (
-                  <div className="ml-6">
-                    <label className="block text-xs font-black text-text-secondary mb-1">
-                      {t('member.policyMaxBuddyTurns')}
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="range"
-                        min={1}
-                        max={8}
-                        value={customMaxBuddyTurns}
-                        onChange={(e) => setCustomMaxBuddyTurns(parseInt(e.target.value, 10))}
-                        className="flex-1 h-2 bg-bg-tertiary rounded-lg appearance-none cursor-pointer"
-                      />
-                      <span className="text-xs text-text-primary font-mono w-6 text-center">
-                        {customMaxBuddyTurns}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-text-muted mt-1">
-                      {t('member.policyMaxBuddyTurnsDesc')}
-                    </p>
-                  </div>
-                )}
               </div>
 
               <button
@@ -1474,30 +1334,19 @@ function BuddyContextMenu({
                     .split('\n')
                     .map((s) => s.trim())
                     .filter(Boolean)
-                  updateBuddyPolicy.mutate(
+                  savePolicy(
                     {
-                      channelId: activeChannelId,
-                      agentId: agent.id,
-                      mode: 'custom',
+                      listen: true,
+                      reply: true,
+                      mentionOnly: customMentionOnly,
                       config: {
-                        ...(replyToUsers.length ? { replyToUsers } : {}),
-                        ...(keywords.length ? { keywords } : {}),
-                        ...(customMentionOnly ? { mentionOnly: true } : {}),
-                        ...(customReplyToBuddy
-                          ? { replyToBuddy: true, maxBuddyTurns: customMaxBuddyTurns }
-                          : { replyToBuddy: false }),
-                        ...(customSmartReply !== true ? { smartReply: false } : {}),
+                        replyToUsers,
+                        keywords,
+                        replyToBots: customReplyToBuddy,
+                        smartReply: customSmartReply,
                       },
                     },
-                    {
-                      onSuccess: () => {
-                        queryClient.invalidateQueries({
-                          queryKey: ['agent-policy', activeChannelId, agent.id],
-                        })
-                        setCustomPolicyOpen(false)
-                        setContextMenu(null)
-                      },
-                    },
+                    () => setCustomPolicyOpen(false),
                   )
                 }}
                 disabled={updateBuddyPolicy.isPending}

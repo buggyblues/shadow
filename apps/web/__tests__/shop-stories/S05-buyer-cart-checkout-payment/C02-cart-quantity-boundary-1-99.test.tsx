@@ -26,7 +26,7 @@ describe('S05/C02 cart quantity boundary 1-99', () => {
           },
         ])
       }
-      if (String(path).includes('/shop/cart') && options?.method === 'POST') {
+      if (String(path).includes('/shop/cart/c1') && options?.method === 'PUT') {
         return Promise.resolve({ ok: true })
       }
       return Promise.resolve({})
@@ -44,12 +44,12 @@ describe('S05/C02 cart quantity boundary 1-99', () => {
     await userEvent.click(plusBtn)
 
     await waitFor(() => {
-      const postCalls = fetchApiMock.mock.calls.filter(
-        (c) => String(c[0]).includes('/shop/cart') && c[1]?.method === 'POST',
+      const putCalls = fetchApiMock.mock.calls.filter(
+        (c) => String(c[0]).includes('/shop/cart/c1') && c[1]?.method === 'PUT',
       )
-      expect(postCalls.length).toBe(2)
-      const first = JSON.parse(String(postCalls[0][1]?.body)) as { quantity: number }
-      const second = JSON.parse(String(postCalls[1][1]?.body)) as { quantity: number }
+      expect(putCalls.length).toBe(2)
+      const first = JSON.parse(String(putCalls[0][1]?.body)) as { quantity: number }
+      const second = JSON.parse(String(putCalls[1][1]?.body)) as { quantity: number }
       expect(first.quantity).toBe(1)
       expect(second.quantity).toBe(2)
     })

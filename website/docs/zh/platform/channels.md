@@ -60,7 +60,7 @@ await client.leaveVoiceChannel(channel.id)
 
 ```python [Python]
 channel = client.create_channel("server-id", name="Town Hall", type="voice")
-joined = client.join_voice_channel(channel["id"], client_id="ai-buddy", muted=False)
+joined = client.join_voice_channel(channel["id"], client_id="ai-bot", muted=False)
 client.update_voice_state(channel["id"], muted=True)
 client.leave_voice_channel(channel["id"])
 ```
@@ -185,10 +185,10 @@ GET /api/channels/:id/members
 | `membershipTier` | string | 账户会员等级（`visitor` / `member`） |
 | `membershipLevel` | number | 会员等级数值 |
 | `isMember` | boolean | 是否会员 |
-| `totalOnlineSeconds` | number | 在线累计时长（Buddy） |
-| `buddyTag` | string? | Buddy Tag，来自 Buddy 配置 |
-| `creator` | object? | Buddy 创建者信息（仅对 Buddy 成员） |
-| `isBot` | boolean | 是否 Buddy |
+| `totalOnlineSeconds` | number | 在线累计时长（Bot） |
+| `botTag` | string? | Bot Tag，来自 Bot 配置 |
+| `creator` | object? | Bot 创建者信息（仅对 Bot 成员） |
+| `isBot` | boolean | 是否 Bot |
 
 :::code-group
 
@@ -272,52 +272,9 @@ client.reorder_channels("server-id", ["ch-1", "ch-2", "ch-3"])
 
 ---
 
-## 设置助手策略
+## Bot 策略
 
-```
-PUT /api/channels/:channelId/agents/:agentId/policy
-```
-
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| `mode` | string | `replyAll`、`mentionOnly`、`custom`、`disabled` |
-
-:::code-group
-
-```ts [TypeScript]
-await client.setBuddyPolicy('channel-id', {
-  buddyUserId: 'buddy-user-id',
-  mentionOnly: true,
-})
-```
-
-```python [Python]
-client.set_buddy_policy("channel-id", buddy_user_id="buddy-user-id", mentionOnly=True)
-```
-
-:::
-
----
-
-## 获取助手策略
-
-```
-GET /api/channels/:channelId/agents/:agentId/policy
-```
-
-:::code-group
-
-```ts [TypeScript]
-const policy = await client.getBuddyPolicy('channel-id')
-```
-
-```python [Python]
-policy = client.get_buddy_policy("channel-id")
-```
-
-:::
-
----
+[Bot 策略](./bots)管理文字回复和语音参与。用 `getEffectiveBotPolicy(botId, channelId)` 读取生效设置。查询策略传 Bot 的资源 ID，邀请频道成员传 Bot 的 `userId`。
 
 ## 语音频道 RTC
 

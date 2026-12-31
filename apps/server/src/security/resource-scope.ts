@@ -4,8 +4,6 @@ export type ResourceKind =
   | 'space_app'
   | 'product'
   | 'order'
-  | 'deployment'
-  | 'namespace'
   | 'attachment'
   | 'wallet'
   | 'rental-contract'
@@ -14,20 +12,10 @@ export type ResourceKind =
   | 'user'
   | 'message'
   | 'inviteCode'
-  | 'backup'
-  | 'envvar'
-  | 'cluster'
   | 'config'
   | 'profileComment'
 
-export type ScopeKind =
-  | 'platform'
-  | 'server'
-  | 'shop'
-  | 'workspace'
-  | 'user'
-  | 'deployment'
-  | 'channel'
+export type ScopeKind = 'platform' | 'server' | 'shop' | 'workspace' | 'user' | 'channel'
 
 export type ResourceRef = {
   kind: ResourceKind
@@ -48,8 +36,6 @@ export const RESOURCE_SCOPE_PARENT: Partial<Record<ResourceKind, ScopeKind[]>> =
   space_app: ['server'],
   product: ['shop'],
   order: ['shop', 'user'],
-  deployment: ['user', 'platform'],
-  namespace: ['platform', 'deployment'],
   attachment: ['server', 'workspace', 'user'],
   wallet: ['user'],
   'rental-contract': ['user', 'server'],

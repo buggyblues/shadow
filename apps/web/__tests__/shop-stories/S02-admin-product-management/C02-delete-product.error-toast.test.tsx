@@ -21,11 +21,12 @@ describe('S02/C02 delete product error toast', () => {
   it('删除商品失败时应显示错误提示', async () => {
     fetchApiMock.mockImplementation((path: string, options?: RequestInit) => {
       if (
-        String(path).includes('/shop/products') &&
+        String(path).includes('/api/shops/s1/products') &&
         (!options?.method || options.method === 'GET')
       ) {
         return Promise.resolve({
-          products: [
+          nextOffset: null,
+          items: [
             {
               id: 'p1',
               shopId: 's1',
@@ -46,7 +47,7 @@ describe('S02/C02 delete product error toast', () => {
           total: 1,
         })
       }
-      if (String(path).includes('/shop/products/p1') && options?.method === 'DELETE') {
+      if (String(path).includes('/api/shops/s1/products/p1') && options?.method === 'DELETE') {
         return Promise.reject(new Error('shop.deleteProductError(500)'))
       }
       if (

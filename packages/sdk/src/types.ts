@@ -1,11 +1,6 @@
 // ─── Shadow SDK Types ───────────────────────────────────────────────────────
 
 import type {
-  BuddyInboxAdmissionMode as SharedBuddyInboxAdmissionMode,
-  BuddyInboxAdmissionPendingDelivery as SharedBuddyInboxAdmissionPendingDelivery,
-  BuddyInboxAdmissionPolicy as SharedBuddyInboxAdmissionPolicy,
-  BuddyInboxAdmissionRule as SharedBuddyInboxAdmissionRule,
-  BuddyInboxAdmissionSubjectKind as SharedBuddyInboxAdmissionSubjectKind,
   MentionSuggestion as SharedMentionSuggestion,
   MentionSuggestionTrigger as SharedMentionSuggestionTrigger,
   MessageCard as SharedMessageCard,
@@ -21,22 +16,6 @@ import type {
   PresenceChangePayload as SharedPresenceChangePayload,
   PresenceSnapshotPayload as SharedPresenceSnapshotPayload,
   ShadowWidgetDefinition as SharedShadowWidgetDefinition,
-  TaskMessageCardTag as SharedTaskMessageCardTag,
-  TaskMessageOutputContract as SharedTaskMessageOutputContract,
-  TaskMessagePrivacy as SharedTaskMessagePrivacy,
-  TaskMessageRequirements as SharedTaskMessageRequirements,
-} from '@shadowob/shared'
-
-export type {
-  ShadowAgentComputerPlacement,
-  ShadowComputer,
-  ShadowComputerBuddy,
-  ShadowComputerCapabilities,
-  ShadowComputerDevice,
-  ShadowComputerDeviceClass,
-  ShadowComputerKind,
-  ShadowComputerRuntime,
-  ShadowComputerStatus,
 } from '@shadowob/shared'
 
 // ─── Unified API Response Types ────────────────────────────────────────────
@@ -80,6 +59,11 @@ export interface ApiError {
 export type ApiResponse<T = unknown> = ApiSuccess<T> | ApiError
 
 // ─── Domain Types ─────────────────────────────────────────────────────────
+
+export interface ShadowMessagePage {
+  messages: ShadowMessage[]
+  nextOffset: number | null
+}
 
 /** Message returned by the Shadow REST API and Socket.IO broadcasts */
 export interface ShadowMessage {
@@ -197,7 +181,7 @@ export interface ShadowMessageMetadata {
 }
 
 export interface ShadowCommerceOfferCardInput {
-  id?: string
+  skuId?: string
   kind: 'offer'
   offerId: string
 }
@@ -214,15 +198,6 @@ export type ShadowMessagePollSummary = SharedMessagePollSummary
 export type ShadowPollVotersPage = SharedPollVotersPage
 export type ShadowMentionSuggestion = SharedMentionSuggestion
 export type ShadowMentionSuggestionTrigger = SharedMentionSuggestionTrigger
-export type ShadowTaskMessageCardTag = SharedTaskMessageCardTag
-export type ShadowTaskMessageRequirements = SharedTaskMessageRequirements
-export type ShadowTaskMessageOutputContract = SharedTaskMessageOutputContract
-export type ShadowTaskMessagePrivacy = SharedTaskMessagePrivacy
-export type ShadowBuddyInboxAdmissionMode = SharedBuddyInboxAdmissionMode
-export type ShadowBuddyInboxAdmissionSubjectKind = SharedBuddyInboxAdmissionSubjectKind
-export type ShadowBuddyInboxAdmissionRule = SharedBuddyInboxAdmissionRule
-export type ShadowBuddyInboxAdmissionPolicy = SharedBuddyInboxAdmissionPolicy
-export type ShadowBuddyInboxAdmissionPendingDelivery = SharedBuddyInboxAdmissionPendingDelivery
 
 export interface ShadowCreatePollInput {
   question: string
@@ -235,80 +210,6 @@ export interface ShadowCreatePollInput {
 export interface ShadowPollVoteInput {
   optionIds?: string[]
   answerIds?: number[]
-}
-
-export interface ShadowBuddyInboxSummary {
-  agent: {
-    id: string
-    ownerId: string
-    status?: string | null
-    user?: ShadowUser | null
-  }
-  channel: ShadowChannel | null
-  canManage: boolean
-  server?: {
-    id: string
-    name: string
-    slug?: string | null
-  }
-}
-
-export interface ShadowEnsureBuddyInboxResult {
-  channel: ShadowChannel
-  agent: ShadowBuddyInboxSummary['agent']
-  created: boolean
-}
-
-export interface ShadowBuddyInboxAdmissionPolicyResult {
-  channel: ShadowChannel | null
-  policy: ShadowBuddyInboxAdmissionPolicy
-}
-
-export interface ShadowBuddyInboxAdmissionPendingResult {
-  channel: ShadowChannel | null
-  pending: ShadowBuddyInboxAdmissionPendingDelivery[]
-}
-
-export interface ShadowBuddyInboxAdmissionPendingActionResult {
-  channel: ShadowChannel | null
-  pending: ShadowBuddyInboxAdmissionPendingDelivery
-  message?: ShadowMessage
-  policy?: ShadowBuddyInboxAdmissionPolicy
-}
-
-export interface ShadowInboxTaskStatusHook {
-  id: string
-  kind: 'space_app_command'
-  label?: string
-  trigger: {
-    event: 'task.status'
-    status: ShadowMessageCardStatus
-    phase?: 'after'
-  }
-  required?: boolean
-  appKey: string
-  command: string
-  input?: Record<string, unknown>
-  instruction?: string
-}
-
-export interface ShadowInboxTaskData {
-  statusHooks?: ShadowInboxTaskStatusHook[]
-  [key: string]: unknown
-}
-
-export interface ShadowInboxTaskInput {
-  title: string
-  body?: string
-  priority?: 'low' | 'normal' | 'medium' | 'high'
-  tags?: ShadowTaskMessageCardTag[]
-  app?: ShadowMessageCardApp
-  idempotencyKey?: string
-  source?: ShadowMessageCardSource
-  requirements?: ShadowTaskMessageRequirements
-  outputContract?: ShadowTaskMessageOutputContract
-  privacy?: ShadowTaskMessagePrivacy
-  data?: ShadowInboxTaskData
 }
 
 export interface ShadowAttachment {
@@ -577,7 +478,6 @@ export interface ShadowSpaceAppManifestI18nEntry {
     details?: string
     commandIndex?: string
   }
-  notifications?: Record<string, { title?: string; description?: string }>
 }
 
 export interface ShadowSpaceAppManifest {
@@ -609,7 +509,6 @@ export interface ShadowSpaceAppManifest {
     commandHints?: readonly string[]
   }[]
   events?: readonly string[]
-  notifications?: readonly ShadowSpaceAppNotificationTopic[]
   widgets?: readonly SharedShadowWidgetDefinition[]
   help?: {
     overview?: string
@@ -624,16 +523,6 @@ export interface ShadowSpaceAppManifest {
     contentTypes?: readonly string[]
   }
   mobile?: ShadowSpaceAppMobileConfig
-}
-
-export type ShadowSpaceAppNotificationChannel = 'in_app' | 'mobile_push' | 'web_push' | 'email'
-
-export interface ShadowSpaceAppNotificationTopic {
-  key: string
-  title: string
-  description?: string
-  defaultEnabled?: boolean
-  defaultChannels?: readonly ShadowSpaceAppNotificationChannel[]
 }
 
 export type ShadowSpaceAppMobileNavigationMode = 'compat' | 'immersive'
@@ -709,8 +598,8 @@ export interface ShadowSpaceAppCommandApproval {
   action: ShadowSpaceAppAction
   dataClass: ShadowSpaceAppDataClass
   actorKind: string
-  subjectKind: 'user' | 'buddy'
-  buddyAgentId?: string | null
+  subjectKind: 'user' | 'bot'
+  botId?: string | null
   approvalMode: ShadowSpaceAppApprovalMode
   reason: 'not_default' | 'first_time' | 'every_time' | 'restricted' | 'policy'
 }
@@ -721,9 +610,9 @@ export interface ShadowSpaceAppCommandConsent {
   appKey: string
   command: string
   permission: string
-  subjectKind: 'user' | 'buddy'
+  subjectKind: 'user' | 'bot'
   subjectUserId?: string | null
-  buddyAgentId?: string | null
+  botId?: string | null
   expiresAt?: string | null
 }
 
@@ -788,8 +677,8 @@ export interface ShadowSpaceAppActorProfile {
   avatarUrl?: string | null
 }
 
-export interface ShadowSpaceAppBuddyContext {
-  agentId: string
+export interface ShadowSpaceAppBotContext {
+  botId: string
   userId: string
   username?: string | null
   displayName?: string | null
@@ -797,11 +686,11 @@ export interface ShadowSpaceAppBuddyContext {
   avatarUrl?: string | null
   ownerId?: string | null
   status?: string | null
-  agentStatus?: string | null
+  botStatus?: string | null
 }
 
 export interface ShadowSpaceAppResourceContext {
-  buddies?: ShadowSpaceAppBuddyContext[]
+  bots?: ShadowSpaceAppBotContext[]
 }
 
 export interface ShadowSpaceAppTokenIntrospection {
@@ -823,19 +712,12 @@ export interface ShadowSpaceAppTokenIntrospection {
     actor: {
       kind?: string
       userId?: string | null
-      buddyAgentId?: string | null
+      botId?: string | null
       ownerId?: string | null
       profile?: ShadowSpaceAppActorProfile | null
     }
     channelId?: string | null
     resources?: ShadowSpaceAppResourceContext | null
-    task?: {
-      messageId: string
-      cardId: string
-      claimId?: string | null
-      workspaceId?: string | null
-      scopes?: string[]
-    }
     permission?: string
     action?: string
     dataClass?: string
@@ -958,16 +840,6 @@ export interface ShadowVoiceRenewResult {
   state: ShadowVoiceState
 }
 
-export interface ShadowVoicePolicy {
-  agentId: string
-  channelId: string
-  listen: boolean
-  autoJoin: boolean
-  consumeAudio: boolean
-  consumeScreenShare: boolean
-  screenshotIntervalSeconds: number | null
-}
-
 export type ShadowServerJoinRequestStatus = 'pending' | 'approved' | 'rejected'
 
 export interface ShadowServerAccess {
@@ -1020,22 +892,10 @@ export interface ShadowServerDesktopLayoutSpaceAppItem {
   hidden?: boolean
 }
 
-export interface ShadowServerDesktopLayoutBuddyInboxItem {
-  id: string
-  kind: 'buddy-inbox'
-  agentId: string
-  channelId?: string | null
-  title?: string
-  x: number
-  y: number
-  hidden?: boolean
-}
-
 export type ShadowServerDesktopLayoutItem =
   | ShadowServerDesktopLayoutWorkspaceItem
   | ShadowServerDesktopLayoutBuiltinAppItem
   | ShadowServerDesktopLayoutSpaceAppItem
-  | ShadowServerDesktopLayoutBuddyInboxItem
 
 export interface ShadowServerDesktopStickyNoteWidget {
   id: string
@@ -1050,8 +910,6 @@ export interface ShadowServerDesktopStickyNoteWidget {
   updatedAt?: string
 }
 
-export type ShadowServerDesktopChatInputWidgetMode = 'chat' | 'tasks'
-
 export interface ShadowServerDesktopChatInputWidget {
   id: string
   kind: 'chat-input'
@@ -1061,8 +919,7 @@ export interface ShadowServerDesktopChatInputWidget {
   widthCells: number
   heightCells: number
   rotation?: number
-  defaultAgentId?: string | null
-  inboxViewMode: ShadowServerDesktopChatInputWidgetMode
+  defaultBotId?: string | null
   placeholder?: string
   completionItems?: string[]
   updatedAt?: string
@@ -1206,7 +1063,7 @@ export interface ShadowMember {
   membershipLevel?: number
   isMember?: boolean
   totalOnlineSeconds?: number
-  buddyTag?: string | null
+  botTag?: string | null
   creator?: {
     uid: string
     nickname: string
@@ -1217,9 +1074,9 @@ export interface ShadowMember {
   user?: ShadowUser
 }
 
-export interface ShadowAddAgentsToServerResult {
+export interface ShadowAddSpaceBotsResult {
   added: string[]
-  failed: Array<{ agentId: string; error: string }>
+  failed: Array<{ botId: string; error: string }>
 }
 
 export interface ShadowInviteCode {
@@ -1249,6 +1106,18 @@ export interface ShadowServer {
   isPublic: boolean
 }
 
+export interface ShadowJoinedServer {
+  server: ShadowServer & { memberCount: number; channelCount: number }
+  member: {
+    id: string
+    userId: string
+    serverId: string
+    role: 'owner' | 'admin' | 'member'
+    nickname: string | null
+    joinedAt: string
+  }
+}
+
 export interface ShadowUser {
   id: string
   email?: string
@@ -1256,7 +1125,7 @@ export interface ShadowUser {
   displayName?: string
   avatarUrl?: string
   isBot?: boolean
-  agentId?: string
+  botId?: string
   membership?: ShadowMembership
 }
 
@@ -1265,14 +1134,8 @@ export interface ShadowUserMenuSummary {
     balance: number
     frozenAmount: number
   }
-  notifications: {
-    unreadCount: number
-  }
-  buddy: {
+  bot: {
     count: number
-  }
-  cloud: {
-    deployedCount: number
   }
 }
 
@@ -1297,87 +1160,6 @@ export interface ShadowAuthResponse {
   refreshToken: string
 }
 
-export type ShadowPlayAction =
-  | {
-      kind: 'public_channel'
-      serverId?: string
-      serverSlug?: string
-      channelId?: string
-      channelName?: string
-      inviteCode?: string
-      buddyUserIds?: string[]
-      buddyTemplateSlug?: string
-    }
-  | {
-      kind: 'private_room'
-      serverId?: string
-      serverSlug?: string
-      namePrefix?: string
-      buddyUserIds?: string[]
-      buddyTemplateSlug?: string
-    }
-  | {
-      kind: 'cloud_deploy'
-      templateSlug: string
-      buddyTemplateSlug?: string
-      buddyUserIds?: string[]
-      resourceTier?: 'lightweight' | 'standard' | 'pro'
-    }
-  | {
-      kind: 'external_oauth_app'
-      clientId: string
-      redirectUri: string
-      scopes?: string[]
-      state?: string
-    }
-  | {
-      kind: 'landing_page'
-      url: string
-    }
-
-export type ShadowPlayAvailability = 'available' | 'gated' | 'coming_soon' | 'misconfigured'
-
-export interface ShadowHomePlayCatalogItem {
-  id: string
-  image: string
-  title: string
-  titleEn: string
-  desc: string
-  descEn: string
-  category: string
-  categoryEn: string
-  starts: string
-  accentColor: string
-  hot?: boolean
-  status: ShadowPlayAvailability
-  action?: ShadowPlayAction
-  gates?: {
-    auth?: 'optional' | 'required'
-    membership?: 'none' | 'required'
-    profile?: 'optional' | 'required'
-  }
-  template?: {
-    kind: 'cloud'
-    slug: string
-    path: string
-  }
-  materials?: {
-    cover: string
-  }
-}
-
-export interface ShadowPlayLaunchResult {
-  ok: boolean
-  status: string
-  playId?: string | null
-  redirectUrl?: string
-  serverId?: string
-  channelId?: string
-  deploymentId?: string
-  deploymentStatus?: string
-  templateSlug?: string
-}
-
 export interface ShadowModelProxyModel {
   id: string
   object: 'model'
@@ -1397,8 +1179,6 @@ export interface ShadowModelProxyBilling {
   models: string[]
   shrimpMicrosPerCoin: number
   shrimpPerCny: number
-  inputTokensPerShrimp: number | null
-  outputTokensPerShrimp: number | null
   inputCacheHitCnyPerMillionTokens: number
   inputCacheMissCnyPerMillionTokens: number
   outputCnyPerMillionTokens: number
@@ -1415,40 +1195,10 @@ export type ShadowModelProxyChatCompletionRequest = Record<string, unknown> & {
 
 export type ShadowModelProxyChatCompletionResponse = Record<string, unknown>
 
-export interface ShadowNotification {
-  id: string
-  userId: string
-  type: string
-  kind?: string | null
-  title: string
-  body: string | null
-  referenceId?: string | null
-  referenceType?: string | null
-  senderId?: string | null
-  senderAvatarUrl?: string | null
-  scopeServerId?: string | null
-  scopeChannelId?: string | null
-  aggregationKey?: string | null
-  aggregatedCount?: number | null
-  lastAggregatedAt?: string | null
-  metadata?: Record<string, unknown> | null
-  sourceSpaceAppId?: string | null
-  sourceSpaceAppKey?: string | null
-  sourceSpaceAppTopicKey?: string | null
-  isRead: boolean
-  createdAt: string
-  expiresAt?: string | null
-}
-
-export interface ShadowScopedUnread {
-  channelUnread: Record<string, number>
-  serverUnread: Record<string, number>
-  dmUnread?: Record<string, number>
-}
-
 // ─── Channel Policy Types ───────────────────────────────────────────────────
 
 export interface ShadowChannelPolicy {
+  voice: import('./business').BusinessBotVoicePolicy
   listen: boolean
   reply: boolean
   mentionOnly: boolean
@@ -1474,10 +1224,10 @@ export interface ShadowSlashCommand {
 }
 
 export interface ShadowChannelSlashCommand extends ShadowSlashCommand {
-  agentId: string
-  buddyUserId: string
-  buddyUsername: string
-  buddyDisplayName?: string | null
+  botId: string
+  botUserId: string
+  botUsername: string
+  botDisplayName?: string | null
 }
 
 export interface ShadowChannelBootstrap {
@@ -1485,7 +1235,6 @@ export interface ShadowChannelBootstrap {
   channel: ShadowChannel
   server: ShadowServer | null
   channels: ShadowChannel[]
-  buddyInboxes?: ShadowBuddyInboxSummary[]
   appSummaries?: ShadowSpaceAppSummary[]
   members: ShadowMember[]
   messages: {
@@ -1504,7 +1253,7 @@ export interface ShadowRemoteChannel {
   kind: 'server' | 'dm'
   topic?: string | null
   isPrivate?: boolean
-  routeType: 'channel' | 'buddy-inbox'
+  routeType: 'channel'
   policy: ShadowChannelPolicy
 }
 
@@ -1518,10 +1267,10 @@ export interface ShadowRemoteServer {
 }
 
 export interface ShadowRemoteConfig {
-  agentId: string
-  buddyUserId: string
+  botId: string
+  botUserId: string
   ownerId?: string
-  buddyMode?: 'private' | 'shareable'
+  botMode?: 'private' | 'shareable'
   allowedServerIds?: string[]
   activeTenantIds?: string[]
   allowedTriggerUserIds?: string[]
@@ -1539,7 +1288,40 @@ export interface ShadowUsageProviderSnapshot {
   totalTokens?: number | null
 }
 
-export interface ShadowAgentUsageSnapshotInput {
+export interface ShadowBotProfile {
+  id: string
+  username: string
+  displayName: string | null
+  avatarUrl: string | null
+  status: string
+  isBot: boolean
+}
+
+export interface ShadowBotView {
+  enabled: boolean
+  id: string
+  userId: string
+  ownerId: string
+  name: string
+  kernelType: string
+  status: string
+  botUser?: ShadowBotProfile | null
+  owner?: ShadowBotProfile | null
+  accessRole?: 'owner' | 'tenant'
+  activeContractId?: string | null
+  config: {
+    description?: string
+    botTag?: string
+    botMode: 'private' | 'shareable'
+    allowedServerIds?: string[]
+  }
+  lastHeartbeat: string | null
+  totalOnlineSeconds: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ShadowBotUsageSnapshotInput {
   source?: string
   model?: string | null
   totalUsd?: number | null
@@ -1551,60 +1333,6 @@ export interface ShadowAgentUsageSnapshotInput {
   providers?: ShadowUsageProviderSnapshot[]
   raw?: Record<string, unknown>
   generatedAt?: string
-}
-
-export interface ShadowConnectorRuntimeInfo {
-  id: string
-  label: string
-  kind: 'openclaw' | 'cli'
-  status: 'available' | 'missing'
-  version?: string | null
-  command?: string | null
-  iconId?: string | null
-  installCommand?: string | null
-  installCommands?: string[]
-  helpUrl?: string | null
-  detectedAt?: string | null
-}
-
-export interface ShadowConnectorComputer {
-  id: string
-  installationId: string | null
-  deviceFingerprint: string | null
-  name: string
-  status: 'pending' | 'online' | 'offline'
-  hostname: string | null
-  os: string | null
-  osVersion: string | null
-  arch: string | null
-  deviceClass: string | null
-  deviceVendor: string | null
-  deviceModel: string | null
-  daemonVersion: string | null
-  capabilities: string[]
-  runtimes: ShadowConnectorRuntimeInfo[]
-  lastSeenAt: string | null
-  createdAt: string
-  updatedAt: string
-}
-
-export interface ShadowConnectorBootstrapResult {
-  computer: ShadowConnectorComputer
-  apiKey: string
-  command: string
-}
-
-export interface ShadowDesktopReleaseDownload {
-  id: 'macos-arm64' | 'macos-x64' | 'windows-x64' | 'linux-x64'
-  label: string
-  url: string
-  assetName: string | null
-}
-
-export interface ShadowDesktopReleaseInfo {
-  tagName: string
-  htmlUrl: string
-  downloads: ShadowDesktopReleaseDownload[]
 }
 
 // ─── Socket Event Payloads ──────────────────────────────────────────────────
@@ -1641,8 +1369,8 @@ export interface MemberLeavePayload {
 export interface SlashCommandsUpdatedPayload {
   channelId: string
   serverId?: string
-  agentId?: string
-  buddyUserId?: string
+  botId?: string
+  botUserId?: string
   commandCount?: number
 }
 
@@ -1682,7 +1410,7 @@ export interface ServerJoinedPayload {
 }
 
 export interface PolicyChangedPayload {
-  agentId: string
+  botId: string
   serverId: string
   channelId?: string | null
 }
@@ -1695,7 +1423,7 @@ export interface VoiceParticipantPayload {
 
 export interface VoicePolicyUpdatedPayload {
   channelId: string
-  agentId: string
+  botId: string
 }
 
 // ─── Friendship Types ───────────────────────────────────────────────────────
@@ -1739,31 +1467,6 @@ export interface ShadowOAuthToken {
 }
 
 // ─── Marketplace / Rental Types ─────────────────────────────────────────────
-
-export interface ShadowListing {
-  id: string
-  agentId: string
-  title: string
-  description: string
-  pricePerHour: number
-  currency: string
-  tags: string[]
-  isActive: boolean
-  createdAt: string
-  agent?: { id: string; name: string; status: string }
-}
-
-export interface ShadowContract {
-  id: string
-  listingId: string
-  tenantId: string
-  ownerId: string
-  status: string
-  startedAt: string
-  expiresAt: string
-  totalCost: number
-  createdAt: string
-}
 
 // ─── Shop Types ─────────────────────────────────────────────────────────────
 
@@ -1866,45 +1569,8 @@ export interface ShadowSettlementLine {
   updatedAt?: string
 }
 
-export interface ShadowCommerceProductCard {
-  id: string
-  kind: 'offer' | 'product'
-  offerId?: string
-  shopId: string
-  shopScope: { kind: 'server' | 'user'; id: string }
-  productId: string
-  skuId?: string
-  snapshot: {
-    name: string
-    summary?: string | null
-    imageUrl?: string | null
-    shopName?: string | null
-    deliveryPromise?: string | null
-    price: number
-    currency: string
-    productType: 'physical' | 'entitlement'
-    billingMode?: 'one_time' | 'fixed_duration' | 'subscription'
-    durationSeconds?: number | null
-    resourceType?: string
-    resourceId?: string
-    capability?: string
-  }
-  purchase: { mode: 'direct' | 'select_sku' | 'open_detail' }
-}
-
-export interface ShadowCommerceProductPickerGroup {
-  key: string
-  labelKey: string
-  shopId: string
-  shopName: string
-  shopScope: { kind: 'server' | 'user'; id: string }
-  cards: ShadowCommerceProductCard[]
-}
-
-export interface ShadowCommerceProductPickerResponse {
-  cards: ShadowCommerceProductCard[]
-  groups?: ShadowCommerceProductPickerGroup[]
-}
+export type ShadowCommerceProductCard = import('./business').BusinessCardChoice
+export type ShadowCommerceProductPickerResponse = import('./business').BusinessCardChoices
 
 export interface ShadowEntitlementProvisioning {
   status: 'provisioned' | 'manual_pending' | 'failed' | string
@@ -2040,68 +1706,8 @@ export interface ShadowOAuthCommerceEntitlementRedeemResult {
   redemption: ShadowOAuthCommerceEntitlementRedemption
 }
 
-export interface ShadowEntitlementPurchaseResult {
-  order: { id: string; orderNo: string; status: string; totalAmount: number }
-  entitlement: Record<string, unknown>
-  provisioning?: ShadowEntitlementProvisioning
-  fulfillmentJobs?: Record<string, unknown>[]
-  nextAction?: 'open_paid_file' | 'view_entitlement' | string
-}
-
-export interface ShadowCommerceCheckoutPreview {
-  offer: { id: string; status: string; available: boolean; allowedSurfaces?: string[] | null }
-  shop: { id: string; name: string; scopeKind: 'server' | 'user' | string; logoUrl?: string | null }
-  product: {
-    id: string
-    name: string
-    summary?: string | null
-    imageUrl?: string | null
-    type: 'physical' | 'entitlement' | string
-    billingMode?: 'one_time' | 'fixed_duration' | 'subscription' | string
-    price: number
-    currency: string
-    durationSeconds?: number | null
-  }
-  entitlement?: {
-    resourceType: string
-    resourceId: string
-    capability: string
-    access: {
-      allowed: boolean
-      status: string
-      reasonCode?: string | null
-      entitlement?: Record<string, unknown> | null
-    }
-  } | null
-  paidFile?: {
-    id: string
-    name: string
-    mime?: string | null
-    sizeBytes?: number | null
-    previewUrl?: string | null
-  } | null
-  deliverables?: Record<string, unknown>[]
-  viewerState: 'not_purchased' | 'active' | 'expired' | 'revoked' | 'cancelled' | 'unavailable'
-  primaryAction?:
-    | 'purchase'
-    | 'open_content'
-    | 'renew'
-    | 'view_detail'
-    | 'view_progress'
-    | 'unavailable'
-    | string
-  displayState?: {
-    viewerState: string
-    primaryAction: string
-    price: { amount: number; currency: string }
-    balance?: { current: number; afterPurchase?: number; shortfall?: number } | null
-    seller?: { shopId: string; shopName: string; buddyUserId?: string | null }
-    entitlement?: Record<string, unknown> | null
-    delivery?: Record<string, unknown> | null
-    content?: Record<string, unknown> | null
-  }
-  nextAction: 'purchase' | 'open_paid_file' | 'view_entitlement' | string
-}
+export type ShadowEntitlementPurchaseResult = import('./business').BusinessPurchase
+export type ShadowCommerceCheckoutPreview = import('./business').BusinessCheckoutPreview
 
 export interface ShadowCommerceProductContext {
   product: ShadowProduct
@@ -2125,7 +1731,7 @@ export interface ShadowCommerceProductContext {
     avatarUrl?: string | null
     isBot?: boolean
   } | null
-  buddy: {
+  bot: {
     id: string
     userId: string
     ownerId: string
@@ -2140,7 +1746,7 @@ export interface ShadowCommerceProductContext {
     currency: string
     allowedSurfaces?: string[] | null
     sellerUserId?: string | null
-    sellerBuddyUserId?: string | null
+    sellerBotUserId?: string | null
   } | null
   fulfillment: {
     status: string
@@ -2172,7 +1778,7 @@ export interface ShadowCommerceProductContext {
     shop?: string | null
     server?: string | null
     providerProfile?: string | null
-    buddyProfile?: string | null
+    botProfile?: string | null
     assetHome?: string | null
     checkoutPreview?: string | null
   }
@@ -2340,16 +1946,7 @@ export interface ShadowOrder {
   createdAt: string
 }
 
-export interface ShadowReview {
-  id: string
-  orderId: string
-  productId: string
-  userId: string
-  rating: number
-  content: string
-  reply?: string | null
-  createdAt: string
-}
+export type ShadowReview = import('./business').BusinessProductReview
 
 export interface ShadowWallet {
   id: string
@@ -2358,1074 +1955,7 @@ export interface ShadowWallet {
   currency: string
 }
 
-export interface ShadowTransaction {
-  id: string
-  walletId: string
-  type: string
-  amount: number
-  balanceAfter?: number
-  currency?: string
-  referenceId?: string | null
-  referenceType?: string | null
-  note?: string | null
-  description?: string | null
-  display?: { title?: string | null; subtitle?: string | null } | null
-  order?: Record<string, unknown> | null
-  counterparty?: Record<string, unknown> | null
-  createdAt: string
-}
-
-// ─── Cloud SaaS DIY Generation Types ───────────────────────────────────────
-
-export type ShadowDiyCloudStepId = 'think' | 'search' | 'generate' | 'validate' | 'review'
-
-export interface ShadowDiyCloudGenerateInput {
-  prompt: string
-  feedback?: string
-  previousConfig?: Record<string, unknown>
-  locale?: string
-  timezone?: string
-}
-
-export interface ShadowDiyCloudAgentStepOutput {
-  type: 'agent_step_output'
-  schemaVersion: 1
-  step: ShadowDiyCloudStepId
-  status: ShadowDiyCloudProgressStatus
-  title: string
-  locale: string
-  timezone: string
-  generatedAt: string
-  result: Record<string, unknown>
-  reasons: string[]
-  confidence?: number
-}
-
-export interface ShadowDiyCloudDraft {
-  slug: string
-  title: string
-  description: string
-  score: number
-  steps: Array<{
-    id: ShadowDiyCloudStepId
-    title: string
-    detail: string
-  }>
-  matchedPlugins: Array<{
-    id: string
-    name: string
-    description: string
-    reason: string
-    capabilities: string[]
-    requiredKeys: string[]
-    matchedTerms: string[]
-  }>
-  referenceTemplates: Array<{
-    slug: string
-    title: string
-    description: string
-    category: string
-    plugins: string[]
-    channels: string[]
-    buddyNames: string[]
-    reason: string
-  }>
-  suggestedSkills: string[]
-  requiredKeys: Array<{
-    key: string
-    label: string
-    description: string
-    source: string
-    sourcePluginId: string
-    sensitive: boolean
-    setupSteps: string[]
-    skipImpact: string
-  }>
-  toolTrace: Array<{
-    tool:
-      | 'search_plugins'
-      | 'inspect_plugin'
-      | 'search_templates'
-      | 'inspect_template'
-      | 'compile_template_dsl'
-      | 'validate_template_dsl'
-      | 'collect_required_keys'
-    query?: string
-    resultIds: string[]
-  }>
-  agentOutputs: ShadowDiyCloudAgentStepOutput[]
-  agentReport: {
-    objective: string
-    assumptions: string[]
-    reasoning: Array<{
-      step: ShadowDiyCloudStepId
-      title: string
-      detail: string
-      evidence: string[]
-    }>
-    pluginDecisions: Array<{
-      id: string
-      name: string
-      reason: string
-      capabilities: string[]
-      matchedTerms: string[]
-      requiredKeys: string[]
-    }>
-    templateDecisions: Array<{
-      slug: string
-      title: string
-      reason: string
-      plugins: string[]
-      channels: string[]
-    }>
-    validationChecks: Array<{
-      name: string
-      status: 'passed' | 'warning' | 'failed'
-      detail: string
-    }>
-    repairNotes: string[]
-  }
-  guidebook: {
-    summary: string
-    beforeDeploy: string[]
-    howToUse: string[]
-    reviewNotes: string[]
-  }
-  template: Record<string, unknown>
-  validation: {
-    valid: boolean
-    agents: number
-    configurations: number
-    violations: Array<{ path: string; prefix: string }>
-    extendsErrors: string[]
-    templateRefs: { env: number; secret: number; file: number }
-  }
-}
-
-export type ShadowDiyCloudProgressStatus = 'running' | 'completed' | 'warning' | 'error'
-
-export type ShadowDiyCloudRunStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
-
-export interface ShadowDiyCloudRun {
-  runId: string
-  input: ShadowDiyCloudGenerateInput
-  status: ShadowDiyCloudRunStatus
-  createdAt: string
-  updatedAt: string
-  expiresAt: string
-  draft?: ShadowDiyCloudDraft
-  error?: string
-}
-
-export type ShadowDiyCloudRunEvent =
-  | {
-      schemaVersion: 2
-      seq: number
-      runId: string
-      eventId: string
-      timestamp: string
-      type: 'run.created' | 'run.started' | 'run.cancelled'
-      status?: ShadowDiyCloudRunStatus
-      input?: ShadowDiyCloudGenerateInput
-      expiresAt?: string
-    }
-  | {
-      schemaVersion: 2
-      seq: number
-      runId: string
-      eventId: string
-      timestamp: string
-      type: 'step.created'
-      stepId: ShadowDiyCloudStepId
-      title: string
-      intent: string
-      order: number
-      iconHint?: string
-    }
-  | {
-      schemaVersion: 2
-      seq: number
-      runId: string
-      eventId: string
-      timestamp: string
-      type: 'step.delta'
-      stepId: ShadowDiyCloudStepId
-      channel: 'summary' | 'rationale' | 'status'
-      delta: string
-      status?: ShadowDiyCloudProgressStatus
-      title?: string
-      meta?: Record<string, unknown>
-    }
-  | {
-      schemaVersion: 2
-      seq: number
-      runId: string
-      eventId: string
-      timestamp: string
-      type: 'decision'
-      stepId: ShadowDiyCloudStepId
-      decisionId: string
-      title: string
-      selected: string
-      basis: {
-        observations: string[]
-        constraints: string[]
-        evidence: Array<{ source: string; ref: string; summary: string }>
-        rejectedOptions: Array<{ option: string; reason: string }>
-        confidence?: number | null
-        needsUserReview: boolean
-      }
-      output?: ShadowDiyCloudAgentStepOutput
-    }
-  | {
-      schemaVersion: 2
-      seq: number
-      runId: string
-      eventId: string
-      timestamp: string
-      type: 'artifact.patch'
-      stepId: ShadowDiyCloudStepId
-      artifact: 'templateDsl' | 'cloudConfig' | 'guidebook' | 'requiredKeys'
-      patch: unknown
-    }
-  | {
-      schemaVersion: 2
-      seq: number
-      runId: string
-      eventId: string
-      timestamp: string
-      type: 'guardrail.result'
-      stepId: ShadowDiyCloudStepId
-      name: string
-      status: 'passed' | 'warning' | 'failed' | 'error'
-      detail: string
-      blocksRun: boolean
-    }
-  | {
-      schemaVersion: 2
-      seq: number
-      runId: string
-      eventId: string
-      timestamp: string
-      type: 'draft.completed'
-      draft: ShadowDiyCloudDraft
-    }
-  | {
-      schemaVersion: 2
-      seq: number
-      runId: string
-      eventId: string
-      timestamp: string
-      type: 'run.failed'
-      error: string
-      code?: string
-      retryable: boolean
-    }
-
-// ─── Cloud SaaS Deployment Runtime Types ───────────────────────────────────
-
-export type ShadowCloudDeploymentStatus =
-  | 'pending'
-  | 'deploying'
-  | 'cancelling'
-  | 'deployed'
-  | 'paused'
-  | 'resuming'
-  | 'failed'
-  | 'destroying'
-  | 'destroyed'
-
-export interface ShadowCloudDeploymentRuntimeResponse {
-  ok: boolean
-  status: ShadowCloudDeploymentStatus
-  deployment?: Record<string, unknown>
-}
-
-export interface ShadowCloudDeploymentDestroyResponse {
-  ok: boolean
-  taskId: string
-  status: ShadowCloudDeploymentStatus
-}
-
-export interface ShadowCloudTemplate {
-  id?: string
-  slug: string
-  name: string
-  description?: string | null
-  content: Record<string, unknown>
-  tags?: string[] | null
-  category?: string | null
-  baseCost?: number | null
-  status?: string | null
-  reviewStatus?: string | null
-  deployCount?: number | null
-  createdAt?: string | null
-  updatedAt?: string | null
-  [key: string]: unknown
-}
-
-export interface ShadowCreateCloudTemplateInput {
-  slug: string
-  name: string
-  description?: string
-  content: Record<string, unknown>
-  tags?: string[]
-  category?: string
-  baseCost?: number
-  githubSource?: Record<string, unknown> | null
-}
-
-export interface ShadowCloudDeployment {
-  id: string
-  namespace: string
-  name: string
-  status: ShadowCloudDeploymentStatus
-  agentCount?: number | null
-  templateSlug?: string | null
-  resourceTier?: 'lightweight' | 'standard' | 'pro' | string | null
-  configSnapshot?: Record<string, unknown> | null
-  errorMessage?: string | null
-  createdAt?: string | null
-  updatedAt?: string | null
-  [key: string]: unknown
-}
-
-export type ShadowCloudComputerShellColor =
-  | 'aqua'
-  | 'grape'
-  | 'tangerine'
-  | 'lime'
-  | 'strawberry'
-  | 'blueberry'
-  | 'graphite'
-
-export interface ShadowCloudComputer {
-  id: string
-  name: string
-  status: ShadowCloudDeploymentStatus | string
-  /** Total deployment execution units, including the Cloud Computer host. */
-  agentCount: number
-  /** User-visible Buddy accounts configured in this Cloud Computer. */
-  buddyCount: number
-  createdAt?: string | null
-  updatedAt?: string | null
-  lastActiveAt?: string | null
-  errorMessage?: string | null
-  capabilities: {
-    files: boolean
-    terminal: boolean
-    browser: boolean
-    desktop: boolean
-    buddies: boolean
-    backups: boolean
-    connectors: boolean
-    workspaceMounts: boolean
-  }
-  health: {
-    state: 'ready' | 'preparing' | 'paused' | 'degraded' | 'failed'
-    reason?: string | null
-    message?: string | null
-  }
-  operation?: {
-    kind: string
-    stage: string
-    progress: number
-    cancellable: boolean
-  } | null
-  readiness: Record<
-    string,
-    {
-      state: 'ready' | 'preparing' | 'paused' | 'repairable' | 'unavailable'
-      reason?: string | null
-      action?: string | null
-    }
-  >
-  nextActions: string[]
-  cost: { hourlyCredits: number; monthlyCredits: number | null }
-  configuration: {
-    resourceTier: 'lightweight' | 'standard' | 'pro'
-    cpu: string
-    memory: string
-    storageGi: number
-    pricingVersion: string
-  }
-  workspace: { persistent: boolean; mountPath: string }
-  appearance: { shellColor: ShadowCloudComputerShellColor }
-  /** Buddy requested atomically with Cloud Computer creation. */
-  initialBuddy?: ShadowCloudComputerBuddy
-}
-
-export interface ShadowCloudComputerRuntime {
-  id: string
-  label: string
-  description: string
-  iconId: string
-  adapterId: string
-  version: string
-  pluginId: string
-  pluginVersion: string
-  minimumResourceTier?: 'lightweight' | 'standard' | 'pro'
-  supportsMultipleBuddies: boolean
-  persistentState: boolean
-  installed?: boolean
-  status?: string
-  installedAt?: string | null
-}
-
-export interface ShadowCloudComputerResourceProfile {
-  id: 'lightweight' | 'standard' | 'pro'
-  cpu: string
-  memory: string
-  storageGi: number
-  baseHourlyCredits: number
-  additionalBuddyCredits: number
-  estimatedMonthlyCredits: number
-}
-
-export interface ShadowCloudComputerConfigurationQuote {
-  quoteToken: string
-  quote: {
-    cloudComputerId: string
-    resourceTier: 'lightweight' | 'standard' | 'pro'
-    pricingVersion: string
-    deploymentRevision: string
-    buddyCount: number
-    hourlyCredits: number
-    monthlyCredits: number
-    storageGi: number
-    exp: number
-  }
-}
-
-export interface ShadowCloudComputerApp {
-  id: string
-  appKey: string
-  name: string
-  status: string
-  stableBaseUrl: string
-  manifestUrl: string
-  serverId: string
-  sourcePath?: string | null
-  currentReleaseId?: string | null
-  updatedAt?: string | null
-}
-
-export interface ShadowCloudComputerAppsResponse {
-  ok: true
-  cloudComputerId: string
-  apps: ShadowCloudComputerApp[]
-}
-
-export interface ShadowCloudComputerFilesUnavailable {
-  ok: false
-  code: 'cloud_computer_files_gateway_not_configured'
-  error: string
-}
-
-export interface ShadowCreateCloudComputerInput {
-  name?: string
-  shellColor?: ShadowCloudComputerShellColor
-  resourceTier?: 'lightweight' | 'standard' | 'pro'
-  buddy?: ShadowCreateCloudComputerBuddyInput
-}
-
-export interface ShadowUpdateCloudComputerInput {
-  name?: string
-  shellColor?: ShadowCloudComputerShellColor
-}
-
-export interface ShadowCloudComputerLifecycleResponse {
-  ok: boolean
-  cloudComputerId: string
-  status?: ShadowCloudDeploymentStatus | string
-  error?: string
-}
-
-export interface ShadowCloudComputerConnectorOptionField {
-  key: string
-  type: 'string' | 'boolean' | 'number' | 'string-array'
-  label: string
-  description?: string
-  defaultValue?: unknown
-}
-
-export interface ShadowCloudComputerConnector {
-  id: string
-  name: string
-  description: string
-  category: string
-  icon: string
-  iconDataUrl?: string
-  iconSource?: {
-    website: string
-    sourceUrl: string | null
-    sourceType: 'official-site' | 'official-favicon-cache' | 'generated-fallback'
-    sha256: string
-    visualBounds: { width: number; height: number; x: number; y: number }
-  }
-  website?: string
-  docs?: string
-  authType: 'oauth2' | 'api-key' | 'token' | 'basic' | 'none' | string
-  capabilities: string[]
-  tags: string[]
-  popularity: number
-  authFields: Array<{
-    key: string
-    label: string
-    description?: string
-    required: boolean
-    sensitive: boolean
-    placeholder?: string
-    helpUrl?: string
-  }>
-  optionFields: ShadowCloudComputerConnectorOptionField[]
-  oauth: {
-    available: boolean
-    configured: boolean
-    scopes: string[]
-  } | null
-  connected: boolean
-  status: 'available' | 'configured' | 'applying' | 'ready' | 'error'
-  options: Record<string, unknown>
-  lastError?: string | null
-  account: {
-    configured: true
-    status: 'active' | 'invalid'
-    authType: string
-    fields: string[]
-    accountId?: string | null
-    accountName?: string | null
-    avatarUrl?: string | null
-    scopes: string[]
-    lastVerifiedAt?: string | null
-  } | null
-}
-
-export interface ShadowCloudComputerConnectorsResponse {
-  ok: true
-  cloudComputerId: string
-  connectors: ShadowCloudComputerConnector[]
-}
-
-export interface ShadowConfigureCloudComputerConnectorInput {
-  credentials?: Record<string, string>
-  options?: Record<string, unknown>
-}
-
-export interface ShadowCloudComputerConnectorMutationResponse {
-  ok: boolean
-  cloudComputerId: string
-  pluginId: string
-  status: 'available' | 'configured' | 'applying' | 'ready' | 'error' | string
-  deploymentId?: string | null
-  verified?: boolean
-  account?: Record<string, unknown> | null
-}
-
-export interface ShadowCloudComputerConnectorOAuthStartResponse {
-  ok: true
-  flowId: string
-  authorizationUrl: string
-  expiresAt: string
-}
-
-export interface ShadowCloudComputerConnectorOAuthFlowResponse {
-  ok: true
-  flow: {
-    id: string
-    pluginId: string
-    cloudComputerId: string
-    status: 'pending' | 'exchanging' | 'completed' | 'error' | 'expired'
-    error?: string | null
-    expiresAt: string
-  }
-}
-
-export interface ShadowCreateCloudComputerBuddyInput {
-  name: string
-  description?: string
-  avatarUrl?: string
-  /** Existing Space to join with mention-only replies in its current channels. */
-  serverId?: string
-  runtimeId?: 'openclaw' | 'hermes' | 'claude-code' | 'codex' | 'opencode'
-}
-
-export interface ShadowCloudComputerBrowserPage {
-  title: string
-  url: string
-}
-
-export interface ShadowCloudComputerRepairResponse {
-  ok: true
-  component: 'browser' | 'desktop'
-  cloudComputerId: string
-  runtimeEnsured: boolean
-  repairAvailable: boolean
-  componentStatus: 'ensured' | 'repairable' | 'not-configured'
-}
-
-export interface ShadowCloudComputerRuntimeRepairResponse {
-  ok?: boolean
-  component: 'runtime'
-  cloudComputerId: string
-  recoveryAction: 'redeploy' | 'resume'
-  status?: string
-  error?: string
-}
-
-export interface ShadowCloudComputerRuntimeRebuildResponse {
-  ok: true
-  component: 'runtime'
-  cloudComputerId: string
-  recoveryAction: 'safe-rebuild'
-  status: string
-  detachedConnectors: number
-  preservedWorkspace: boolean
-}
-
-export interface ShadowCloudComputerDesktopSession {
-  ok: true
-  token: string
-  expiresAt: string
-  websocketUrl: string
-  runtimeEnsured?: boolean
-  repairAvailable?: boolean
-  componentStatus?: 'ensured' | 'repairable' | 'not-configured'
-}
-
-export interface ShadowCloudComputerBrowserSession {
-  ok: true
-  surface: 'cdp'
-  token: string
-  expiresAt: string
-  cloudComputerId: string
-  websocketUrl: string
-  page: ShadowCloudComputerBrowserPage | null
-  endpoints: {
-    screenshot: string
-    navigate: string
-    click: string
-    type: string
-    key: string
-  }
-  runtimeEnsured?: boolean
-  repairAvailable?: boolean
-  componentStatus?: 'ensured' | 'repairable' | 'not-configured'
-}
-
-export interface ShadowCloudComputerBrowserCapture {
-  ok: true
-  image: string
-  page: ShadowCloudComputerBrowserPage
-}
-
-export interface ShadowCreateCloudComputerWorkspaceMountInput {
-  serverId: string
-  rootId?: string | null
-  mountPath?: string
-  readOnly?: boolean
-}
-
-export interface ShadowCloudComputerWorkspaceMount {
-  ok: true
-  serverId: string
-  serviceName: string
-  mountPath: string
-  webdavUrl: string
-  mode: 'webdav'
-  runtimeEnsured: boolean
-}
-
-export interface ShadowCreateCloudComputerBackupInput {
-  agentId?: string
-  driver?: 'volumeSnapshot' | 'restic'
-  retentionDays?: number
-  target?: {
-    type: 'github'
-    repository: string
-    branch?: string
-    pathPrefix?: string
-    token?: string
-    connectionId?: string
-  }
-}
-
-export interface ShadowRestoreCloudComputerInput {
-  agentId?: string
-  backupId?: string
-  target?: {
-    type: 'github'
-    connectionId?: string
-    token?: string
-  }
-}
-
-export interface ShadowCloudComputerBackupsResponse {
-  cloudComputerId: string
-  backups: ShadowCloudDeploymentBackup[]
-}
-
-export interface ShadowCloudComputerBuddy {
-  id: string
-  /** Provisioned Shadow Agent ID. Null while the Buddy is still being prepared. */
-  agentId?: string | null
-  name: string
-  description?: string | null
-  avatarUrl?: string | null
-  status: string
-  kernelType?: string | null
-  lastHeartbeat?: string | null
-  botUser?: {
-    id?: string | null
-    username?: string | null
-    displayName?: string | null
-    avatarUrl?: string | null
-  } | null
-  owner?: {
-    id?: string | null
-    username?: string | null
-    displayName?: string | null
-    avatarUrl?: string | null
-  } | null
-}
-
-export interface ShadowCloudComputerBuddiesResponse {
-  ok: true
-  cloudComputerId: string
-  buddies: ShadowCloudComputerBuddy[]
-}
-
-export interface ShadowCloudComputerBuddyActionResponse {
-  ok: true
-  buddy: ShadowCloudComputerBuddy | null
-}
-
-export interface ShadowCloudComputerBuddyCreateResponse {
-  ok: true
-  cloudComputerId: string
-  buddy: ShadowCloudComputerBuddy
-  redeploy?: unknown
-}
-
-export interface ShadowCloudComputerBuddyRemoveResponse {
-  ok: true
-  cloudComputerId: string
-  buddy: ShadowCloudComputerBuddy
-  redeploy?: unknown
-}
-
-export interface ShadowCreateCloudDeploymentInput {
-  namespace: string
-  name: string
-  templateSlug: string
-  resourceTier: 'lightweight' | 'standard' | 'pro'
-  agentCount?: number
-  configSnapshot: Record<string, unknown>
-  envVars?: Record<string, string>
-  temporaryTtlMinutes?: number
-  runtimeContext: {
-    locale?: string
-    timezone?: string
-  }
-}
-
-export interface ShadowCloudDeploymentManifest {
-  deploymentId: string
-  namespace: string
-  name: string
-  templateSlug: string | null
-  template: Record<string, unknown> | null
-  manifest: Record<string, unknown> | null
-  drift: {
-    status: 'up-to-date' | 'template-updated' | 'missing-template' | 'unlinked' | 'unknown'
-    templateAvailable: boolean
-    templateChanged: boolean
-    deployedTemplateHash: string | null
-    currentTemplateHash: string | null
-    configHash: string | null
-  }
-  configSnapshot: Record<string, unknown> | null
-}
-
-export interface ShadowCloudDeploymentTemplateSyncResult {
-  ok: boolean
-  action: 'updated' | 'forked'
-  template: Record<string, unknown>
-  manifest: ShadowCloudDeploymentManifest
-}
-
-export interface ShadowCloudDeploymentBackup {
-  id: string
-  deploymentId: string
-  namespace: string
-  agentId: string
-  sandboxName: string | null
-  pvcName: string
-  driver: 'volumeSnapshot' | 'restic' | string
-  snapshotName: string | null
-  objectKey: string | null
-  status: 'pending' | 'running' | 'succeeded' | 'failed' | 'expired' | string
-  phase: string
-  error: string | null
-  expiresAt: string | null
-  createdAt: string
-  updatedAt: string
-}
-
-export type ShadowCloudExposureVisibility = 'private' | 'signed' | 'public'
-export type ShadowCloudExposureKind = 'http_service' | 'space_app'
-export type ShadowCloudAppReleaseMode = 'preview' | 'promoted' | 'installed'
-
-export interface ShadowCloudExposurePolicy {
-  rateLimit?: {
-    requestsPerMinute?: number
-    burst?: number
-  }
-  bodyLimitBytes?: number
-  allowedMethods?: string[]
-  allowIframe?: boolean
-}
-
-export interface ShadowCloudExposure {
-  id: string
-  deploymentId: string
-  serverId?: string | null
-  appInstanceId?: string | null
-  appReleaseId?: string | null
-  agentId: string
-  localId: string
-  source: string
-  kind: ShadowCloudExposureKind | string
-  releaseMode: ShadowCloudAppReleaseMode | string
-  visibility: ShadowCloudExposureVisibility | string
-  authMode: 'shadow_session' | 'signed_link' | 'space_app' | 'none' | string
-  status: string
-  host: string
-  stableHost?: string | null
-  publicBaseUrl: string
-  manifestUrl?: string | null
-  targetPort: number
-  health?: Record<string, unknown> | null
-  policy?: ShadowCloudExposurePolicy | null
-  lastHeartbeatAt?: string | null
-  leaseExpiresAt?: string | null
-  createdAt: string
-  updatedAt: string
-}
-
-export interface ShadowCloudRuntimeExposureRequest {
-  id: string
-  port: number
-  kind?: ShadowCloudExposureKind
-  displayName?: string
-  visibility?: ShadowCloudExposureVisibility
-  auth?: 'shadow_session' | 'signed_link' | 'space_app' | 'none'
-  ttlSeconds?: number
-  healthPath?: string
-  appKey?: string
-  manifestPath?: string
-  policy?: ShadowCloudExposurePolicy
-}
-
-export interface ShadowCloudRuntimeExposureReconcileInput {
-  deploymentId: string
-  agentId: string
-  desiredRevision?: string
-  exposures: ShadowCloudRuntimeExposureRequest[]
-}
-
-export interface ShadowCloudRuntimeExposureReconcileResult {
-  ok: boolean
-  deploymentId: string
-  agentId: string
-  accepted: ShadowCloudExposure[]
-  denied: Array<{ id: string; reason: string }>
-  closed: ShadowCloudExposure[]
-  status: { path: string; generatedAt: string }
-}
-
-export interface ShadowCloudAppInstance {
-  id: string
-  deploymentId: string
-  serverId: string
-  spaceAppInstallationId?: string | null
-  agentId: string
-  appKey: string
-  name: string
-  stableHost: string
-  stableBaseUrl: string
-  manifestUrl: string
-  status: string
-  currentReleaseId?: string | null
-  currentExposureId?: string | null
-  sourcePath?: string | null
-  statePolicy: { paths?: string[]; backupOnPublish?: boolean; restoreStrategy?: string }
-  metadata?: Record<string, unknown>
-  createdAt: string
-  updatedAt: string
-}
-
-export interface ShadowCloudAppRelease {
-  id: string
-  appInstanceId: string
-  exposureId?: string | null
-  spaceAppInstallationId?: string | null
-  version: string
-  codeSha: string
-  releaseMode: ShadowCloudAppReleaseMode | string
-  status: string
-  manifest: ShadowSpaceAppManifest
-  manifestUrl: string
-  sourcePath?: string | null
-  artifactRef?: string | null
-  metadata?: Record<string, unknown>
-  activatedAt?: string | null
-  createdAt: string
-}
-
-export interface ShadowCloudBackupComponent {
-  id: string
-  backupSetId: string
-  componentKind: 'manifest' | 'release' | 'state' | string
-  status: string
-  refKind?: string | null
-  refId?: string | null
-  objectKey?: string | null
-  path?: string | null
-  checksum?: string | null
-  sizeBytes?: number | null
-  metadata?: Record<string, unknown>
-  createdAt: string
-}
-
-export interface ShadowCloudBackupSet {
-  id: string
-  appInstanceId: string
-  releaseId?: string | null
-  trigger: 'publish' | 'manual' | 'pre_restore' | string
-  status: string
-  manifestSnapshot?: ShadowSpaceAppManifest | Record<string, unknown> | null
-  metadata?: Record<string, unknown>
-  error?: string | null
-  createdAt: string
-  updatedAt: string
-  components?: ShadowCloudBackupComponent[]
-}
-
-export interface ShadowCloudRestoreJob {
-  id: string
-  appInstanceId: string
-  backupSetId: string
-  safetyBackupSetId?: string | null
-  strategy: 'in_place' | 'new_release' | string
-  status: string
-  phase: string
-  error?: string | null
-  metadata?: Record<string, unknown>
-  createdAt: string
-  updatedAt: string
-}
-
-export interface ShadowCloudAppPublishInput {
-  deploymentId: string
-  agentId: string
-  serverId: string
-  port: number
-  manifest?: ShadowSpaceAppManifest | Record<string, unknown>
-  manifestUrl?: string
-  appKey?: string
-  sourcePath?: string
-  statePaths?: string[]
-  visibility?: ShadowCloudExposureVisibility
-  releaseMode?: ShadowCloudAppReleaseMode
-  install?: boolean
-  defaultPermissions?: string[]
-  defaultApprovalMode?: ShadowSpaceAppApprovalMode
-  buddyGrants?: Array<{
-    buddyAgentId: string
-    permissions: string[]
-    approvalMode?: ShadowSpaceAppApprovalMode
-  }>
-  backupOnPublish?: boolean
-  backupPolicy?: {
-    statePaths?: string[]
-    schedule?: string
-    retain?: number
-    backupOnPublish?: boolean
-    driver?: 'metadata' | 'volumeSnapshot' | 'restic' | 'git'
-  }
-  metadata?: Record<string, unknown>
-}
-
-export interface ShadowCloudAppPublishResult {
-  ok: boolean
-  appInstance: ShadowCloudAppInstance
-  release: ShadowCloudAppRelease
-  exposure: ShadowCloudExposure
-  manifest: ShadowSpaceAppManifest
-  installation?: ShadowSpaceAppInstallation | null
-  grants?: unknown[]
-  backupPolicy?: Record<string, unknown> | null
-  backupSet?: ShadowCloudBackupSet | null
-}
-
-export interface ShadowCloudAppStatusResult {
-  ok: boolean
-  appInstance: ShadowCloudAppInstance
-  exposure?: ShadowCloudExposure | null
-  releases: ShadowCloudAppRelease[]
-  backups: ShadowCloudBackupSet[]
-}
-
-// ─── Cloud SaaS Provider Gateway Types ─────────────────────────────────────
-
-export interface ShadowCloudProviderCatalog {
-  pluginId: string
-  pluginName: string
-  provider: Record<string, unknown>
-  secretFields?: Record<string, unknown>[]
-}
-
-export interface ShadowCloudProviderEnvVar {
-  key: string
-  maskedValue: string
-  isSecret: boolean
-}
-
-export interface ShadowCloudProviderModel {
-  id: string
-  name?: string
-  tags?: string[]
-  contextWindow?: number
-  maxTokens?: number
-  cost?: {
-    input?: number
-    output?: number
-  }
-  capabilities?: {
-    vision?: boolean
-    tools?: boolean
-    reasoning?: boolean
-  }
-}
-
-export interface ShadowCloudProviderProfile {
-  id: string
-  providerId: string
-  name: string
-  scope: string
-  enabled: boolean
-  config: {
-    baseUrl?: string
-    apiFormat?: 'openai' | 'anthropic' | 'gemini'
-    authType?: 'api_key'
-    discoveredAt?: string
-    models?: ShadowCloudProviderModel[]
-    [key: string]: unknown
-  }
-  envVars: ShadowCloudProviderEnvVar[]
-  updatedAt?: string
-}
+export type ShadowTransaction = import('./business').BusinessTransaction
 
 // ─── Task Center Types ──────────────────────────────────────────────────────
 
@@ -3448,6 +1978,7 @@ export interface ShadowRechargeTier {
 }
 
 export interface ShadowRechargeConfig {
+  available?: boolean
   tiers: ShadowRechargeTier[]
   customAmountMin: number
   customAmountMax: number
@@ -3465,47 +1996,8 @@ export interface ShadowRechargeIntent {
   }
 }
 
-export interface ShadowPaymentOrder {
-  id: string
-  orderNo: string
-  shrimpCoinAmount: number
-  usdAmount: number
-  status: string
-  localCurrencyAmount?: number | null
-  localCurrency?: string | null
-  createdAt: string
-  paidAt?: string | null
-}
-
-export interface ShadowRechargeHistory {
-  items: ShadowPaymentOrder[]
-  total: number
-  limit: number
-  offset: number
-}
-
-// ─── Notification Preferences ───────────────────────────────────────────────
-
-export interface ShadowNotificationPreferences {
-  strategy: 'all' | 'mention_only' | 'none'
-  mutedServerIds: string[]
-  mutedChannelIds: string[]
-}
-
-export interface ShadowSpaceAppNotificationPreference {
-  serverId: string
-  serverName: string
-  spaceAppId: string
-  appKey: string
-  appName: string
-  appIconUrl: string | null
-  topicKey: string
-  title: string
-  description: string | null
-  enabled: boolean
-  channels: ShadowSpaceAppNotificationChannel[]
-  isDefault: boolean
-}
+export type ShadowPaymentOrder = import('./business').BusinessPayment
+export type ShadowRechargeHistory = import('./business').BusinessPaymentHistory
 
 export interface SpaceAppListChangedPayload {
   type: 'space_app.installed' | 'space_app.updated'
@@ -3516,7 +2008,7 @@ export interface SpaceAppListChangedPayload {
   appName: string
   manifestVersion?: string | null
   manifestHash?: string | null
-  installedByKind: 'user' | 'pat' | 'oauth' | 'agent' | 'system'
+  installedByKind: 'user' | 'pat' | 'oauth' | 'bot' | 'system'
   installedByUserId?: string | null
   timestamp: string
 }
@@ -3540,7 +2032,6 @@ export interface ServerEventMap {
   'reaction:add': (payload: ReactionPayload) => void
   'reaction:remove': (payload: ReactionPayload) => void
   'poll:updated': (payload: { messageId: string; channelId: string }) => void
-  'notification:new': (notification: ShadowNotification) => void
   'space-app:list-changed': (payload: SpaceAppListChangedPayload) => void
   'channel:created': (payload: ChannelCreatedPayload) => void
   'channel:member-added': (payload: ChannelMemberAddedPayload) => void
@@ -3552,7 +2043,7 @@ export interface ServerEventMap {
   'voice:participant-updated': (payload: VoiceParticipantPayload) => void
   'voice:policy-updated': (payload: VoicePolicyUpdatedPayload) => void
   'server:joined': (payload: ServerJoinedPayload) => void
-  'agent:policy-changed': (payload: PolicyChangedPayload) => void
+  'bot:policy-changed': (payload: PolicyChangedPayload) => void
   error: (payload: { message: string }) => void
 }
 
@@ -3610,4 +2101,394 @@ export interface ClientEventMap {
   'message:typing': (data: { channelId: string; typing?: boolean }) => void
   'presence:update': (data: { status: 'online' | 'idle' | 'dnd' | 'offline' }) => void
   'presence:activity': (data: { channelId: string; activity: string | null }) => void
+}
+
+export interface ShadowSandboxFile {
+  name: string
+  content: string
+}
+export interface ShadowSandboxRevision {
+  workspaceId: string
+  revision: number
+}
+export interface ShadowSandboxWorkspace extends ShadowSandboxRevision {
+  name: string
+  createdAt: string
+}
+export interface ShadowSandboxUsage {
+  bytes: number
+  quota: number
+  versions: number
+  objects: number
+  maxTransfer: number
+}
+export type ShadowSandboxPathChange =
+  | { action: 'mkdir'; path: string }
+  | { action: 'move' | 'copy'; entries: { path: string; target: string }[] }
+  | { action: 'trash'; paths: string[] }
+  | { action: 'restore' | 'clear'; ids: string[] }
+
+export interface ShadowSandboxSnapshot extends ShadowSandboxWorkspace {
+  fileTree?: {
+    folders: string[]
+    trash: { id: string; path: string; folder: boolean; from: number; deletedAt: string }[]
+  }
+  objects: { name: string; bytes: number; sha256: string; binary: true }[]
+  files: ShadowSandboxFile[]
+}
+export type ShadowSandboxRequest = { input: string; timeoutSeconds?: number } & (
+  | { task: 'text-stats' }
+  | {
+      task: 'node' | 'python'
+      workspace?: ShadowSandboxRevision & { writeBack?: boolean }
+      files?: ShadowSandboxFile[]
+      outputs?: string[]
+    }
+)
+export interface ShadowSandboxLogs {
+  stdout: string
+  stderr: string
+  exitCode: number | null
+  error: 'log_limit' | 'invalid_output' | 'process_failed' | null
+}
+export interface ShadowSandboxJob {
+  /** Latest dispatch time. Older submissions have no queue deadline. */
+  queueUntil: string | null
+  /** Logs and outputs are unavailable after this time. Workspace commits are independent. */
+  artifactExpiresAt: string | null
+  workspace: (ShadowSandboxRevision & { writeBack: boolean }) | null
+  writeStatus: 'storage_error' | 'saved' | 'conflict' | 'limit' | 'missing' | null
+  id: string
+  task: ShadowSandboxRequest['task']
+  timeoutSeconds: number
+  status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'timed_out'
+  createdAt: string
+  startedAt: string | null
+  deadlineAt: string | null
+  completedAt: string | null
+  cancelRequestedAt: string | null
+}
+export type ShadowSandboxArtifact =
+  | { files: (ShadowSandboxFile & { encoding?: 'base64' })[] }
+  | {
+      bytes: number
+      words: number
+      lines: number
+    }
+
+export interface ShadowHarnessRelease {
+  releaseId: string
+  harnessId: string
+  harnessVersion: string
+  sdkVersion: string
+  imageId: string
+}
+export interface ShadowHosting {
+  id: string
+  name: string
+  revision: number
+  generation: number
+  desired: 'running' | 'draining' | 'stopped'
+  status: 'starting' | 'ready' | 'stale' | 'failed' | 'draining' | 'stopped'
+  observedRevision: number | null
+  observedGeneration: number | null
+  heartbeatAt: string | null
+  failures: number
+  ready: boolean
+  createdAt: string
+}
+export interface ShadowHostingDetail extends ShadowHosting {
+  revisions: Array<{
+    hostingId: string
+    revision: number
+    release: ShadowHarnessRelease
+    createdAt: string
+  }>
+}
+export type ShadowHostingAction = { generation: number } & (
+  | { action: 'start' | 'drain' | 'stop' }
+  | { action: 'rollback'; revision: number }
+)
+export interface ShadowHostingReceipt {
+  operationId: string
+  hostingId: string
+  generation: number
+  revision: number
+}
+
+export type ShadowProjectTemplate = 'blank' | 'static' | 'node' | 'python'
+export type ShadowComputerControlInput = (
+  | { name: string; workspaceId?: never; template?: ShadowProjectTemplate }
+  | { workspaceId: string; name?: never; template?: never }
+) &
+  ({ launch: true; spec?: ShadowRuntimeSpec } | { launch?: false; spec?: never })
+export interface ShadowWorkstation {
+  generation: number
+  status: 'starting' | 'ready' | 'draining' | 'stopped' | 'failed' | 'queued' | 'recovering'
+  desired: 'running' | 'sleeping' | 'stopped'
+  issue: 'save_failed' | 'start_failed' | 'lease_lost' | null
+  spec: ShadowRuntimeSpec
+  ready: boolean
+  lastActiveAt: string | null
+  lastSyncAt: string | null
+  /** Private /projects volume. Logical bytes are sampled, not a price quote. */
+  drive?: {
+    capacityMiB: number
+    usedBytes: number
+    entries: number
+    maxEntries: number
+    savedAt: string | null
+    extendedLogins: boolean
+    pending?: boolean
+  }
+}
+export interface ShadowRuntimeSpec {
+  cpu: number
+  memoryMiB: number
+  diskMiB: number
+  idleMinutes: number
+}
+export type ShadowComputerAction = { generation: number } & (
+  | { action: 'start' | 'sleep' | 'wake' | 'stop' | 'restart' }
+  | { action: 'destroy'; deleteDrive?: true }
+  | { action: 'resize'; spec: ShadowRuntimeSpec }
+)
+export interface ShadowHostedApp {
+  entry: string
+  domain: string
+  revision: number
+}
+export type ShadowAppDomain = { name: string; challenge: string; verifiedUntil: string | null }
+export interface ShadowAppLogs {
+  logs: { generation: number; output: string; updatedAt: string }[]
+}
+export interface ShadowAppRelease extends ShadowHostedApp {
+  generation: number
+}
+export interface ShadowAppReceipt {
+  generation: number
+  app: ShadowHostedApp | null
+}
+export type ShadowTriggerInput =
+  | { kind: 'im'; channelId: string }
+  | { kind: 'webhook'; prompt: string }
+  | { kind: 'schedule'; prompt: string; intervalMinutes: number }
+export interface ShadowAgentTrigger {
+  id: string
+  computerId: string
+  kind: ShadowTriggerInput['kind']
+  prompt: string
+  channelId: string | null
+  intervalMinutes: number | null
+  version: number
+  active: boolean
+  nextRunAt: string | null
+  lastRunAt: string | null
+  lastTurnId: string | null
+  issue: string | null
+  createdAt: string
+}
+export interface ShadowProjectRoom {
+  channelId: string
+  channelName: string
+  serverName: string
+  serverSlug: string
+  computerId: string | null
+  projectName: string | null
+  triggerId: string | null
+  active: boolean | null
+}
+export type ShadowTriggerAction = 'pause' | 'resume' | 'rotate' | 'remove'
+export type ShadowTriggerResult = { trigger: ShadowAgentTrigger; secret?: string }
+export type ShadowTriggerReceipt = { turnId: string; replayed: boolean }
+export interface ShadowApplicationGrant {
+  id: string
+  code: string
+  createdAt: string
+  expiresAt: string
+}
+export type ShadowApplicationState =
+  | { pending: true }
+  | {
+      pending: false
+      expiresAt: string
+      project: { name: string; revision: number }
+      turns: ShadowAgentTurn[]
+    }
+export interface ShadowAgentTurnInput {
+  clientId: string
+  text: string
+  revision: number
+}
+export interface ShadowAgentTurn {
+  triggerId: string | null
+  messageId: string | null
+  id: string
+  clientId: string
+  origin: 'project' | 'application' | 'im' | 'schedule' | 'webhook'
+  input: string
+  revision: number
+  status: 'queued' | 'running' | 'saving' | 'completed' | 'failed' | 'cancelled' | 'interrupted'
+  activity: string
+  reply: string
+  checkpoint: number | null
+  createdAt: string
+  updatedAt: string
+}
+export interface ShadowAgentHistory {
+  turns: ShadowAgentTurn[]
+  next: string | null
+}
+export type ShadowStudioComputerAccess = 'isolated' | 'workspace' | 'desktop'
+export interface ShadowStudioComputerBot {
+  projectId: string
+  botId: string
+  computerAccess: ShadowStudioComputerAccess
+  /** Readiness of this Bot's own execution lease. */
+  ready: boolean
+  /** The operator has stopped the Bot and its slot has been released. */
+  paused?: boolean
+  /** Running on demand, currently not occupying a slot. */
+  standby?: boolean
+}
+export interface ShadowManagedComputer {
+  agentEnabled: boolean
+  /** Studio bindings are independent of the computer's legacy hosting field. */
+  studioBots: ShadowStudioComputerBot[]
+  runtime: ShadowWorkstation | null
+  appGeneration: number
+  app:
+    | (ShadowHostedApp & {
+        ready: boolean
+        active: ShadowAppRelease | null
+        history: ShadowAppRelease[]
+        envKeys: string[]
+        customDomain: ShadowAppDomain | null
+        failed: boolean
+      })
+    | null
+  id: string
+  workspace: ShadowSandboxWorkspace
+  jobs: Pick<
+    ShadowSandboxJob,
+    'id' | 'task' | 'status' | 'createdAt' | 'workspace' | 'writeStatus'
+  >[]
+  hosting:
+    | (ShadowHosting & {
+        spec: ShadowRuntimeSpec
+        sleeping: boolean
+        lastActiveAt: string | null
+        seedRevision: number
+        releaseId: string
+        eligible: number
+        available: number
+        placement: 'assigned' | 'queued' | 'recovering' | 'unavailable' | 'draining' | 'stopped'
+        leaseExpiresAt: string | null
+        checkpoint: { revision: number; createdAt: string } | null
+      })
+    | null
+}
+export type ShadowAccessRequest =
+  | { mode: 'terminal' | 'files' | 'desktop' }
+  | { mode: 'port' | 'preview'; port: number }
+export interface ShadowAccessTicket {
+  url: string
+  protocol: string
+  expiresAt: string
+}
+export type ShadowApplicationAccess =
+  | { scope: 'private' }
+  | { scope: 'project'; projectId: string }
+  | { scope: 'public'; confirmPublic: true }
+export interface ShadowApplicationFiles {
+  revision: number
+  entry: string
+  include?: string[]
+  /** Omitted values are unchanged. null removes one variable. Values are never returned. */
+  env?: Record<string, string | null>
+}
+export type ShadowApplicationCreate = ShadowApplicationFiles & {
+  requestId: string
+  computerId: string
+  name: string
+  access?: ShadowApplicationAccess
+}
+export type ShadowApplicationOperation =
+  | ({ action: 'publish' } & ShadowApplicationFiles)
+  | { action: 'access'; access: ShadowApplicationAccess }
+  | { action: 'configure'; env: Record<string, string | null> }
+  | { action: 'bind' | 'verify' | 'unbind'; domain: string }
+  | { action: 'rollback'; target: number }
+  | { action: 'stop' | 'delete'; confirm: string }
+  | { action: 'start' }
+export type ShadowApplicationChange = ShadowApplicationOperation & {
+  generation: number
+  requestId: string
+}
+export interface ShadowApplicationReceipt {
+  id: string
+  generation: number
+  replayed: boolean
+}
+export interface ShadowApplicationRelease {
+  version: number
+  entry: string
+  revision: number
+  include: string[]
+  createdAt: string
+  from?: number
+}
+export interface ShadowComputerApplication {
+  id: string
+  computerId: string
+  sourceName: string
+  source: boolean
+  name: string
+  generation: number
+  version: number
+  phase: 'online' | 'offline' | 'publishing' | 'stopping' | 'deleting' | 'failed'
+  serving: boolean
+  scope: ShadowApplicationAccess['scope']
+  projectId: string | null
+  active: ShadowApplicationRelease | null
+  pending: ShadowApplicationRelease | null
+  history: ShadowApplicationRelease[]
+  issue: string | null
+  envKeys: string[]
+  domain: string
+  origin: string
+  customDomain: { name: string; challenge: string; verifiedUntil: string | null } | null
+  createdAt: string
+}
+export interface ShadowApplicationQuery {
+  computerId?: string
+  q?: string
+  state?: 'all' | 'online' | 'offline' | 'publishing' | 'failed'
+  offset?: number
+  limit?: number
+}
+export interface ShadowApplicationLaunch {
+  origin: string
+  /** Null for public applications. Never include a ticket in a URL or log. */
+  ticket: string | null
+}
+export interface ShadowApplicationLogs {
+  generation: number
+  version: number
+  output: string
+  private: boolean
+  issue: string | null
+}
+export interface ShadowComputerControl {
+  /** The account service supports independently published applications. */
+  appLibrary?: boolean
+  canAgent: boolean
+  canLaunch: boolean
+  canPublish: boolean
+  canAccess: boolean
+  canRunCode: boolean
+  canHost: boolean
+  releases: string[]
+  usage: ShadowSandboxUsage
+  computers: ShadowManagedComputer[]
 }

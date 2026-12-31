@@ -20,11 +20,12 @@ describe('S01/C05 delete product 500 error toast', () => {
     fetchApiMock.mockImplementation((path: string, options?: RequestInit) => {
       if (String(path).includes('/shop/categories')) return Promise.resolve([])
       if (
-        String(path).includes('/shop/products') &&
+        String(path).includes('/api/shops/s1/products') &&
         (!options?.method || options.method === 'GET')
       ) {
         return Promise.resolve({
-          products: [
+          nextOffset: null,
+          items: [
             {
               id: 'p1',
               shopId: 's1',
@@ -45,7 +46,7 @@ describe('S01/C05 delete product 500 error toast', () => {
           total: 1,
         })
       }
-      if (String(path).includes('/shop/products/p1') && options?.method === 'DELETE')
+      if (String(path).includes('/api/shops/s1/products/p1') && options?.method === 'DELETE')
         return Promise.reject(new Error('shop.deleteProductError(500)'))
       return Promise.resolve({})
     })

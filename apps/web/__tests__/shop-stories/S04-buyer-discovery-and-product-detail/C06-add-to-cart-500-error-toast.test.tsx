@@ -15,8 +15,9 @@ describe('S04/C06 add to cart 500 error toast', () => {
   beforeEach(() => resetMocks())
   it('加入购物车失败应提示错误', async () => {
     fetchApiMock.mockImplementation((path: string, options?: RequestInit) => {
-      if (String(path).includes('/reviews')) return Promise.resolve([])
-      if (String(path).includes('/products/p1'))
+      if (String(path).includes('/api/products/p1/reviews'))
+        return Promise.resolve({ items: [], nextOffset: null })
+      if (String(path).includes('/api/products/p1'))
         return Promise.resolve({
           id: 'p1',
           shopId: 's1',

@@ -5,20 +5,17 @@ import { fileURLToPath } from 'node:url'
 import { Command } from 'commander'
 import { createApiTokensCommand } from './commands/api-tokens.js'
 import { createAuthCommand } from './commands/auth.js'
-import { createBuddiesCommand } from './commands/buddies.js'
+import { createBotsCommand } from './commands/bots.js'
 import { createChannelsCommand } from './commands/channels.js'
-import { createCloudCommand } from './commands/cloud.js'
 import { createCommerceCommand } from './commands/commerce.js'
 import { createConfigCommand } from './commands/config.js'
 import { createDiscoverCommand } from './commands/discover.js'
 import { createDirectMessagesCommand } from './commands/dms.js'
 import { createFriendsCommand } from './commands/friends.js'
-import { createInboxCommand } from './commands/inbox.js'
 import { createInvitesCommand } from './commands/invites.js'
 import { createListenCommand } from './commands/listen.js'
 import { createMarketplaceCommand } from './commands/marketplace.js'
 import { createMediaCommand } from './commands/media.js'
-import { createNotificationsCommand } from './commands/notifications.js'
 import { createOAuthCommand } from './commands/oauth.js'
 import { createPingCommand } from './commands/ping.js'
 import { createProfileCommentsCommand } from './commands/profile-comments.js'
@@ -58,14 +55,12 @@ export function createProgram(): Command {
   program.addCommand(createServersCommand())
   program.addCommand(createChannelsCommand())
   program.addCommand(createThreadsCommand())
-  program.addCommand(createBuddiesCommand())
-  program.addCommand(createInboxCommand())
+  program.addCommand(createBotsCommand())
   program.addCommand(createListenCommand())
   program.addCommand(createDirectMessagesCommand())
   program.addCommand(createWorkspaceCommand())
   program.addCommand(createShopCommand())
   program.addCommand(createCommerceCommand())
-  program.addCommand(createNotificationsCommand())
   program.addCommand(createFriendsCommand())
   program.addCommand(createInvitesCommand())
   program.addCommand(createOAuthCommand())
@@ -75,7 +70,6 @@ export function createProgram(): Command {
   program.addCommand(createConfigCommand())
   program.addCommand(createPingCommand())
   program.addCommand(createStatusCommand())
-  program.addCommand(createCloudCommand())
   program.addCommand(createApiTokensCommand())
   program.addCommand(createDiscoverCommand())
   program.addCommand(createProfileCommentsCommand())

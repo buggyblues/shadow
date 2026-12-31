@@ -1,11 +1,6 @@
 import { useHomeData } from '../../hooks/useHomeData'
 import { HomeHero } from './HomeHero'
-import {
-  DiceSection,
-  HomeCommunityShowcaseSection,
-  HomeImageSlotSection,
-  HomeStorySections,
-} from './sections'
+import { DiceSection, HomeImageSlotSection, HomeStorySections } from './sections'
 
 /* ─── Main export ─── */
 
@@ -16,7 +11,6 @@ export function HomeContent({ lang = 'zh' }: { lang?: 'zh' | 'en' }) {
   return (
     <div className="shadow-page home-shadow-page" style={{ minHeight: '100vh' }}>
       <HomeHero isZh={isZh} />
-      <HomeCommunityShowcaseSection isZh={isZh} />
       <HomeStorySections />
       {!isLoading && dicePlays.length > 0 ? (
         <DiceSection plays={dicePlays} isZh={isZh} isLoading={false} />

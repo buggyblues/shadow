@@ -1,12 +1,14 @@
 /** @vitest-environment jsdom */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '../stores/auth.store'
+import { fetchApi } from './api'
 import {
   AuthSessionUnavailableError,
   applyAuthenticatedSession,
   clearAuthenticatedSession,
   ensureAuthenticatedSession,
   installDesktopCommunityAuthStateListener,
+  signOutAccount,
 } from './auth-session'
 import { DESKTOP_COMMUNITY_AUTH_UPDATED_EVENT } from './desktop-community-auth'
 import { queryClient } from './query-client'
@@ -22,6 +24,14 @@ const user = {
   username: 'admin',
   displayName: 'Admin',
   avatarUrl: null,
+}
+
+function deferredResponse() {
+  let resolve!: (response: Response) => void
+  const promise = new Promise<Response>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
 }
 
 function jsonResponse(body: unknown, init?: ResponseInit) {
@@ -80,6 +90,70 @@ describe('auth session', () => {
     clearAuthenticatedSession()
     vi.mocked(disconnectSocket).mockClear()
     useAuthStore.setState({ user: null, accessToken: null, isAuthenticated: false })
+  })
+
+  it('revokes only the active device on explicit sign-out and retains the account on failure', async () => {
+    const current = crypto.randomUUID()
+    const devices = [
+      { id: crypto.randomUUID(), current: false },
+      { id: current, current: true },
+    ]
+    useAuthStore.setState({ user, accessToken: 'device-token', isAuthenticated: true })
+    testStorage().setItem('accessToken', 'device-token')
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(devices))
+      .mockResolvedValueOnce(jsonResponse({}, { status: 503 }))
+      .mockResolvedValueOnce(jsonResponse(devices))
+      .mockResolvedValueOnce(jsonResponse({ ok: true }))
+    vi.stubGlobal('fetch', request)
+    await expect(signOutAccount()).rejects.toThrow()
+    expect(useAuthStore.getState().isAuthenticated).toBe(true)
+    await signOutAccount()
+    expect(
+      request.mock.calls.map(([url, init]) => [
+        new URL(url, 'https://test.local').pathname,
+        init.method ?? 'GET',
+      ]),
+    ).toEqual([
+      ['/api/auth/sessions', 'GET'],
+      ['/api/auth/sessions/' + current, 'DELETE'],
+      ['/api/auth/sessions', 'GET'],
+      ['/api/auth/sessions/' + current, 'DELETE'],
+    ])
+    expect(useAuthStore.getState().isAuthenticated).toBe(false)
+  })
+
+  it('restores and revokes the shared Ninoid session without storing a second credential', async () => {
+    vi.stubEnv('VITE_SHADOW_ACCOUNT', 'true')
+    testStorage().setItem('accessToken', 'stale-token')
+    testStorage().setItem('refreshToken', 'stale-refresh')
+    try {
+      const request = vi
+        .fn()
+        .mockResolvedValueOnce(jsonResponse(user))
+        .mockResolvedValueOnce(jsonResponse({}, { status: 503 }))
+        .mockResolvedValueOnce(jsonResponse({ success: true }))
+      vi.stubGlobal('fetch', request)
+      await expect(ensureAuthenticatedSession()).resolves.toMatchObject(user)
+      expect(useAuthStore.getState()).toMatchObject({
+        user,
+        accessToken: null,
+        isAuthenticated: true,
+      })
+      expect(testStorage().getItem('accessToken')).toBeNull()
+      expect(testStorage().getItem('refreshToken')).toBeNull()
+      await expect(signOutAccount()).rejects.toThrow()
+      expect(useAuthStore.getState().isAuthenticated).toBe(true)
+      await signOutAccount()
+      expect(request).toHaveBeenLastCalledWith(
+        '/api/auth/sign-out',
+        expect.objectContaining({ method: 'POST', credentials: 'same-origin' }),
+      )
+      expect(useAuthStore.getState().isAuthenticated).toBe(false)
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('clears the in-memory auth state when the stored token cannot be refreshed', async () => {
@@ -214,7 +288,7 @@ describe('auth session', () => {
       accessToken: 'login-access',
       refreshToken: 'login-refresh',
     })
-    resolveDesktopTokens({ accessToken: '', refreshToken: '' })
+    resolveDesktopTokens({ accessToken: 'stale', refreshToken: 'stale-r' })
 
     await expect(validation).resolves.toEqual(user)
     expect(testStorage().getItem('accessToken')).toBe('login-access')
@@ -273,6 +347,128 @@ describe('auth session', () => {
       accessToken: 'new-access',
       isAuthenticated: true,
     })
+  })
+
+  it('shares a single rotation between validation, simultaneous requests and a late 401', async () => {
+    testStorage().setItem('accessToken', 'expired')
+    testStorage().setItem('refreshToken', 'valid')
+    const refresh = deferredResponse()
+    const late = deferredResponse()
+    const rejected = () => jsonResponse({}, { status: 401 })
+    const request = vi.fn((url: string, init: RequestInit) => {
+      const route = new URL(url, 'https://test.local').pathname
+      if (route === '/api/auth/refresh') return refresh.promise
+      if (new Headers(init.headers).get('Authorization') === 'Bearer expired') {
+        return route === '/api/late' ? late.promise : rejected()
+      }
+      expect(new Headers(init.headers).get('Authorization')).toBe('Bearer rotated')
+      return jsonResponse(route === '/api/auth/me' ? user : { ok: true })
+    })
+    vi.stubGlobal('fetch', request)
+    const validation = ensureAuthenticatedSession()
+    const commands = [fetchApi('/api/a'), fetchApi('/api/b'), fetchApi('/api/late')]
+    await vi.waitFor(() => expect(request.mock.calls.length).toBeGreaterThanOrEqual(5))
+    refresh.resolve(jsonResponse({ accessToken: 'rotated', refreshToken: 'rotated-refresh' }))
+    await expect(validation).resolves.toEqual(user)
+    late.resolve(rejected())
+    await expect(Promise.all(commands)).resolves.toEqual([{ ok: true }, { ok: true }, { ok: true }])
+    expect(request.mock.calls.filter(([url]) => url.endsWith('/auth/refresh'))).toHaveLength(1)
+    expect(useAuthStore.getState().accessToken).toBe('rotated')
+  })
+
+  it.each([
+    'late request',
+    'late rotation',
+    'late revocation',
+  ])('isolates a %s from a new account', async (step) => {
+    applyAuthenticatedSession({ user, accessToken: 'first', refreshToken: 'first-r' })
+    const response = deferredResponse()
+    const expired = () => jsonResponse({ code: 'ACCESS_TOKEN_INVALID' }, { status: 401 })
+    const request = vi.fn()
+    if (step !== 'late request') request.mockResolvedValueOnce(expired())
+    request.mockReturnValueOnce(response.promise)
+    vi.stubGlobal('fetch', request)
+    const purchase = fetchApi('/api/orders', { method: 'POST', body: '{}' })
+    const expected = step === 'late request' ? 1 : 2
+    await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(expected))
+    const second = { ...user, id: 'second' }
+    applyAuthenticatedSession({ user: second, accessToken: 'second', refreshToken: 'second-r' })
+    response.resolve(
+      step === 'late rotation'
+        ? jsonResponse({ accessToken: 'first-new', refreshToken: 'first-new-r' })
+        : expired(),
+    )
+    await expect(purchase).rejects.toMatchObject({ code: 'SESSION_CHANGED' })
+    expect(request).toHaveBeenCalledTimes(expected)
+    expect(testStorage().getItem('accessToken')).toBe('second')
+    expect(testStorage().getItem('refreshToken')).toBe('second-r')
+    expect(useAuthStore.getState().user).toEqual(second)
+  })
+
+  it.each([
+    200, 401,
+  ])('discards delayed /me responses (%i) after another session starts validating', async (status) => {
+    const response = deferredResponse()
+    const second = { ...user, id: 'second' }
+    testStorage().setItem('accessToken', 'first')
+    const request = vi
+      .fn()
+      .mockReturnValueOnce(response.promise)
+      .mockResolvedValueOnce(jsonResponse(second))
+    vi.stubGlobal('fetch', request)
+    const validatingFirst = ensureAuthenticatedSession()
+    await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(1))
+    testStorage().setItem('accessToken', 'second')
+    await expect(ensureAuthenticatedSession()).resolves.toEqual(second)
+    response.resolve(jsonResponse(user, { status }))
+    await expect(validatingFirst).resolves.toEqual(second)
+    expect(useAuthStore.getState().user).toEqual(second)
+    expect(testStorage().getItem('accessToken')).toBe('second')
+    expect(request).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not pair credentials from different web and desktop logins', async () => {
+    testStorage().setItem('accessToken', 'first')
+    setDesktopAPI({
+      getCommunityAuthTokens: vi
+        .fn()
+        .mockResolvedValue({ accessToken: 'second', refreshToken: 'second-r' }),
+    })
+    const request = vi.fn().mockResolvedValueOnce(jsonResponse({}, { status: 401 }))
+    vi.stubGlobal('fetch', request)
+    await expect(fetchApi('/api/orders', { method: 'POST' })).rejects.toMatchObject({ status: 401 })
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(testStorage().getItem('refreshToken')).toBeNull()
+  })
+
+  it('uses only the shared cookie authority even when stale tokens are present', async () => {
+    vi.stubEnv('VITE_SHADOW_ACCOUNT', 'true')
+    try {
+      testStorage().setItem('accessToken', 'first')
+      testStorage().setItem('refreshToken', 'first-r')
+      const request = vi.fn().mockResolvedValueOnce(jsonResponse({}, { status: 401 }))
+      vi.stubGlobal('fetch', request)
+      await expect(fetchApi('/api/orders')).rejects.toMatchObject({ status: 401 })
+      expect(request).toHaveBeenCalledTimes(1)
+      expect(request.mock.calls[0]?.[1]?.headers).not.toHaveProperty('Authorization')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('blocks writes when another tab replaces the account before the request starts', async () => {
+    applyAuthenticatedSession({ user, accessToken: 'first', refreshToken: 'first-r' })
+    testStorage().setItem('accessToken', 'second')
+    testStorage().setItem('refreshToken', 'second-r')
+    const request = vi.fn().mockImplementation(async () => jsonResponse({ ...user, id: 'second' }))
+    vi.stubGlobal('fetch', request)
+    await expect(fetchApi('/api/orders', { method: 'POST' })).rejects.toMatchObject({
+      code: 'SESSION_CHANGED',
+    })
+    expect(request).not.toHaveBeenCalled()
+    await expect(ensureAuthenticatedSession()).resolves.toMatchObject({ id: 'second' })
+    await expect(fetchApi('/api/orders', { method: 'POST' })).resolves.toBeTruthy()
+    expect(request).toHaveBeenCalledTimes(2)
   })
 
   it('clears all auth state on explicit session clear', () => {

@@ -43,14 +43,13 @@ updateOrderStatusInShop(shopId, orderId, status)
 禁止业务代码直接使用：
 
 - `fetch(...)` 访问用户可控 URL。
-- Kubernetes namespace 删除、pod logs、PVC restore。
+- 直接在 API 中管理集群凭据、删除 namespace、读取 Pod 日志或恢复存储卷。
 - 私有对象存储 stream 读取。
 - `child_process.spawn` / `exec`。
 
 必须通过：
 
 - `SafeHttpClient`
-- `KubernetesOpsGateway`
 - `MediaAccessGateway`
 - `CommandGateway`
 

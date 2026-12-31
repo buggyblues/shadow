@@ -1,23 +1,23 @@
 import { Hono } from 'hono'
 import { describe, expect, it, vi } from 'vitest'
-import { createSpaceAppHandler } from '../src/handlers/space-app.handler'
-
-vi.mock('../src/lib/jwt', () => ({
-  verifyToken: vi.fn().mockReturnValue({
-    userId: 'user-1',
-    username: 'tester',
-    typ: 'access',
-    aud: 'shadow:access',
-    iss: 'shadow',
-    jti: 'jwt-1',
-  }),
-}))
+import { createSpaceAppHandler } from '../src/modules/applications/routes/space-app.handler'
 
 function createTestApp(
   service: Record<string, unknown>,
   extra: Record<string, Record<string, unknown>> = {},
 ) {
   const app = new Hono()
+  app.use('*', async (c, next) => {
+    if (c.req.header('authorization') === 'Bearer access-token')
+      c.set('user', {
+        userId: 'user-1',
+        username: 'tester',
+        typ: 'access',
+        tokenKind: 'jwt',
+        sessionId: 'device',
+      })
+    await next()
+  })
   app.route(
     '/api',
     createSpaceAppHandler({
@@ -32,97 +32,15 @@ function createTestApp(
 }
 
 describe('Space App installation handler', () => {
-  it('publishes a declared Space App notification with a user-bound launch token', async () => {
-    const installedSpaceApp = {
-      id: '11111111-1111-4111-8111-111111111111',
-      serverId: '22222222-2222-4222-8222-222222222222',
-      appKey: 'demo-desk',
-      name: 'Demo Desk',
-      manifest: { notifications: [{ key: 'ticket.changed', title: 'Ticket changes' }] },
-    }
-    const service = {
-      getEventStreamContext: vi.fn().mockResolvedValue({
-        app: installedSpaceApp,
-        payload: {
-          actorKind: 'user',
-          userId: '33333333-3333-4333-8333-333333333333',
-        },
-      }),
-    }
-    const publish = vi.fn().mockResolvedValue({ ok: true, results: [] })
-    const app = createTestApp(service, { spaceAppNotificationService: { publish } })
-    const response = await app.request(
-      '/api/servers/22222222-2222-4222-8222-222222222222/space-apps/demo-desk/notifications',
-      {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer launch-token',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          topicKey: 'ticket.changed',
-          recipientUserIds: ['44444444-4444-4444-8444-444444444444'],
-          title: 'Ticket changed',
-          idempotencyKey: 'ticket-42-version-3',
-          actionPath: '/tickets/42',
-        }),
-      },
-    )
-    expect(response.status).toBe(202)
-    expect(publish).toHaveBeenCalledWith(
-      expect.objectContaining({
-        app: installedSpaceApp,
-        topicKey: 'ticket.changed',
-        actor: expect.objectContaining({ kind: 'user' }),
-      }),
-    )
-  })
-
-  it('accepts a command token for notifications emitted during Buddy work', async () => {
-    const installedSpaceApp = {
-      id: '11111111-1111-4111-8111-111111111111',
-      serverId: '22222222-2222-4222-8222-222222222222',
-      appKey: 'demo-desk',
-      name: 'Demo Desk',
-      manifest: { notifications: [{ key: 'ticket.changed', title: 'Ticket changes' }] },
-    }
-    const service = {
-      getEventStreamContext: vi.fn().mockRejectedValue(new Error('not a launch token')),
-      introspectCommandToken: vi.fn().mockResolvedValue({
-        active: true,
-        shadow: {
-          spaceAppId: installedSpaceApp.id,
-          serverId: installedSpaceApp.serverId,
-          appKey: installedSpaceApp.appKey,
-          actor: { kind: 'agent', userId: '33333333-3333-4333-8333-333333333333' },
-        },
-      }),
-    }
-    const publish = vi.fn().mockResolvedValue({ ok: true, results: [] })
-    const app = createTestApp(service, {
-      spaceAppNotificationService: { publish },
-      spaceAppDao: { findById: vi.fn().mockResolvedValue(installedSpaceApp) },
-    })
-    const response = await app.request(
-      '/api/servers/22222222-2222-4222-8222-222222222222/space-apps/demo-desk/notifications',
-      {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer command-token',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          topicKey: 'ticket.changed',
-          recipientUserIds: ['44444444-4444-4444-8444-444444444444'],
-          title: 'Ticket changed',
-          idempotencyKey: 'ticket-42-version-4',
-        }),
-      },
-    )
-    expect(response.status).toBe(202)
-    expect(publish).toHaveBeenCalledWith(
-      expect.objectContaining({ actor: expect.objectContaining({ kind: 'agent' }) }),
-    )
+  it('does not expose an app-to-user notification publisher', async () => {
+    const app = createTestApp({})
+    const removed = (token: string) =>
+      app.request(
+        '/api/servers/22222222-2222-4222-8222-222222222222/space-apps/demo-desk/notifications',
+        { method: 'POST', headers: { Authorization: 'Bearer ' + token } },
+      )
+    expect((await removed('access-token')).status).toBe(404)
+    expect((await removed('session-token')).status).toBe(401)
   })
 
   it('introspects Space App command tokens without user auth or routing headers', async () => {
@@ -159,14 +77,13 @@ describe('Space App installation handler', () => {
     })
     expect(service.introspectCommandToken).toHaveBeenCalledTimes(1)
 
-    const removedResponse = await app.request(
-      '/api/servers/srv-1/space-apps/demo-desk/oauth/introspect',
-      {
+    const removed = (token: string) =>
+      app.request('/api/servers/srv-1/space-apps/demo-desk/oauth/introspect', {
         method: 'POST',
-        headers: { Authorization: 'Bearer command-token' },
-      },
-    )
-    expect(removedResponse.status).toBe(404)
+        headers: { Authorization: 'Bearer ' + token },
+      })
+    expect((await removed('access-token')).status).toBe(404)
+    expect((await removed('command-token')).status).toBe(401)
   })
 
   it('lists Space Apps through an authenticated route', async () => {
@@ -421,6 +338,7 @@ describe('Space App installation handler', () => {
     const unsubscribe = vi.fn()
     const service = {
       getEventStreamContext: vi.fn().mockResolvedValue({
+        payload: { exp: Math.floor(Date.now() / 1000) + 600 },
         app: {
           id: 'app-1',
           serverId: 'srv-1',
@@ -616,16 +534,56 @@ describe('Space App installation handler', () => {
           Authorization: 'Bearer access-token',
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ input: { limit: 5 }, channelId: null, task: null }),
+        body: JSON.stringify({ input: { limit: 5 }, channelId: null }),
       },
     )
 
     expect(response.status).toBe(200)
     const call = service.callCommand.mock.calls[0]?.[0] as {
-      body: { input?: unknown; channelId?: string; task?: unknown }
+      body: { input?: unknown; channelId?: string }
     }
     expect(call.body.input).toEqual({ limit: 5 })
     expect(call.body.channelId).toBeUndefined()
-    expect(call.body.task).toBeUndefined()
+  })
+
+  it('accepts an empty command and forwards multipart input through the same policy', async () => {
+    const service = { callCommand: vi.fn().mockResolvedValue({ ok: true }) }
+    const app = createTestApp(service)
+    const path = '/api/servers/srv-1/space-apps/demo-desk/commands/tickets.list'
+    const headers = { Authorization: 'Bearer access-token' }
+    const data = new FormData()
+    data.set('input', JSON.stringify({ limit: 5 }))
+    data.set('file', new File(['ok'], 'notes.txt', { type: 'text/plain' }))
+    expect((await app.request(path, { method: 'POST', headers })).status).toBe(200)
+    expect((await app.request(path, { method: 'POST', headers, body: data })).status).toBe(200)
+    expect(service.callCommand.mock.calls[0]?.[0].body).toEqual({})
+    expect(service.callCommand.mock.calls[1]?.[0]).toMatchObject({
+      body: { input: { limit: 5 } },
+      multipart: { files: [{ name: 'notes.txt', type: 'text/plain' }] },
+    })
+  })
+
+  it('rejects obsolete or invalid command contexts before invoking an app in either transport', async () => {
+    const service = { callCommand: vi.fn() }
+    const app = createTestApp(service)
+    const data = new FormData()
+    data.set('task', JSON.stringify({ scopes: ['task:write'] }))
+    const invalid = new FormData()
+    invalid.set('input', '{')
+    for (const body of [JSON.stringify({ task: { scopes: ['task:write'] } }), data, '{', invalid]) {
+      const response = await app.request(
+        '/api/servers/srv-1/space-apps/demo-desk/commands/tickets.list',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer access-token',
+            ...(typeof body === 'string' ? { 'Content-Type': 'application/json' } : {}),
+          },
+          body,
+        },
+      )
+      expect(response.status).toBe(422)
+    }
+    expect(service.callCommand).not.toHaveBeenCalled()
   })
 })

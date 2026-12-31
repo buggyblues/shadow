@@ -1,96 +1,59 @@
-#!/usr/bin/env node
-import { readFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-const here = dirname(fileURLToPath(import.meta.url))
-const cloudRoot = resolve(here, '../..')
-
-const runnerDockerfiles = [
-  'images/openclaw-runner/Dockerfile',
-  'images/codex-runner/Dockerfile',
-  'images/claude-runner/Dockerfile',
-  'images/opencode-runner/Dockerfile',
-  'images/hermes-runner/Dockerfile',
-]
-
-const requiredDockerfileSnippets = [
-  'COPY apps/cloud/images/shared/shadow-persistent-apt.sh /usr/local/bin/shadow-persistent-apt',
-  'ln -sf /usr/local/bin/shadow-persistent-apt /usr/local/bin/apt',
-  'ln -sf /usr/local/bin/shadow-persistent-apt /usr/local/bin/apt-get',
-  'ln -sf /usr/bin/pip3 /usr/local/bin/pip',
-  'ENV HOME=/home/shadow',
-  'ENV PATH=/home/shadow/.local/bin:$PATH',
-  'ENV NPM_CONFIG_PREFIX=/home/shadow/.local',
-  'ENV npm_config_prefix=/home/shadow/.local',
-  'ENV NPM_CONFIG_CACHE=/home/shadow/.cache/npm',
-  'ENV npm_config_cache=/home/shadow/.cache/npm',
-  'ENV PIP_CACHE_DIR=/home/shadow/.cache/pip',
-  'ENV PIP_BREAK_SYSTEM_PACKAGES=1',
-  'ENV PYTHONUSERBASE=/home/shadow/.local',
-  'ENV XDG_CONFIG_HOME=/home/shadow/.config',
-  'ENV XDG_CACHE_HOME=/home/shadow/.cache',
-  'ENV XDG_DATA_HOME=/home/shadow/.local/share',
-  'ENV XDG_STATE_HOME=/home/shadow/.local/state',
-  'ENV SHADOWOB_PERSISTENT_TOOLS_DIR=/home/shadow/.shadow-tools',
-  'ENV SHADOWOB_PERSISTENT_APT_ROOT=/home/shadow/.shadow-tools/apt',
-  'ENV SHADOWOB_RUNNER_PERSISTENT_DIRS=',
-  'ENV SHADOWOB_RUNNER_EPHEMERAL_DIRS=',
-  'ENV SHADOWOB_RUNNER_TEMP_DIR=/tmp',
-]
-
-const requiredPythonPackages = ['python-is-python3', 'python3', 'python3-pip', 'python3-venv']
-const forbiddenDockerfileSnippets = ['ENV npm_config_cache=/tmp/npm-cache']
-const forbiddenContainerSnippets = [
-  'CODEX_HOME_PATH',
-  'CLAUDE_HOME_PATH',
-  'OPENCODE_CONFIG_PATH',
-  'runnerPersistentMountsForRuntime',
-  'RUNNER_PERSISTENT_TOOL_SUBPATHS',
-]
-const forbiddenEntrypointSnippets = ['/tmp/npm-cache']
-
-function fail(message) {
-  throw new Error(`[runner-image-contracts] ${message}`)
-}
-
-function readCloudFile(relativePath) {
-  return readFileSync(join(cloudRoot, relativePath), 'utf8')
-}
-
-for (const relativePath of runnerDockerfiles) {
-  const source = readCloudFile(relativePath)
-  for (const snippet of requiredDockerfileSnippets) {
-    if (!source.includes(snippet)) fail(`${relativePath} is missing ${snippet}`)
-  }
-  for (const pkg of requiredPythonPackages) {
-    if (!source.includes(pkg)) fail(`${relativePath} is missing ${pkg}`)
-  }
-  for (const snippet of forbiddenDockerfileSnippets) {
-    if (source.includes(snippet)) fail(`${relativePath} still contains ${snippet}`)
-  }
-}
-
-const containerSource = readCloudFile('src/runtimes/container.ts')
-for (const snippet of forbiddenContainerSnippets) {
-  if (containerSource.includes(snippet)) {
-    fail(`src/runtimes/container.ts contains tool-specific persistence symbol ${snippet}`)
-  }
-}
-
-if (containerSource.includes("'.codex'") || containerSource.includes('".codex"')) {
-  fail('src/runtimes/container.ts should not define Codex-specific persistent mounts')
-}
-
-for (const relativePath of [
-  'images/openclaw-runner/entrypoint.mjs',
-  'images/cc-connect-runner/entrypoint.mjs',
-  'images/hermes-runner/entrypoint.mjs',
+const sandbox = new URL('../../images/sandbox-runner/', import.meta.url)
+for (const [filename, entry, ports] of [
+  ['Dockerfile', 'host.mjs', ['EXPOSE 3100']],
+  ['Dockerfile.jobs', 'job.mjs', []],
 ]) {
-  const source = readCloudFile(relativePath)
-  for (const snippet of forbiddenEntrypointSnippets) {
-    if (source.includes(snippet)) fail(`${relativePath} contains temporary npm cache ${snippet}`)
-  }
+  test(`${filename} uses the unprivileged sandbox entrypoint`, () => {
+    const lines = readFileSync(new URL(filename, sandbox), 'utf8').split('\n')
+    for (const directive of [
+      'USER 1000:1000',
+      'WORKDIR /workspace',
+      ...ports,
+      `CMD ["node", "/opt/shadow/${entry}"]`,
+    ]) {
+      assert.ok(lines.includes(directive), 'Missing sandbox image directive ' + directive)
+    }
+  })
 }
 
-console.log('[runner-image-contracts] ok')
+function transfer(t, trailer) {
+  const cwd = mkdtempSync(join(tmpdir(), 'shadow-job-'))
+  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  const bytes = Buffer.from([0, 10, 255, 69, 78, 68])
+  const name = 'sample/二进制.bin'
+  const header = JSON.stringify({
+    task: 'text-stats',
+    input: 'hello\nworld',
+    entries: [{ name, bytes: bytes.length }],
+  })
+  const result = spawnSync(process.execPath, [fileURLToPath(new URL('job.mjs', sandbox))], {
+    cwd,
+    timeout: 5000,
+    encoding: 'utf8',
+    input: Buffer.concat([Buffer.from(header + '\n'), bytes, Buffer.from(trailer)]),
+  })
+  assert.ifError(result.error)
+  assert.deepEqual(readFileSync(join(cwd, name)), bytes)
+  return result
+}
+
+test('job receives nested binary files independently of the transfer marker', (t) => {
+  const result = transfer(t, 'END')
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(JSON.parse(result.stdout), { bytes: 11, words: 2, lines: 2 })
+})
+
+test('job emits no result for an uncommitted workspace transfer', (t) => {
+  const result = transfer(t, '')
+  assert.notEqual(result.status, 0)
+  assert.match(result.stderr, /Incomplete input/)
+  assert.equal(result.stdout, '')
+})

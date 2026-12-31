@@ -1,5 +1,5 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@shadowob/ui'
-import { persistLanguagePreference } from '@shadowob/views/preferences'
+import { persistLanguagePreference } from '@shadowob/ui/views/preferences'
 import { useTranslation } from 'react-i18next'
 import { type SupportedLanguage, supportedLanguages } from '../../lib/i18n'
 

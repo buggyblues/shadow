@@ -28,15 +28,16 @@ export const agentPolicies = pgTable(
     channelId: uuid('channel_id').references(() => channels.id, { onDelete: 'cascade' }),
 
     /** Whether the agent listens on this server/channel */
-    listen: boolean('listen').default(true).notNull(),
+    listen: boolean('listen'),
 
     /** Whether the agent replies on this server/channel */
-    reply: boolean('reply').default(true).notNull(),
+    reply: boolean('reply'),
 
     /** Only reply when the agent is @mentioned */
-    mentionOnly: boolean('mention_only').default(false).notNull(),
+    mentionOnly: boolean('mention_only'),
 
-    /** Extensible config for future strategy fields */
+    /** Voice management requires separate channel administrator permissions. */
+    voice: jsonb('voice').$type<Record<string, unknown>>().default({}).notNull(),
     config: jsonb('config').$type<Record<string, unknown>>().default({}).notNull(),
 
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

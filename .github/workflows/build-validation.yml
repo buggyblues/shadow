@@ -26,6 +26,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
+      - name: Check infrastructure ownership
+        run: node --test apps/cloud/testing/ownership.test.mjs
+
       - name: Free disk space for Docker build
         shell: bash
         run: |
@@ -41,14 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for dockerfile in \
-            apps/cloud/images/claude-runner/Dockerfile \
-            apps/cloud/images/codex-runner/Dockerfile \
-            apps/cloud/images/openclaw-runner/Dockerfile \
-            apps/cloud/images/opencode-runner/Dockerfile \
-            apps/cloud/images/hermes-runner/Dockerfile; do
-            docker buildx build --check --progress=plain --file "$dockerfile" .
-          done
+          docker buildx build --check --progress=plain --file apps/cloud/images/sandbox-runner/Dockerfile .
 
       - name: Run build check in container
         run: |

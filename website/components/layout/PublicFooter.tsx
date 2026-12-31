@@ -1,6 +1,9 @@
-import { persistLanguagePreference, websiteLanguagePreference } from '@shadowob/views/preferences'
+import { useI18n } from '@rspress/core/runtime'
+import {
+  persistLanguagePreference,
+  websiteLanguagePreference,
+} from '@shadowob/ui/views/preferences'
 import { useEffect, useState } from 'react'
-import { useI18n } from 'rspress/runtime'
 import { getHeaderNavGroups } from '../../nav'
 import { GlobeIcon } from '../icons/Icons'
 

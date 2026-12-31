@@ -1,17 +1,18 @@
 # ─────────────────────────────────────────────
 # Stage 1: Builder - install deps & build packages
 # ─────────────────────────────────────────────
-ARG PLAYWRIGHT_IMAGE_TAG=v1.59.1-noble
+ARG PLAYWRIGHT_IMAGE_TAG=v1.64.1-noble
 
-FROM mcr.microsoft.com/playwright:${PLAYWRIGHT_IMAGE_TAG} AS builder
+FROM mcr.microsoft.com/playwright:${PLAYWRIGHT_IMAGE_TAG} AS playwright
+# Keep the API, CLI and test runner on the repository's Node LTS when the
+# browser image changes its bundled Node version.
+COPY --from=node:22-bookworm-slim /usr/local/ /opt/node/
+ENV PATH="/opt/node/bin:${PATH}"
+RUN node -e "require('node:assert/strict').equal(process.versions.node.split('.')[0], '22')" && \
+    npm install --global --ignore-scripts --no-audit --no-fund pnpm@10.19.0
 
-ARG BUILD_ESSENTIAL_VERSION=12.10ubuntu1
-
-RUN corepack enable && corepack prepare pnpm@10.19.0 --activate
-
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends build-essential=${BUILD_ESSENTIAL_VERSION} && \
-    rm -rf /var/lib/apt/lists/*
+FROM playwright AS builder
+ARG PLAYWRIGHT_IMAGE_TAG
 
 # Use HTTPS instead of SSH for git dependencies (no SSH keys in Docker build)
 # Note: --add is required for multi-valued insteadOf under the same url section
@@ -22,38 +23,18 @@ WORKDIR /workspace
 
 # Layer 1: Workspace manifests + lockfile (cached unless dependencies change)
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
-COPY patches/ patches/
 COPY apps/admin/package.json ./apps/admin/
-COPY apps/cloud/package.json ./apps/cloud/
-COPY apps/cloud/packages/ui/package.json ./apps/cloud/packages/ui/
-COPY apps/desktop/package.json ./apps/desktop/
-COPY apps/mobile/package.json ./apps/mobile/
 COPY apps/server/package.json ./apps/server/
 COPY apps/web/package.json ./apps/web/
-COPY integrations/flash/package.json ./integrations/flash/
-COPY integrations/flash/packages/cards/package.json ./integrations/flash/packages/cards/
-COPY integrations/flash/packages/types/package.json ./integrations/flash/packages/types/
-COPY integrations/kanban/package.json ./integrations/kanban/
-COPY integrations/qna/package.json ./integrations/qna/
-COPY integrations/quiz/package.json ./integrations/quiz/
-COPY integrations/runtime/package.json ./integrations/runtime/
-COPY integrations/space/package.json ./integrations/space/
-COPY integrations/skills/package.json ./integrations/skills/
-COPY integrations/trainer/package.json ./integrations/trainer/
-COPY integrations/travel/package.json ./integrations/travel/
-COPY integrations/warbuddy/package.json ./integrations/warbuddy/
 COPY packages/cli/package.json ./packages/cli/
-COPY packages/connector/package.json ./packages/connector/
 COPY packages/oauth/package.json ./packages/oauth/
-COPY packages/openclaw-shadowob/package.json ./packages/openclaw-shadowob/
 COPY packages/sdk/package.json ./packages/sdk/
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/ui/package.json ./packages/ui/
-COPY packages/views/package.json ./packages/views/
 COPY website/package.json ./website/
 
 RUN pnpm install --frozen-lockfile --ignore-scripts && \
-    pnpm --filter @shadowob/server rebuild node-pty
+    node -e "const { version } = require('./apps/web/node_modules/@playwright/test/package.json'); require('node:assert/strict').equal(process.env.PLAYWRIGHT_IMAGE_TAG, 'v' + version + '-noble', 'Match the Playwright image to the locked browser runner')"
 
 # Layer 2: Source code + build packages
 COPY . .
@@ -63,18 +44,14 @@ RUN pnpm build:packages
 # ─────────────────────────────────────────────
 # Stage 2: Runner - copy built artifacts + source for e2e
 # ─────────────────────────────────────────────
-FROM mcr.microsoft.com/playwright:${PLAYWRIGHT_IMAGE_TAG} AS runner
+FROM playwright AS runner
 
-ARG OPENCLAW_VERSION=2026.6.10
 ARG PYTHON3_VENV_VERSION=3.12.3-0ubuntu2.1
-
-RUN corepack enable && corepack prepare pnpm@10.19.0 --activate
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends python3-venv=${PYTHON3_VENV_VERSION} && \
     rm -rf /var/lib/apt/lists/*
 
-RUN npm install -g "openclaw@${OPENCLAW_VERSION}"
 
 WORKDIR /workspace
 
@@ -85,7 +62,6 @@ ENV PATH="${VIRTUAL_ENV}/bin:${PATH}"
 # .dockerignore excludes these from the build context, so COPY . . won't overwrite them
 COPY --from=builder /workspace/node_modules ./node_modules
 COPY --from=builder /workspace/apps ./apps
-COPY --from=builder /workspace/integrations ./integrations
 COPY --from=builder /workspace/packages ./packages
 
 # Copy remaining source files (scripts, configs, docs, etc.)

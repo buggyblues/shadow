@@ -1,5 +1,7 @@
 # 认证
 
+本页列出虾豆完整服务的账号接口。Ninoid 第一方会话与令牌的使用范围见[认证说明](./authentication)。
+
 ## 获取当前用户
 
 ```
@@ -101,7 +103,7 @@ POST /api/auth/register
 | `password` | string | 是 | 密码 |
 | `username` | string | 否 | 唯一用户名，未填写时自动生成 |
 | `displayName` | string | 否 | 显示名称 |
-| `inviteCode` | string | 否 | 可选会员邀请码，用于解锁 Cloud 和创建 Space 等能力 |
+| `inviteCode` | string | 否 | 可选会员邀请码。计算权限单独授权。 |
 
 :::code-group
 
@@ -240,29 +242,13 @@ POST /api/membership/redeem-invite
 会员响应包含 `status`、`tier`、`level`、`isMember` 和最终生效的 `capabilities`。
 高阶操作应以 `capabilities` 为准；后续新增更多等级时无需改变这个响应结构。
 
-常见高阶能力包括 `cloud:deploy`、`server:create`、`invite:create` 和 `oauth_app:create`。
+常见能力包括 `server:create`、`invite:create` 和 `oauth_app:create`。申请计算资源前请单独确认[云端权限](./cloud)。
 缺少能力时应展示升级或兑换邀请码路径，而不是把它当成登录失败。
 
 快速认证接口有频控保护。`429` 响应会包含 `RATE_LIMITED` 和 `Retry-After`。
 
 ---
 
-## 断开连接
+## 在线状态
 
-```
-POST /api/auth/disconnect
-```
-
-通知客户端正在断开连接（用于在线状态跟踪）。
-
-:::code-group
-
-```ts [TypeScript]
-await client.disconnect()
-```
-
-```python [Python]
-client.disconnect()
-```
-
-:::
+最后一条实时连接关闭后，服务端清理在线状态。退出登录请撤销该设备会话。其他设备的独立连接继续有效。

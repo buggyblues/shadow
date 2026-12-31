@@ -374,13 +374,13 @@ export function MentionSpan({
             structuredMention?.displayName ?? structuredMention?.username ?? username ?? userId,
           avatarUrl: structuredMention?.avatarUrl ?? null,
           status: 'offline',
-          isBot: structuredMention?.isBot ?? structuredMention?.kind === 'buddy',
+          isBot: structuredMention?.isBot ?? structuredMention?.kind === 'bot',
         }
       : undefined)
 
   // Buddy metadata
   const buddyAgentsList =
-    queryClient.getQueryData<BuddyAgentEntry[]>(['members-buddy-agents', activeServerId]) ?? []
+    queryClient.getQueryData<BuddyAgentEntry[]>(['members-bots', activeServerId]) ?? []
   const buddyAgent = user?.isBot
     ? buddyAgentsList.find((a: BuddyAgentEntry) => a.botUser?.id === user.id)
     : undefined

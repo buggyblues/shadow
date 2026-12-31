@@ -1,0 +1,326 @@
+[
+  {
+    "accepted": 4,
+    "allReadyMs": 1427,
+    "clients": 64,
+    "decisionMs": 95,
+    "p95us": 12843,
+    "p99us": 13436,
+    "requests": 512,
+    "rps": 5377,
+    "setupMs": 86,
+    "usage": [
+      {
+        "cpuTicks": 12,
+        "peakKiB": 14592,
+        "rssKiB": 14592
+      },
+      {
+        "cpuTicks": 1,
+        "peakKiB": 4096,
+        "rssKiB": 4096
+      },
+      {
+        "cpuTicks": 0,
+        "peakKiB": 5248,
+        "rssKiB": 5248
+      }
+    ],
+    "controllerReverifyMs": 524,
+    "nodeReverifyMs": 67,
+    "offlineMs": 1423,
+    "replayRecoveryMs": 273,
+    "retryResponses": 384,
+    "deleted": 4,
+    "meterClosed": 4,
+    "verified": true
+  },
+  {
+    "accepted": 4,
+    "allReadyMs": 1747,
+    "clients": 128,
+    "decisionMs": 272,
+    "p95us": 61263,
+    "p99us": 62298,
+    "requests": 1024,
+    "rps": 3761,
+    "setupMs": 175,
+    "usage": [
+      {
+        "cpuTicks": 26,
+        "peakKiB": 23936,
+        "rssKiB": 23936
+      },
+      {
+        "cpuTicks": 4,
+        "peakKiB": 4608,
+        "rssKiB": 4608
+      },
+      {
+        "cpuTicks": 0,
+        "peakKiB": 5248,
+        "rssKiB": 5248
+      }
+    ],
+    "controllerReverifyMs": 519,
+    "nodeReverifyMs": 66,
+    "offlineMs": 1448,
+    "replayRecoveryMs": 261,
+    "retryResponses": 384,
+    "deleted": 4,
+    "meterClosed": 4,
+    "verified": true
+  },
+  {
+    "accepted": 4,
+    "allReadyMs": 1718,
+    "clients": 256,
+    "decisionMs": 592,
+    "p95us": 93512,
+    "p99us": 107793,
+    "requests": 2048,
+    "rps": 3456,
+    "setupMs": 655,
+    "usage": [
+      {
+        "cpuTicks": 79,
+        "peakKiB": 42496,
+        "rssKiB": 42496
+      },
+      {
+        "cpuTicks": 10,
+        "peakKiB": 5120,
+        "rssKiB": 5120
+      },
+      {
+        "cpuTicks": 0,
+        "peakKiB": 5120,
+        "rssKiB": 5120
+      }
+    ],
+    "controllerReverifyMs": 531,
+    "nodeReverifyMs": 66,
+    "offlineMs": 1361,
+    "replayRecoveryMs": 329,
+    "retryResponses": 410,
+    "deleted": 4,
+    "meterClosed": 4,
+    "verified": true
+  },
+  {
+    "accepted": 4,
+    "allReadyMs": 2199,
+    "clients": 256,
+    "decisionMs": 1087,
+    "p95us": 166141,
+    "p99us": 171175,
+    "requests": 2048,
+    "rps": 1883,
+    "setupMs": 764,
+    "usage": [
+      {
+        "cpuTicks": 88,
+        "peakKiB": 42624,
+        "rssKiB": 42624
+      },
+      {
+        "cpuTicks": 16,
+        "peakKiB": 4992,
+        "rssKiB": 4992
+      },
+      {
+        "cpuTicks": 0,
+        "peakKiB": 5120,
+        "rssKiB": 5120
+      }
+    ],
+    "controllerReverifyMs": 524,
+    "nodeReverifyMs": 66,
+    "offlineMs": 1425,
+    "replayRecoveryMs": 271,
+    "retryResponses": 384,
+    "deleted": 4,
+    "meterClosed": 4,
+    "verified": true
+  },
+  {
+    "accepted": 4,
+    "allReadyMs": 1663,
+    "clients": 128,
+    "decisionMs": 269,
+    "p95us": 58699,
+    "p99us": 61243,
+    "requests": 1024,
+    "rps": 3802,
+    "setupMs": 189,
+    "usage": [
+      {
+        "cpuTicks": 30,
+        "peakKiB": 23808,
+        "rssKiB": 23808
+      },
+      {
+        "cpuTicks": 5,
+        "peakKiB": 4352,
+        "rssKiB": 4352
+      },
+      {
+        "cpuTicks": 0,
+        "peakKiB": 4992,
+        "rssKiB": 4992
+      }
+    ],
+    "controllerReverifyMs": 525,
+    "nodeReverifyMs": 67,
+    "offlineMs": 1429,
+    "replayRecoveryMs": 267,
+    "retryResponses": 387,
+    "deleted": 4,
+    "meterClosed": 4,
+    "verified": true
+  },
+  {
+    "accepted": 4,
+    "allReadyMs": 1627,
+    "clients": 64,
+    "decisionMs": 107,
+    "p95us": 15833,
+    "p99us": 17610,
+    "requests": 512,
+    "rps": 4784,
+    "setupMs": 86,
+    "usage": [
+      {
+        "cpuTicks": 13,
+        "peakKiB": 14592,
+        "rssKiB": 14592
+      },
+      {
+        "cpuTicks": 1,
+        "peakKiB": 4096,
+        "rssKiB": 4096
+      },
+      {
+        "cpuTicks": 0,
+        "peakKiB": 4992,
+        "rssKiB": 4992
+      }
+    ],
+    "controllerReverifyMs": 521,
+    "nodeReverifyMs": 66,
+    "offlineMs": 1426,
+    "replayRecoveryMs": 316,
+    "retryResponses": 384,
+    "deleted": 4,
+    "meterClosed": 4,
+    "verified": true
+  },
+  {
+    "accepted": 4,
+    "allReadyMs": 1745,
+    "clients": 128,
+    "decisionMs": 257,
+    "p95us": 60780,
+    "p99us": 63831,
+    "requests": 1024,
+    "rps": 3983,
+    "setupMs": 222,
+    "usage": [
+      {
+        "cpuTicks": 27,
+        "peakKiB": 23936,
+        "rssKiB": 23936
+      },
+      {
+        "cpuTicks": 4,
+        "peakKiB": 4480,
+        "rssKiB": 4480
+      },
+      {
+        "cpuTicks": 0,
+        "peakKiB": 5120,
+        "rssKiB": 5120
+      }
+    ],
+    "controllerReverifyMs": 503,
+    "nodeReverifyMs": 90,
+    "offlineMs": 1450,
+    "replayRecoveryMs": 267,
+    "retryResponses": 347,
+    "deleted": 4,
+    "meterClosed": 4,
+    "verified": true
+  },
+  {
+    "accepted": 4,
+    "allReadyMs": 1654,
+    "clients": 64,
+    "decisionMs": 114,
+    "p95us": 18983,
+    "p99us": 19896,
+    "requests": 512,
+    "rps": 4472,
+    "setupMs": 88,
+    "usage": [
+      {
+        "cpuTicks": 13,
+        "peakKiB": 14592,
+        "rssKiB": 14592
+      },
+      {
+        "cpuTicks": 2,
+        "peakKiB": 4096,
+        "rssKiB": 4096
+      },
+      {
+        "cpuTicks": 0,
+        "peakKiB": 5120,
+        "rssKiB": 5120
+      }
+    ],
+    "controllerReverifyMs": 521,
+    "nodeReverifyMs": 86,
+    "offlineMs": 1406,
+    "replayRecoveryMs": 301,
+    "retryResponses": 384,
+    "deleted": 4,
+    "meterClosed": 4,
+    "verified": true
+  },
+  {
+    "accepted": 4,
+    "allReadyMs": 1781,
+    "clients": 256,
+    "decisionMs": 630,
+    "p95us": 107723,
+    "p99us": 110179,
+    "requests": 2048,
+    "rps": 3250,
+    "setupMs": 345,
+    "usage": [
+      {
+        "cpuTicks": 56,
+        "peakKiB": 42496,
+        "rssKiB": 42496
+      },
+      {
+        "cpuTicks": 9,
+        "peakKiB": 4992,
+        "rssKiB": 4992
+      },
+      {
+        "cpuTicks": 0,
+        "peakKiB": 5248,
+        "rssKiB": 5248
+      }
+    ],
+    "controllerReverifyMs": 525,
+    "nodeReverifyMs": 66,
+    "offlineMs": 1408,
+    "replayRecoveryMs": 329,
+    "retryResponses": 384,
+    "deleted": 4,
+    "meterClosed": 4,
+    "verified": true
+  }
+]

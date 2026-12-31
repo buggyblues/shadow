@@ -1,7 +1,7 @@
+import { useI18n, usePageData } from '@rspress/core/runtime'
 import confetti from 'canvas-confetti'
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useI18n, usePageData } from 'rspress/runtime'
 import { spaceIconPath } from '../../../data/spaceIcons'
 import { SpaceStickerIcon } from '../../icons/SpaceStickerIcon'
 import { CategoryBadge } from '../cards/CategoryBadge'

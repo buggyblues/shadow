@@ -15,32 +15,35 @@ describe('S06/C04 review submit single item success', () => {
   beforeEach(() => resetMocks())
   it('单商品评价提交成功', async () => {
     fetchApiMock.mockImplementation((path: string, options?: RequestInit) => {
-      if (String(path).includes('/shop/orders/o1/review') && options?.method === 'POST')
+      if (String(path).includes('/api/orders/o1/reviews') && options?.method === 'POST')
         return Promise.resolve({ ok: true })
-      if (String(path).includes('/shop/orders/o1/reviews')) return Promise.resolve([])
-      if (String(path).includes('/shop/orders'))
-        return Promise.resolve([
-          {
-            id: 'o1',
-            orderNo: 'NO4001',
-            shopId: 's1',
-            buyerId: 'u1',
-            status: 'delivered',
-            totalAmount: 30,
-            currency: 'CNY',
-            createdAt: '2026-01-01T00:00:00.000Z',
-            items: [
-              {
-                id: 'i1',
-                productId: 'p1',
-                productName: '商品A',
-                specValues: [],
-                price: 30,
-                quantity: 1,
-              },
-            ],
-          },
-        ])
+      if (String(path).includes('/api/orders/o1/reviews')) return Promise.resolve([])
+      if (String(path).includes('/api/orders?shopId=s1'))
+        return Promise.resolve({
+          items: [
+            {
+              id: 'o1',
+              orderNo: 'NO4001',
+              shopId: 's1',
+              buyerId: 'u1',
+              status: 'delivered',
+              totalAmount: 30,
+              currency: 'CNY',
+              createdAt: '2026-01-01T00:00:00.000Z',
+              items: [
+                {
+                  id: 'i1',
+                  productId: 'p1',
+                  productName: '商品A',
+                  specValues: [],
+                  price: 30,
+                  quantity: 1,
+                },
+              ],
+            },
+          ],
+          nextOffset: null,
+        })
       return Promise.resolve({})
     })
     renderWithQuery(<ShopOrders serverId={serverId} />)

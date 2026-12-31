@@ -1,0 +1,13 @@
+# Optional Linux x86_64 desktop. Build only from reviewed immutable images.
+# The worker source is never started and no Node app or account data is copied.
+ARG CODEX_IMAGE
+ARG ACCESS_IMAGE
+FROM ${CODEX_IMAGE} AS codex
+FROM ${ACCESS_IMAGE}
+USER root
+COPY --from=codex --chmod=0555 /opt/workload/codex /usr/local/bin/codex
+RUN echo "046cfe6da4cb02263537141873d63f8a7b457062aabc4a47d99a08c37ccec51b  /usr/local/bin/codex" | sha256sum -c - && \
+    HOME=/tmp codex --version | grep -Fx 'codex-cli 0.180.0'
+LABEL shadow.personal.codex=0.180.0
+# Let the CLI create its default directory under HOME on the first run.
+USER 1000:1000

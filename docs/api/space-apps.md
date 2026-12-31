@@ -1,10 +1,8 @@
 # Space Apps
 
-Space Apps are independent web applications installed into a Shadow server. The Space App owns its UI, API, users, sessions, business data, and persistence. Shadow owns installation, server context, command gateway authorization, Buddy grants, approvals, audit, and platform delivery.
+Space Apps are independent web applications installed into a Shadow server. The Space App owns its UI, API, users, sessions, business data, and persistence. Shadow owns installation, server context, command gateway authorization, Bot grants, approvals, audit, and platform delivery.
 
-For Space App-originated user notifications, see [Space App Notifications](./space-app-notifications.md). Topics use the generic manifest contract and stay isolated per Space App installation; Shadow does not import domain models from a Space App.
-
-This reference follows the simplified Shadow gateway contract in [Space App Shadow Gateway 契约简化](../decisions/space-app-shadow-gateway-contract.zh-CN.md). Space App `/api/*` belongs only to the Space App.
+Each Space App owns its own `/api/*`. The platform validates [delegated access](space-app-delegation.md) at the gateway.
 
 ## Boundary
 
@@ -13,7 +11,7 @@ Browser / iframe UI
   -> Space App origin /api/*
   -> Space App session / OAuth / RBAC
 
-Buddy / CLI / automation
+Bot / CLI / automation
   -> Shadow /api/servers/:serverId/space-apps/:appKey/commands/:commandName
   -> Shadow checks authorization and forwards to Space App /.shadow/commands/:commandName
 ```
@@ -30,7 +28,7 @@ A minimal installable Space App exposes:
 - `POST /api/shadow/session`: one-time launch credential exchange for an opaque Space App session.
 - `GET /api/shadow/events`: Space App-session event stream proxy; the browser never connects to a tokenized platform URL.
 - `/api/*`: Space App-owned business API.
-- `POST /.shadow/commands/:commandName`: Shadow gateway ingress for Buddy/CLI commands.
+- `POST /.shadow/commands/:commandName`: Shadow gateway ingress for Bot/CLI commands.
 - `/auth/shadow/start` and `/auth/shadow/callback` when the Space App supports Shadow OAuth account linking.
 
 `/.shadow/commands/*` is not a browser API. It accepts only Shadow gateway calls with a short-lived Shadow command token.
@@ -113,7 +111,7 @@ Example:
   "skills": [
     {
       "name": "ticket-desk-ticket-ops",
-      "description": "Use when a Buddy needs to create or update Ticket Desk tickets.",
+      "description": "Use when a Bot needs to create or update Ticket Desk tickets.",
       "commandHints": ["ticket-desk tickets.create"]
     }
   ]
@@ -156,7 +154,7 @@ const ticket = await response.json()
 
 The Space App backend authenticates this request with its own session, OAuth account link, or explicit anonymous policy. Shadow launch tokens and Shadow command tokens are not the Space App's business session.
 
-The iframe bridge is limited to host UX: open OAuth or Copilot, open a channel or Workspace resource, synchronize routes, and open the host share surface. It does not read or mutate community data and does not carry Space App business commands. Channel provisioning, member and Inbox lookup, polls, Buddy grants, messages, and outbox delivery use the launch-scoped HTTP API from the Space App backend. Space Apps persist only returned platform references such as `channelId` and `messageId`; their domain state remains in the Space App API.
+The iframe bridge handles OAuth, channel and Workspace navigation, route synchronization, and sharing. The Space App backend uses the launch-scoped HTTP API for channel provisioning, member lookup, polls, Bot grants, messages, and outbox delivery. It stores returned platform references such as `channelId` and `messageId` alongside its own domain data.
 
 An embedded Space App exchanges the in-memory launch token with its own backend exactly once. The Space App backend validates it and issues an opaque `HttpOnly` Space App session. The launch token is never placed in the iframe URL, local storage, session storage, or normal Space App API requests. State-changing Space App requests also carry the per-session CSRF token returned by the exchange.
 
@@ -167,12 +165,11 @@ Event streams follow the same boundary. Browser `EventSource` connects to the Sp
 Generic launch-scoped platform endpoints include:
 
 - `GET /api/servers/:serverId/space-apps/:appKey/launch/members`
-- `GET /api/servers/:serverId/space-apps/:appKey/launch/inboxes`
 - `GET /api/servers/:serverId/space-apps/:appKey/launch/channels`
 - `GET /api/servers/:serverId/space-apps/:appKey/launch/messages/:messageId`
 - `POST /api/servers/:serverId/space-apps/:appKey/launch/channels/ensure`
 - `POST /api/servers/:serverId/space-apps/:appKey/launch/polls`
-- `POST /api/servers/:serverId/space-apps/:appKey/launch/buddy-grants/ensure`
+- `POST /api/servers/:serverId/space-apps/:appKey/launch/bot-grants/ensure`
 - `POST /api/servers/:serverId/space-apps/:appKey/launch/outbox`
 
 Every endpoint validates the signed launch scope, installed Space App, actor, current Space membership, and target resource. The channel and message endpoints also enforce channel visibility; cross-Space member, channel, poll, and message references are rejected.
@@ -210,7 +207,7 @@ When the Space App backend needs Shadow data or delivery, it calls Shadow REST w
 
 ## Shadow Command Gateway
 
-Buddy, CLI, and automation call Shadow:
+Bot, CLI, and automation call Shadow:
 
 ```http
 POST /api/servers/:serverId/space-apps/:appKey/commands/:commandName
@@ -225,7 +222,7 @@ Shadow then:
 2. Resolves and authorizes the server.
 3. Loads the installed Space App manifest.
 4. Finds the command by name.
-5. Checks default permissions, explicit Buddy grant, approval policy, action, data class, and task binding.
+5. Checks default permissions, the Bot grant, approval policy, action, and data class.
 6. Validates JSON or multipart input limits.
 7. Verifies the Space App ingress target passes SSRF policy.
 8. Mints a short-lived Shadow command token.
@@ -244,42 +241,38 @@ Content-Type: application/json
 }
 ```
 
-The Space App validates the Shadow command token before running the handler. SDK command helpers introspect it through `POST /api/space-apps/commands/introspect`; that response is the only authoritative source for server, Space App, command, Actor, permission, and task context. Routing headers and request-body identity fields are not part of the protocol. A naked browser or curl request to `/.shadow/commands/*` must fail.
+The Space App validates the command token through `POST /api/space-apps/commands/introspect` before running the handler. Use the returned server, Space App, command, actor, and permission context. Ignore routing headers and request-body identity fields. Reject unauthenticated calls to `/.shadow/commands/*`.
 
-## Why Buddy And CLI Go Through Shadow
+## Why Bot And CLI Go Through Shadow
 
-Buddy and CLI are not Space App users. They need Shadow to answer platform authorization questions before a Space App command runs:
+Bot and CLI are not Space App users. They need Shadow to answer platform authorization questions before a Space App command runs:
 
 - Is the caller a valid Shadow Actor?
 - Is the Actor in this server?
 - Is this Space App installed in this server?
-- Is this command allowed by default permissions, approval, or Buddy grant?
-- Does the active task claim allow this command?
-- Can command side effects deliver Inbox tasks or channel messages?
+- Is this command allowed by default permissions, approval, or Bot grant?
+- Can the actor send messages to the requested channel?
 - How should this call be audited, rate-limited, revoked, or retried?
 
 Putting Shadow in front keeps these checks in one control plane. Space Apps implement their domain action once behind `/.shadow/commands/*`; they do not reimplement Shadow authorization policy.
 
-## Inbox And Buddy Work
+## Channel messages from Space Apps
 
-For user-driven synchronous work, UI calls Space App `/api/*`.
+A command handler can return a result with channel messages. For example, a ticket app can post an update after it verifies that the actor can access the ticket.
 
-For "ask a Buddy to do work", the Space App backend calls Shadow REST to create an Inbox task or returns a Shadow command result that the gateway can consume. The browser does not post Shadow outbox payloads directly.
+```ts
+import { ShadowSpaceAppOutbox } from '@shadowob/sdk/space-app'
 
-Recommended Space App-owned route:
-
-```text
-POST /api/tickets/:ticketId/dispatch
+const result = new ShadowSpaceAppOutbox()
+  .sendChannelMessage({
+    channelId,
+    content: 'A new ticket is ready for review.',
+    idempotencyKey: `ticket:${ticket.id}:created`,
+  })
+  .attachTo({ ticket })
 ```
 
-The Space App backend:
-
-1. Authenticates the Space App session.
-2. Verifies the local user's access to the ticket.
-3. Calls Shadow REST to deliver an Inbox task to the selected Buddy.
-4. Returns the delivery receipt to the browser.
-
-Buddy Inbox semantics are documented in [Buddy Inbox Protocol](./buddy-inbox.md).
+The gateway delivers messages returned by a command. For actions handled locally, the Space App backend can call `deliverShadowSpaceAppLaunchOutbox` with the launch token, command name, and result. Read delivery receipts from `shadow.outbox.channelMessageDeliveries` and failures from `shadow.outbox.channelMessageErrors`.
 
 ## Shadow Platform API
 
@@ -292,11 +285,11 @@ Server-scoped endpoints:
 - `POST /api/servers/:serverId/space-apps/catalog/:catalogEntryId/install`: install a catalog Space App.
 - `GET /api/servers/:serverId/space-apps/:appKey`: read manifest, iframe, and grants.
 - `DELETE /api/servers/:serverId/space-apps/:appKey`: uninstall from the server.
-- `POST /api/servers/:serverId/space-apps/:appKey/grants`: grant Buddy command permissions and Shadow platform permissions.
+- `POST /api/servers/:serverId/space-apps/:appKey/grants` grants Bot command permissions.
 - `PATCH /api/servers/:serverId/space-apps/:appKey/access-policy`: update default permissions and approval mode.
-- `POST /api/servers/:serverId/space-apps/:appKey/approvals`: approve a command for a person or Buddy subject.
-- `POST /api/servers/:serverId/space-apps/:appKey/commands/:commandName`: command gateway for Buddy/CLI/automation.
-- `GET /api/servers/:serverId/space-apps/:appKey/skills`: generate Skill text for Buddies.
+- `POST /api/servers/:serverId/space-apps/:appKey/approvals`: approve a command for a person or Bot subject.
+- `POST /api/servers/:serverId/space-apps/:appKey/commands/:commandName`: command gateway for Bot/CLI/automation.
+- `GET /api/servers/:serverId/space-apps/:appKey/skills`: generate Skill text for Bots.
 - `GET /api/discover/space-apps`: list the public Space App directory.
 - `GET /api/discover/space-apps/:appKey`: read a public Space App directory entry.
 
@@ -318,13 +311,13 @@ shadowob space-app install \
   --manifest-url https://tickets.example.com/.well-known/space-app.json
 ```
 
-Grant a Buddy:
+Grant a Bot:
 
 ```bash
 shadowob space-app grant ticket-desk \
   --server <server-id-or-slug> \
-  --buddy <buddy-agent-id> \
-  --permissions ticket_desk.tickets:read,ticket_desk.tickets:write,buddy_inbox:deliver
+  --bot <bot-id> \
+  --permissions ticket_desk.tickets:read,ticket_desk.tickets:write
 ```
 
 Call through Shadow gateway:
@@ -338,13 +331,17 @@ shadowob space-app call ticket-desk tickets.create \
 
 The CLI never calls the Space App origin directly.
 
+## Bot grants
+
+Use `POST /api/servers/:serverId/space-apps/:appKey/launch/bot-grants/ensure` to request the minimum permissions for a Bot. Browser clients use `client.ensureBotGrant({ botId, permissions })`. A Space App backend uses `ensureShadowSpaceAppLaunchBotGrant` with the launch credential. Both must supply the Bot resource ID and the current installation. Open delivered messages with `openChannel({ channelId, messageId })`.
+
 ## SDK Direction
 
 The Shadow SDK contains only platform-owned protocols and resources. It must not export a Space App's
 domain entities, Space App-owned REST routes, client-state schemas, or generated business client. For
 example, a Travel Space App keeps trips, itineraries, reservations, expenses, packing items, planning
 drafts, and its `/api/*` client inside the Travel repository. The SDK may expose the generic launch,
-command, outbox, Inbox receipt, OAuth, Workspace, and bridge primitives used by that Space App.
+command, outbox, channel delivery receipt, OAuth, Workspace, and bridge primitives used by that Space App.
 
 Adding or changing a Space App-owned `/api/*` endpoint does not require a Shadow TypeScript or Python SDK
 change. SDK synchronization is required only when the platform protocol itself changes.
@@ -354,7 +351,7 @@ The SDK remains one `@shadowob/sdk` package. It exposes coherent surfaces and op
 - Space App browser helpers for host UX only.
 - Space App backend helpers for Shadow OAuth account linking and Shadow REST calls.
 - Space App ingress helpers for validating Shadow command tokens and executing command handlers.
-- Shadow client helpers for CLI, Buddy runtime, and server-side command gateway calls.
+- Shadow client helpers for CLI, Bot runtime, and server-side command gateway calls.
 
 Platform protocol changes are synchronized in this single TypeScript SDK and the Python SDK. Space App-specific domain clients remain inside their Space App and never become SDK modules or packages.
 
@@ -364,9 +361,9 @@ The browser SDK must not default to command routes. Space App UI command-like wo
 
 - Space App `/api/*` is protected by Space App auth and Space App authorization.
 - Space App `/.shadow/*` is protected by Shadow command token validation and must reject naked browser requests.
-- Shadow validates server membership, command permission, approval policy, Buddy grant, task binding, input limits, and target SSRF before forwarding.
+- Shadow validates server membership, command permission, approval policy, Bot grant, input limits, and target SSRF before forwarding.
 - Shadow command tokens are short-lived and audience-bound to the Space App, server, Space App installation, and command.
-- Buddy/CLI never receive Space App secrets, Space App sessions, or direct Space App private URLs.
+- Bot/CLI never receive Space App secrets, Space App sessions, or direct Space App private URLs.
 - Space App logs must redact Shadow command tokens and user OAuth tokens.
 
 ## Reference Shape

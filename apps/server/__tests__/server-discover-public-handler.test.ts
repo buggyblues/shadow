@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { describe, expect, it, vi } from 'vitest'
-import { createServerHandler } from '../src/handlers/server.handler'
+import { createServerHandler } from '../src/modules/community/routes/server.handler'
 
 const mockedAuthMiddleware = vi.hoisted(() =>
   vi.fn((c: { json: (body: unknown, status?: number) => Response }) =>

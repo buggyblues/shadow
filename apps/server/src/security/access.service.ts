@@ -1,11 +1,10 @@
-import type { CloudDeploymentDao } from '../dao/cloud-deployment.dao'
-import type { MessageDao } from '../dao/message.dao'
-import type { OrderDao } from '../dao/order.dao'
-import type { ProductDao } from '../dao/product.dao'
-import type { ServerDao } from '../dao/server.dao'
-import type { ShopDao } from '../dao/shop.dao'
-import type { UserDao } from '../dao/user.dao'
-import type { PolicyService } from '../services/policy.service'
+import type { MessageDao } from '../modules/messaging/data/message.dao'
+import type { OrderDao } from '../modules/commerce/data/order.dao'
+import type { ProductDao } from '../modules/commerce/data/product.dao'
+import type { ServerDao } from '../modules/community/data/server.dao'
+import type { ShopDao } from '../modules/commerce/data/shop.dao'
+import type { UserDao } from '../modules/identity/data/user.dao'
+import type { PolicyService } from '../modules/identity/services/policy.service'
 import { type ActorInput, actorUserId } from './actor'
 import { forbidden, notFoundForScope, platformAdminRequired, scopeMismatch } from './errors'
 
@@ -20,15 +19,27 @@ export class AccessService {
       productDao: ProductDao
       orderDao: OrderDao
       messageDao: MessageDao
-      cloudDeploymentDao: CloudDeploymentDao
       policyService: PolicyService
     },
   ) {}
 
+  // Verify both the current user role and the credential's delegated scope.
+  async platformOperator(actor: ActorInput) {
+    if (typeof actor !== 'string') {
+      if (actor.kind === 'system' || actor.kind === 'bot') return null
+      if (
+        actor.kind !== 'user' &&
+        !actor.scopes.some((scope) => scope === 'admin:*' || scope === '*')
+      )
+        return null
+    }
+    const user = await this.deps.userDao.findById(actorUserId(actor))
+    return user?.isAdmin && !user.suspendedAt && !user.isBot ? user : null
+  }
+
   async requirePlatformAdmin(actor: ActorInput) {
-    const userId = actorUserId(actor)
-    const user = await this.deps.userDao.findById(userId)
-    if (!user?.isAdmin) throw platformAdminRequired()
+    const user = await this.platformOperator(actor)
+    if (!user) throw platformAdminRequired()
     return user
   }
 
@@ -92,13 +103,6 @@ export class AccessService {
     throw scopeMismatch('Order not found')
   }
 
-  async requireDeploymentOwner(actor: ActorInput, deploymentId: string) {
-    const userId = actorUserId(actor)
-    const deployment = await this.deps.cloudDeploymentDao.findById(deploymentId, userId)
-    if (!deployment) throw notFoundForScope('Deployment not found')
-    return deployment
-  }
-
   async requireAttachmentRead(actor: ActorInput, attachmentId: string) {
     const attachment = await this.deps.messageDao.findAttachmentById(attachmentId)
     if (!attachment) throw notFoundForScope('Attachment not found')
@@ -108,7 +112,7 @@ export class AccessService {
     return { attachment, message }
   }
 
-  async assertCanInstallAgentToServer(actor: ActorInput, serverId: string) {
+  async assertCanInstallBotToServer(actor: ActorInput, serverId: string) {
     await this.requireServerRole(actor, serverId, 'member')
     return true
   }

@@ -63,19 +63,13 @@ describe('i18n translation files', () => {
     expect(JSON.stringify(locales)).not.toMatch(/Shadow\s*OwnBuddy|[虾蝦]豆\s*OwnBuddy/)
   })
 
-  it('keeps computer setup copy friendly and uses the localized brand', () => {
-    const zhCNCopy = collectStringValues(zhCN.computers).join('\n')
-    const zhTWCopy = collectStringValues(zhTW.computers).join('\n')
-
-    expect(zhCNCopy).toContain('虾豆桌面端')
-    expect(zhCNCopy).not.toMatch(/Shadow|Connector|Runtime|CLI/)
-    expect(zhTWCopy).toContain('蝦豆桌面端')
-    expect(zhTWCopy).not.toMatch(/Shadow|Connector|Runtime|CLI/)
-
-    for (const locale of [en, ja, ko]) {
-      const copy = collectStringValues(locale.computers).join('\n')
-      expect(copy).toContain('Shadow Desktop')
-      expect(copy).not.toMatch(/Connector|Runtime|CLI/)
+  it('localizes cloud projects without retired desktop pairing instructions', () => {
+    for (const locale of [en, zhCN, zhTW, ja, ko]) {
+      const copy = collectStringValues(locale.studioCloud).join('\n')
+      expect(copy).toContain('Linux')
+      expect(copy).not.toMatch(/Connector|Runtime|CLI|虾豆桌面端|蝦豆桌面端|Shadow Desktop/)
+      expect(locale.studioCloud.restart).toBeTruthy()
+      expect(locale.studioCloud.save_failed).toBeTruthy()
     }
   })
 

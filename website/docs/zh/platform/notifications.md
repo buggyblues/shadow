@@ -1,186 +1,67 @@
-# 通知
+# 统一通知中心
 
-## 列出通知
+同一个 Ninoid 账号在 Hub 和 Studio 中共享通知。项目回复、明确提及、社区互动、私信、好友申请、加入审批和订单进展统一在这里查看。普通项目群聊只计入各频道的未读数。查看通知不会推进频道阅读位置，也不会自动批准申请。
 
-```
-GET /api/notifications
-```
+## 使用账号会话
 
-| 参数 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `limit` | number | 50 | 最大通知数 |
-| `offset` | number | 0 | 分页偏移量 |
+使用当前站点的账号会话。浏览器客户端从 `@shadowob/sdk/platform` 导入 `ShadowPlatformClient`。写入使用与当前站点一致的 `Origin` 和 `application/json` 正文。此接口不接受 CLI 的个人访问令牌。
 
-:::code-group
+| 方法与路径 | 行为 |
+| --- | --- |
+| GET `/api/v1/notification-center` | 按新到旧返回 `items,nextCursor,unreadCount,watermark` |
+| GET `/api/v1/notification-center?limit=0` | 仅取未读总数，适合收起时的铃铛。此模式不能传 `cursor` |
+| PUT `/api/v1/notification-center/{id}/read` | 传 `{}`，标记这条通知已读。路径中的 ID 是独立通知 UUID |
+| PUT `/api/v1/notification-center/read-all` | 传 `{"through":"首页返回的 watermark"}`，只处理该水位及之前的可见提醒 |
 
-```ts [TypeScript]
-const notifications = await client.listNotifications(50, 0)
-```
+列表 `limit` 默认为 20，每页最多 50 条。只看未读可传 `unreadOnly=true`。翻页时将 `nextCursor` 原样传给 `cursor`。更换会话或筛选条件时重新加载首页。首页在有未读且 `limit` 大于零时提供 `watermark`。水位为空时禁用全部已读。写入成功返回 `{updated,unreadCount}`，重复标记返回 `updated:0`。
 
-```python [Python]
-notifications = client.list_notifications(limit=50, offset=0)
-```
+## 消息和目标
 
-:::
+每条通知含 `id,source,kind,createdAt,read,actorName,title,preview,target`。使用 `target.type` 选择要打开的页面，再按当前权限读取目标。失去权限时应移除本地预览。
 
----
+| 来源 | 典型事件 | 目标 |
+| --- | --- | --- |
+| `project` | `project.mention`、`project.reply` | `project`。使用 `projectId,channelId,messageId` 定位群聊消息 |
+| `community` | 关注、点赞、评论、回复和评分 | `creator` 或 `note`。使用 `handle` 或 `noteId`，评论可包含 `commentId` |
+| `account` | 私信、提及和回复 | `message`。包含 `channelId,messageId`，`serverId,threadId` 可为空 |
+| `account` | 好友请求、空间和频道加入审批 | `friendRequest`、`serverRequest`、`channelRequest`。只有待审核申请允许处理 |
+| `account` | 付款、发货 | `order`。包含 `orderId` |
 
-## 标记通知已读
+[实时事件](./websocket) `notification:changed` 不带载荷。收到信号或重新连接时重新读取列表或数量。`project:changed` 只用于刷新项目和频道。
 
-```
-PATCH /api/notifications/:id/read
-```
+## TypeScript
 
-:::code-group
+```ts
+import { ShadowPlatformClient } from '@shadowob/sdk/platform'
 
-```ts [TypeScript]
-await client.markNotificationRead('notification-id')
-```
+const client = new ShadowPlatformClient()
+const badge = await client.listNotifications(undefined, { limit: 0 })
+const page = await client.listNotifications(undefined, { unreadOnly: true })
+if (page.nextCursor) {
+  await client.listNotifications(page.nextCursor, { unreadOnly: true })
+}
 
-```python [Python]
-client.mark_notification_read("notification-id")
-```
-
-:::
-
----
-
-## 标记全部已读
-
-```
-POST /api/notifications/read-all
+// 仅在用户选择相应操作时调用
+const readOne = (id: string) => client.readNotification(id)
+const readAll = () => page.watermark ? client.readNotifications(page.watermark) : undefined
 ```
 
-:::code-group
+## Python
 
-```ts [TypeScript]
-await client.markAllNotificationsRead()
+使用当前用户已登录的 `ShadowPlatformClient` 实例，每个账号使用独立会话。
+
+```python
+badge = client.list_notifications(limit=0)
+page = client.list_notifications(unread_only=True)
+if page["nextCursor"]:
+    client.list_notifications(page["nextCursor"], unread_only=True)
+
+def read_one(item):
+    return client.read_notification(item["id"])
+
+def read_all():
+    if page["watermark"]:
+        return client.read_notifications(page["watermark"])
 ```
 
-```python [Python]
-client.mark_all_notifications_read()
-```
-
-:::
-
----
-
-## 按范围标记已读
-
-```
-POST /api/notifications/read-scope
-```
-
-将特定 Space 或频道的所有通知标记为已读。
-
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| `serverId` | string | Space ID（可选） |
-| `channelId` | string | 频道 ID（可选） |
-
-:::code-group
-
-```ts [TypeScript]
-await client.markScopeRead({ serverId: 'server-id' })
-```
-
-```python [Python]
-client.mark_scope_read(server_id="server-id")
-```
-
-:::
-
----
-
-## 获取未读数量
-
-```
-GET /api/notifications/unread-count
-```
-
-:::code-group
-
-```ts [TypeScript]
-const { count } = await client.getUnreadCount()
-```
-
-```python [Python]
-result = client.get_unread_count()
-count = result["count"]
-```
-
-:::
-
----
-
-## 获取分类未读数量
-
-```
-GET /api/notifications/scoped-unread
-```
-
-返回按 Space/频道分组的未读计数。
-
-:::code-group
-
-```ts [TypeScript]
-const scoped = await client.getScopedUnread()
-```
-
-```python [Python]
-scoped = client.get_scoped_unread()
-```
-
-:::
-
----
-
-## 获取通知偏好设置
-
-```
-GET /api/notifications/preferences
-```
-
-:::code-group
-
-```ts [TypeScript]
-const prefs = await client.getNotificationPreferences()
-```
-
-```python [Python]
-prefs = client.get_notification_preferences()
-```
-
-:::
-
----
-
-## 更新通知偏好设置
-
-```
-PATCH /api/notifications/preferences
-```
-
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| `strategy` | string | `all`、`mention_only` 或 `none` |
-| `mutedServerIds` | string[] | 要静音的 Space ID |
-| `mutedChannelIds` | string[] | 要静音的频道 ID |
-
-:::code-group
-
-```ts [TypeScript]
-const updated = await client.updateNotificationPreferences({
-  strategy: 'mention_only',
-  mutedServerIds: ['server-1'],
-})
-```
-
-```python [Python]
-updated = client.update_notification_preferences(
-    strategy="mention_only",
-    mutedServerIds=["server-1"],
-)
-```
-
-:::
+游标或水位无效时返回 400，重新请求首页后由用户决定是否继续。未登录返回 401，来源校验失败返回 403，目标不可用返回 404，触发限流返回 429。

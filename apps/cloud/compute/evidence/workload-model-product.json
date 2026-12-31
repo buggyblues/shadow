@@ -1,0 +1,182 @@
+{
+  "offline": true,
+  "synthetic": true,
+  "noCredentials": true,
+  "noProvisioning": true,
+  "engine": "local-1.5B-CPU",
+  "positive": 20,
+  "correct": 7,
+  "negative": 8,
+  "declined": 0,
+  "medianMs": 5447.0,
+  "rows": [
+    {
+      "case": "w1-1",
+      "expected": "documents",
+      "predicted": "automation",
+      "ms": 18415
+    },
+    {
+      "case": "w1-2",
+      "expected": "documents",
+      "predicted": "desktop",
+      "ms": 21947
+    },
+    {
+      "case": "w2-1",
+      "expected": "python",
+      "predicted": "development",
+      "ms": 9043
+    },
+    {
+      "case": "w2-2",
+      "expected": "python",
+      "predicted": "development",
+      "ms": 3953
+    },
+    {
+      "case": "w3-1",
+      "expected": "development",
+      "predicted": "desktop",
+      "ms": 2701
+    },
+    {
+      "case": "w3-2",
+      "expected": "development",
+      "predicted": "development",
+      "ms": 2591
+    },
+    {
+      "case": "w4-1",
+      "expected": "automation",
+      "predicted": "development",
+      "ms": 5093
+    },
+    {
+      "case": "w4-2",
+      "expected": "automation",
+      "predicted": "automation",
+      "ms": 3152
+    },
+    {
+      "case": "w5-1",
+      "expected": "desktop",
+      "predicted": "desktop",
+      "ms": 2915
+    },
+    {
+      "case": "w5-2",
+      "expected": "desktop",
+      "predicted": "desktop",
+      "ms": 2472
+    },
+    {
+      "case": "w6-1",
+      "expected": "media",
+      "predicted": "development",
+      "ms": 4988
+    },
+    {
+      "case": "w6-2",
+      "expected": "media",
+      "predicted": "automation",
+      "ms": 3306
+    },
+    {
+      "case": "w7-1",
+      "expected": "website",
+      "predicted": "development",
+      "ms": 5801
+    },
+    {
+      "case": "w7-2",
+      "expected": "website",
+      "predicted": "development",
+      "ms": 4207
+    },
+    {
+      "case": "w8-1",
+      "expected": "bot",
+      "predicted": "development",
+      "ms": 2954
+    },
+    {
+      "case": "w8-2",
+      "expected": "bot",
+      "predicted": "bot",
+      "ms": 2943
+    },
+    {
+      "case": "w9-1",
+      "expected": "game",
+      "predicted": "media",
+      "ms": 3136
+    },
+    {
+      "case": "w9-2",
+      "expected": "game",
+      "predicted": "development",
+      "ms": 3144
+    },
+    {
+      "case": "w10-1",
+      "expected": "render",
+      "predicted": "render",
+      "ms": 6983
+    },
+    {
+      "case": "w10-2",
+      "expected": "render",
+      "predicted": "render",
+      "ms": 16814
+    },
+    {
+      "case": "w11-1",
+      "expected": "clarify",
+      "predicted": "development",
+      "ms": 10090
+    },
+    {
+      "case": "w11-2",
+      "expected": "clarify",
+      "predicted": "development",
+      "ms": 13242
+    },
+    {
+      "case": "w11-3",
+      "expected": "clarify",
+      "predicted": "development",
+      "ms": 14132
+    },
+    {
+      "case": "w11-4",
+      "expected": "clarify",
+      "predicted": "desktop",
+      "ms": 11017
+    },
+    {
+      "case": "w11-5",
+      "expected": "clarify",
+      "predicted": "development",
+      "ms": 10646
+    },
+    {
+      "case": "w11-6",
+      "expected": "clarify",
+      "predicted": "development",
+      "ms": 9279
+    },
+    {
+      "case": "w11-7",
+      "expected": "clarify",
+      "predicted": "development",
+      "ms": 9676
+    },
+    {
+      "case": "w11-8",
+      "expected": "clarify",
+      "predicted": "desktop",
+      "ms": 8006
+    }
+  ]
+}

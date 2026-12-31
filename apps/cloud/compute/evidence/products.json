@@ -1,0 +1,2656 @@
+{
+  "agentReports": {
+    "modelEvaluated": true,
+    "oneCommit": 96,
+    "readMs": {
+      "observe": {
+        "max": 1037,
+        "p50": 847.0
+      },
+      "pooled": {
+        "max": 1470,
+        "p50": 1446.5
+      },
+      "unpooled": {
+        "max": 2667,
+        "p50": 2601.0
+      }
+    },
+    "realLogin": false
+  },
+  "baseline": {
+    "meanSetupMs": 1014,
+    "rounds": {
+      "1": {
+        "classes": {
+          "app": {
+            "counts": {
+              "ok": 768
+            },
+            "cpuMsPerSuccess": 0.7006,
+            "cpuThrottledMs": 0.0,
+            "peakMiB": 11.902,
+            "successResponseUs": {
+              "p50": 2033,
+              "p95": 3460,
+              "p99": 4722
+            }
+          }
+        },
+        "completedPerSecond": 448.9,
+        "connectMs": [
+          3,
+          3,
+          3
+        ],
+        "nodeHoursPer1000": 0.0006188,
+        "processes": {
+          "controller": {
+            "cpuSeconds": 0.32,
+            "maxRssMiB": 46.703
+          },
+          "node": {
+            "cpuSeconds": 0.16,
+            "maxRssMiB": 8.875
+          },
+          "scheduler": {
+            "cpuSeconds": 0.03,
+            "maxRssMiB": 6.875
+          }
+        },
+        "successes": 768,
+        "totalRequests": 768,
+        "workMs": [
+          580.9,
+          554.922,
+          576.103
+        ]
+      },
+      "128": {
+        "classes": {
+          "app": {
+            "counts": {
+              "ok": 662,
+              "overloaded": 106
+            },
+            "cpuMsPerSuccess": 0.5728,
+            "cpuThrottledMs": 39.914,
+            "peakMiB": 12.176,
+            "refusalOrErrorUs": {
+              "p50": 65743,
+              "p95": 83734,
+              "p99": 85261
+            },
+            "successResponseUs": {
+              "p50": 108705,
+              "p95": 137690,
+              "p99": 159243
+            }
+          }
+        },
+        "completedPerSecond": 901.24,
+        "connectMs": [
+          173,
+          180,
+          174
+        ],
+        "nodeHoursPer1000": 0.0003082,
+        "processes": {
+          "controller": {
+            "cpuSeconds": 0.21,
+            "maxRssMiB": 46.703
+          },
+          "node": {
+            "cpuSeconds": 0.08,
+            "maxRssMiB": 8.875
+          },
+          "scheduler": {
+            "cpuSeconds": 0.0,
+            "maxRssMiB": 6.875
+          }
+        },
+        "successes": 662,
+        "totalRequests": 768,
+        "workMs": [
+          259.92,
+          221.468,
+          266.049
+        ]
+      },
+      "256": {
+        "classes": {
+          "app": {
+            "counts": {
+              "ok": 358,
+              "overloaded": 410
+            },
+            "cpuMsPerSuccess": 0.5614,
+            "cpuThrottledMs": 0.0,
+            "peakMiB": 12.176,
+            "refusalOrErrorUs": {
+              "p50": 101958,
+              "p95": 140477,
+              "p99": 143450
+            },
+            "successResponseUs": {
+              "p50": 165904,
+              "p95": 200063,
+              "p99": 203255
+            }
+          }
+        },
+        "completedPerSecond": 606.91,
+        "connectMs": [
+          363,
+          343,
+          358
+        ],
+        "nodeHoursPer1000": 0.0004577,
+        "processes": {
+          "controller": {
+            "cpuSeconds": 0.18,
+            "maxRssMiB": 46.703
+          },
+          "node": {
+            "cpuSeconds": 0.06,
+            "maxRssMiB": 8.875
+          },
+          "scheduler": {
+            "cpuSeconds": 0.02,
+            "maxRssMiB": 6.875
+          }
+        },
+        "successes": 358,
+        "totalRequests": 768,
+        "workMs": [
+          230.218,
+          179.12,
+          203.523
+        ]
+      },
+      "32": {
+        "classes": {
+          "app": {
+            "counts": {
+              "ok": 768
+            },
+            "cpuMsPerSuccess": 0.5774,
+            "cpuThrottledMs": 74.804,
+            "peakMiB": 11.902,
+            "successResponseUs": {
+              "p50": 32919,
+              "p95": 43858,
+              "p99": 61901
+            }
+          }
+        },
+        "completedPerSecond": 890.56,
+        "connectMs": [
+          44,
+          42,
+          46
+        ],
+        "nodeHoursPer1000": 0.0003119,
+        "processes": {
+          "controller": {
+            "cpuSeconds": 0.24,
+            "maxRssMiB": 46.703
+          },
+          "node": {
+            "cpuSeconds": 0.1,
+            "maxRssMiB": 8.875
+          },
+          "scheduler": {
+            "cpuSeconds": 0.0,
+            "maxRssMiB": 6.875
+          }
+        },
+        "successes": 768,
+        "totalRequests": 768,
+        "workMs": [
+          298.623,
+          258.008,
+          310.101
+        ]
+      },
+      "64": {
+        "classes": {
+          "app": {
+            "counts": {
+              "ok": 768
+            },
+            "cpuMsPerSuccess": 0.5659,
+            "cpuThrottledMs": 25.411,
+            "peakMiB": 12.176,
+            "successResponseUs": {
+              "p50": 61105,
+              "p95": 78989,
+              "p99": 100209
+            }
+          }
+        },
+        "completedPerSecond": 945.99,
+        "connectMs": [
+          98,
+          91,
+          95
+        ],
+        "nodeHoursPer1000": 0.0002936,
+        "processes": {
+          "controller": {
+            "cpuSeconds": 0.23,
+            "maxRssMiB": 46.703
+          },
+          "node": {
+            "cpuSeconds": 0.12,
+            "maxRssMiB": 8.875
+          },
+          "scheduler": {
+            "cpuSeconds": 0.0,
+            "maxRssMiB": 6.875
+          }
+        },
+        "successes": 768,
+        "totalRequests": 768,
+        "workMs": [
+          289.934,
+          266.209,
+          262.127
+        ]
+      },
+      "8": {
+        "classes": {
+          "app": {
+            "counts": {
+              "ok": 768
+            },
+            "cpuMsPerSuccess": 0.5947,
+            "cpuThrottledMs": 39.235,
+            "peakMiB": 11.902,
+            "successResponseUs": {
+              "p50": 8758,
+              "p95": 13558,
+              "p99": 22765
+            }
+          }
+        },
+        "completedPerSecond": 856.96,
+        "connectMs": [
+          14,
+          13,
+          11
+        ],
+        "nodeHoursPer1000": 0.0003241,
+        "processes": {
+          "controller": {
+            "cpuSeconds": 0.21,
+            "maxRssMiB": 46.703
+          },
+          "node": {
+            "cpuSeconds": 0.11,
+            "maxRssMiB": 8.875
+          },
+          "scheduler": {
+            "cpuSeconds": 0.0,
+            "maxRssMiB": 6.875
+          }
+        },
+        "successes": 768,
+        "totalRequests": 768,
+        "workMs": [
+          312.522,
+          295.555,
+          289.557
+        ]
+      },
+      "mixed": {
+        "classes": {
+          "app": {
+            "counts": {
+              "ok": 341,
+              "overloaded": 30,
+              "upstream_closed": 13
+            },
+            "cpuMsPerSuccess": 0.6015,
+            "cpuThrottledMs": 0.0,
+            "peakMiB": 12.176,
+            "refusalOrErrorUs": {
+              "p50": 79094,
+              "p95": 143450,
+              "p99": 143816
+            },
+            "successResponseUs": {
+              "p50": 114862,
+              "p95": 181601,
+              "p99": 183912
+            }
+          },
+          "bot": {
+            "counts": {
+              "ok": 102,
+              "tenant_full": 90
+            },
+            "cpuMsPerSuccess": 0.4296,
+            "cpuThrottledMs": 0.0,
+            "endMs": {
+              "p50": 2557,
+              "p95": 4748,
+              "p99": 4899
+            },
+            "peakMiB": 4.816,
+            "refusalOrErrorUs": {
+              "p50": 377988,
+              "p95": 484751,
+              "p99": 488714
+            },
+            "successResponseUs": {
+              "p50": 221784,
+              "p95": 308125,
+              "p99": 361335
+            }
+          },
+          "computer": {
+            "counts": {
+              "ok": 102,
+              "tenant_full": 90
+            },
+            "cpuMsPerSuccess": 1.0161,
+            "cpuThrottledMs": 0.0,
+            "endMs": {
+              "p50": 2528,
+              "p95": 4748,
+              "p99": 4883
+            },
+            "peakMiB": 3.887,
+            "refusalOrErrorUs": {
+              "p50": 380931,
+              "p95": 485048,
+              "p99": 488982
+            },
+            "successResponseUs": {
+              "p50": 225334,
+              "p95": 308544,
+              "p99": 366545
+            }
+          }
+        },
+        "completedPerSecond": 34.29,
+        "connectMs": [
+          367,
+          343,
+          353
+        ],
+        "nodeHoursPer1000": 0.0081,
+        "processes": {
+          "controller": {
+            "cpuSeconds": 0.67,
+            "maxRssMiB": 47.078
+          },
+          "node": {
+            "cpuSeconds": 0.27,
+            "maxRssMiB": 8.875
+          },
+          "scheduler": {
+            "cpuSeconds": 0.18,
+            "maxRssMiB": 6.875
+          }
+        },
+        "successes": 545,
+        "totalRequests": 768,
+        "workMs": [
+          5411.058,
+          5268.679,
+          5212.378
+        ]
+      }
+    },
+    "runs": [
+      "a",
+      "early1",
+      "early2"
+    ]
+  },
+  "burst": {
+    "batch-live.jsonl": {
+      "batches": 8,
+      "counts": {
+        "alpha.accepted": 24,
+        "alpha.tenant_full": 1512,
+        "beta.accepted": 14,
+        "beta.tenant_full": 498
+      },
+      "endMs": {
+        "p50": 9629,
+        "p95": 24475,
+        "p99": 24964
+      },
+      "maxAdmissionP99us": 1591896,
+      "maxRssMiB": {
+        "controller": 46.121,
+        "node": 8.5,
+        "scheduler": 7.125
+      },
+      "meanCpuSeconds": 1.0209,
+      "measuredCpuJobs": 38,
+      "minAdmissionP99us": 694782,
+      "peakSlots": 4,
+      "runMs": {
+        "p50": 2160,
+        "p95": 6543,
+        "p99": 6545
+      },
+      "successes": 38,
+      "tenants": {
+        "alpha": {
+          "endMs": {
+            "p50": 8615,
+            "p95": 11580,
+            "p99": 12892
+          },
+          "meanCpuSeconds": 0.6497,
+          "measuredCpuJobs": 24,
+          "runMs": {
+            "p50": 1932,
+            "p95": 2405,
+            "p99": 2508
+          },
+          "successes": 24,
+          "waitMs": {
+            "p50": 6937,
+            "p95": 9517,
+            "p99": 11176
+          }
+        },
+        "beta": {
+          "endMs": {
+            "p50": 17247,
+            "p95": 24964,
+            "p99": 24964
+          },
+          "meanCpuSeconds": 1.6572,
+          "measuredCpuJobs": 14,
+          "runMs": {
+            "p50": 4030,
+            "p95": 6545,
+            "p99": 6545
+          },
+          "successes": 14,
+          "waitMs": {
+            "p50": 14099,
+            "p95": 21318,
+            "p99": 21318
+          }
+        }
+      },
+      "waitMs": {
+        "p50": 7469,
+        "p95": 21186,
+        "p99": 21318
+      },
+      "wallMs": 32533
+    }
+  },
+  "commitments": {
+    "ceilingTestMs": 263,
+    "physicalHosts": 1,
+    "sameMonthRestore": true,
+    "tenantIncreaseMicros": 15007813
+  },
+  "continuity": {
+    "appRecoveryMs": [
+      2563,
+      2763,
+      2699
+    ],
+    "botRecoveryMs": [
+      1444,
+      1518,
+      1415
+    ],
+    "controllerTrafficMs": [
+      1560,
+      2310,
+      2287
+    ],
+    "nodeTrafficMs": [
+      1146,
+      1743,
+      2024
+    ],
+    "schedulerTrafficMs": [
+      1264,
+      2084,
+      2385
+    ]
+  },
+  "databaseFailover": {
+    "delayedBusinessMs": 26186,
+    "hostCount": 1,
+    "shortBusinessMs": [
+      2822,
+      3001,
+      2645
+    ]
+  },
+  "endpoints": {
+    "expireMs": 60085,
+    "otherBotMs": 41,
+    "otherSiteMs": 15,
+    "profiles": [
+      {
+        "active": 24,
+        "cpuMs": 670,
+        "largestPssKiB": 8786,
+        "limited": 786,
+        "queue": 0,
+        "success": 494,
+        "successUs": {
+          "p50": 79117,
+          "p95": 106665,
+          "p99": 119090
+        },
+        "successesPerSecond": 238.4,
+        "unavailable": 0
+      },
+      {
+        "active": 24,
+        "cpuMs": 740,
+        "largestPssKiB": 10144,
+        "limited": 0,
+        "queue": 40,
+        "success": 1280,
+        "successUs": {
+          "p50": 122208,
+          "p95": 179056,
+          "p99": 206953
+        },
+        "successesPerSecond": 323.21,
+        "unavailable": 0
+      },
+      {
+        "active": 8,
+        "cpuMs": 270,
+        "largestPssKiB": 7772,
+        "limited": 0,
+        "queue": 56,
+        "success": 1280,
+        "successUs": {
+          "p50": 96783,
+          "p95": 182675,
+          "p99": 197954
+        },
+        "successesPerSecond": 319.39,
+        "unavailable": 0
+      },
+      {
+        "active": 4,
+        "cpuMs": 250,
+        "largestPssKiB": 7088,
+        "limited": 0,
+        "queue": 60,
+        "success": 1280,
+        "successUs": {
+          "p50": 95403,
+          "p95": 181244,
+          "p99": 227333
+        },
+        "successesPerSecond": 323.03,
+        "unavailable": 0
+      }
+    ]
+  },
+  "gates": {
+    "meanSetupMs": 1023,
+    "rounds": {
+      "1": {
+        "classes": {
+          "app": {
+            "counts": {
+              "ok": 768
+            },
+            "cpuMsPerSuccess": 0.6961,
+            "cpuThrottledMs": 0.0,
+            "peakMiB": 11.676,
+            "successResponseUs": {
+              "p50": 1788,
+              "p95": 2882,
+              "p99": 4755
+            }
+          }
+        },
+        "completedPerSecond": 510.83,
+        "connectMs": [
+          3,
+          2,
+          5
+        ],
+        "nodeHoursPer1000": 0.0005438,
+        "processes": {
+          "controller": {
+            "cpuSeconds": 0.24,
+            "maxRssMiB": 46.137
+          },
+          "node": {
+            "cpuSeconds": 0.14,
+            "maxRssMiB": 8.875
+          },
+          "scheduler": {
+            "cpuSeconds": 0.0,
+            "maxRssMiB": 6.75
+          }
+        },
+        "successes": 768,
+        "totalRequests": 768,
+        "workMs": [
+          496.316,
+          532.801,
+          475.447
+        ]
+      },
+      "128": {
+        "classes": {
+          "app": {
+            "counts": {
+              "ok": 768
+            },
+            "cpuMsPerSuccess": 0.6137,
+            "cpuThrottledMs": 39.421,
+            "peakMiB": 11.797,
+            "successResponseUs": {
+              "p50": 136860,
+              "p95": 179194,
+              "p99": 200184
+            }
+          }
+        },
+        "completedPerSecond": 772.79,
+        "connectMs": [
+          305,
+          212,
+          177
+        ],
+        "nodeHoursPer1000": 0.0003594,
+        "processes": {
+          "controller": {
+            "cpuSeconds": 0.23,
+            "maxRssMiB": 46.137
+          },
+          "node": {
+            "cpuSeconds": 0.1,
+            "maxRssMiB": 8.875
+          },
+          "scheduler": {
+            "cpuSeconds": 0.0,
+            "maxRssMiB": 6.75
+          }
+        },
+        "successes": 768,
+        "totalRequests": 768,
+        "workMs": [
+          351.661,
+          326.746,
+          327.247
+        ]
+      },
+      "256": {
+        "classes": {
+          "app": {
+            "counts": {
+              "ok": 441,
+              "overloaded": 327
+            },
+            "cpuMsPerSuccess": 0.5762,
+            "cpuThrottledMs": 0.0,
+            "peakMiB": 11.82,
+            "refusalOrErrorUs": {
+              "p50": 11648,
+              "p95": 64562,
+              "p99": 67521
+            },
+            "successResponseUs": {
+              "p50": 155637,
+              "p95": 227542,
+              "p99": 244997
+            }
+          }
+        },
+        "completedPerSecond": 605.0,
+        "connectMs": [
+          351,
+          601,
+          592
+        ],
+        "nodeHoursPer1000": 0.0004591,
+        "processes": {
+          "controller": {
+            "cpuSeconds": 0.17,
+            "maxRssMiB": 46.516
+          },
+          "node": {
+            "cpuSeconds": 0.07,
+            "maxRssMiB": 8.875
+          },
+          "scheduler": {
+            "cpuSeconds": 0.02,
+            "maxRssMiB": 6.75
+          }
+        },
+        "successes": 441,
+        "totalRequests": 768,
+        "workMs": [
+          192.746,
+          251.391,
+          314.905
+        ]
+      },
+      "32": {
+        "classes": {
+          "app": {
+            "counts": {
+              "ok": 768
+            },
+            "cpuMsPerSuccess": 0.5977,
+            "cpuThrottledMs": 41.653,
+            "peakMiB": 11.734,
+            "successResponseUs": {
+              "p50": 34146,
+              "p95": 47534,
+              "p99": 56889
+            }
+          }
+        },
+        "completedPerSecond": 881.89,
+        "connectMs": [
+          49,
+          48,
+          42
+        ],
+        "nodeHoursPer1000": 0.000315,
+        "processes": {
+          "controller": {
+            "cpuSeconds": 0.21,
+            "maxRssMiB": 46.137
+          },
+          "node": {
+            "cpuSeconds": 0.11,
+            "maxRssMiB": 8.875
+          },
+          "scheduler": {
+            "cpuSeconds": 0.01,
+            "maxRssMiB": 6.75
+          }
+        },
+        "successes": 768,
+        "totalRequests": 768,
+        "workMs": [
+          281.47,
+          288.47,
+          305.567
+        ]
+      },
+      "64": {
+        "classes": {
+          "app": {
+            "counts": {
+              "ok": 768
+            },
+            "cpuMsPerSuccess": 0.6027,
+            "cpuThrottledMs": 6.462,
+            "peakMiB": 11.766,
+            "successResponseUs": {
+              "p50": 75425,
+              "p95": 104247,
+              "p99": 110716
+            }
+          }
+        },
+        "completedPerSecond": 790.69,
+        "connectMs": [
+          96,
+          125,
+          91
+        ],
+        "nodeHoursPer1000": 0.0003513,
+        "processes": {
+          "controller": {
+            "cpuSeconds": 0.23,
+            "maxRssMiB": 46.137
+          },
+          "node": {
+            "cpuSeconds": 0.12,
+            "maxRssMiB": 8.875
+          },
+          "scheduler": {
+            "cpuSeconds": 0.0,
+            "maxRssMiB": 6.75
+          }
+        },
+        "successes": 768,
+        "totalRequests": 768,
+        "workMs": [
+          303.394,
+          363.739,
+          310.794
+        ]
+      },
+      "8": {
+        "classes": {
+          "app": {
+            "counts": {
+              "ok": 768
+            },
+            "cpuMsPerSuccess": 0.5878,
+            "cpuThrottledMs": 82.443,
+            "peakMiB": 11.676,
+            "successResponseUs": {
+              "p50": 7834,
+              "p95": 14313,
+              "p99": 25434
+            }
+          }
+        },
+        "completedPerSecond": 914.76,
+        "connectMs": [
+          11,
+          14,
+          11
+        ],
+        "nodeHoursPer1000": 0.0003037,
+        "processes": {
+          "controller": {
+            "cpuSeconds": 0.19,
+            "maxRssMiB": 46.137
+          },
+          "node": {
+            "cpuSeconds": 0.11,
+            "maxRssMiB": 8.875
+          },
+          "scheduler": {
+            "cpuSeconds": 0.01,
+            "maxRssMiB": 6.75
+          }
+        },
+        "successes": 768,
+        "totalRequests": 768,
+        "workMs": [
+          293.41,
+          284.572,
+          264.945
+        ]
+      },
+      "mixed": {
+        "classes": {
+          "app": {
+            "counts": {
+              "ok": 384
+            },
+            "cpuMsPerSuccess": 0.6422,
+            "cpuThrottledMs": 0.0,
+            "peakMiB": 11.82,
+            "successResponseUs": {
+              "p50": 182201,
+              "p95": 333003,
+              "p99": 348369
+            }
+          },
+          "bot": {
+            "counts": {
+              "ok": 105,
+              "tenant_full": 87
+            },
+            "cpuMsPerSuccess": 0.4081,
+            "cpuThrottledMs": 0.0,
+            "endMs": {
+              "p50": 2620,
+              "p95": 4890,
+              "p99": 4990
+            },
+            "peakMiB": 4.812,
+            "refusalOrErrorUs": {
+              "p50": 463806,
+              "p95": 556586,
+              "p99": 560409
+            },
+            "successResponseUs": {
+              "p50": 279090,
+              "p95": 447063,
+              "p99": 464255
+            }
+          },
+          "computer": {
+            "counts": {
+              "ok": 105,
+              "tenant_full": 87
+            },
+            "cpuMsPerSuccess": 0.9972,
+            "cpuThrottledMs": 0.0,
+            "endMs": {
+              "p50": 2616,
+              "p95": 4866,
+              "p99": 4992
+            },
+            "peakMiB": 3.621,
+            "refusalOrErrorUs": {
+              "p50": 464874,
+              "p95": 557130,
+              "p99": 560666
+            },
+            "successResponseUs": {
+              "p50": 298775,
+              "p95": 447344,
+              "p99": 464446
+            }
+          }
+        },
+        "completedPerSecond": 36.06,
+        "connectMs": [
+          379,
+          460,
+          447
+        ],
+        "nodeHoursPer1000": 0.0077038,
+        "processes": {
+          "controller": {
+            "cpuSeconds": 0.69,
+            "maxRssMiB": 46.516
+          },
+          "node": {
+            "cpuSeconds": 0.27,
+            "maxRssMiB": 8.875
+          },
+          "scheduler": {
+            "cpuSeconds": 0.16,
+            "maxRssMiB": 6.75
+          }
+        },
+        "successes": 594,
+        "totalRequests": 768,
+        "workMs": [
+          5525.176,
+          5463.496,
+          5485.149
+        ]
+      }
+    },
+    "runs": [
+      "gate1",
+      "gate2",
+      "gate3"
+    ]
+  },
+  "handoff": {
+    "physicalHosts": 1,
+    "times": {
+      "admit12Ms": {
+        "count": 3,
+        "max": 67,
+        "median": 65.0,
+        "min": 65
+      },
+      "afterResumeMs": {
+        "count": 3,
+        "max": 833,
+        "median": 817.0,
+        "min": 813
+      },
+      "appBotThroughReplyMs": {
+        "count": 6,
+        "max": 1234,
+        "median": 1155.0,
+        "min": 1099
+      },
+      "blockedMs": {
+        "count": 3,
+        "max": 4383,
+        "median": 4374.0,
+        "min": 4337
+      },
+      "bothLostToPendingMs": {
+        "count": 3,
+        "max": 3163,
+        "median": 2927.0,
+        "min": 2927
+      },
+      "controlRecoveryMs": {
+        "count": 3,
+        "max": 360,
+        "median": 306.0,
+        "min": 200
+      },
+      "moveThroughReadMs": {
+        "count": 18,
+        "max": 884,
+        "median": 806.5,
+        "min": 786
+      },
+      "redirectThroughReadMs": {
+        "count": 3,
+        "max": 622,
+        "median": 618.0,
+        "min": 616
+      }
+    },
+    "wssPrincipals": 2
+  },
+  "homeUsage": {
+    "boundedStorage": "test-only",
+    "dashboard": [
+      {
+        "development": true,
+        "schedule": true,
+        "terminal": true,
+        "usage": true,
+        "width": 1320
+      },
+      {
+        "development": true,
+        "schedule": true,
+        "terminal": true,
+        "usage": true,
+        "width": 390
+      }
+    ],
+    "runtime": {
+      "allocatedBytes": 8396800,
+      "externalLinkNotFollowed": true,
+      "fifoDidNotBlock": true,
+      "freshMs": 8342,
+      "hardLinkCountedOnce": true,
+      "logicalBytes": 411041792,
+      "noPrivateNames": true,
+      "permissionMarkedPartial": true,
+      "quotaNotAdvertised": true,
+      "removedBytes": 8388608,
+      "runtime": "runc",
+      "staleHidden": true
+    }
+  },
+  "hostingFlow": {
+    "consoleWidths": [
+      1320,
+      390,
+      320
+    ],
+    "sameKeyWriters": 8,
+    "singleRun": {
+      "appRecoveryMs": 2741,
+      "botRecoveryMs": 1207,
+      "bothReadyMs": 1087,
+      "controllerTrafficMs": 1499,
+      "nodeTrafficMs": 914,
+      "schedulerTrafficMs": 807,
+      "twoReleasesMs": 881
+    }
+  },
+  "kernelStorage": {
+    "filesystems": [
+      "ext4",
+      "xfs"
+    ],
+    "kernelLimits": true,
+    "limits": [
+      {
+        "adminSlotsVerified": true,
+        "admit12Ms": 106,
+        "bytesAtInodeLimit": 98304,
+        "cleanReuse": true,
+        "createUntilInodeLimitMs": 337,
+        "deleteMs": 1020,
+        "filesystem": "ext4",
+        "granted": 2,
+        "limitBytes": 83886080,
+        "limitInodes": 4096,
+        "limited": 10,
+        "noLeftoverVolumes": true,
+        "otherDatabaseIntact": true,
+        "otherFsyncMs": 157,
+        "peakBytes": 83881984,
+        "peakInodes": 4096,
+        "sleepRetainedSlot": true,
+        "writeAndSyncMs": 318
+      },
+      {
+        "adminSlotsVerified": true,
+        "admit12Ms": 90,
+        "bytesAtInodeLimit": 155648,
+        "cleanReuse": true,
+        "createUntilInodeLimitMs": 278,
+        "deleteMs": 546,
+        "filesystem": "xfs",
+        "granted": 2,
+        "limitBytes": 83886080,
+        "limitInodes": 4096,
+        "limited": 10,
+        "noLeftoverVolumes": true,
+        "otherDatabaseIntact": true,
+        "otherFsyncMs": 258,
+        "peakBytes": 83828736,
+        "peakInodes": 4096,
+        "sleepRetainedSlot": true,
+        "writeAndSyncMs": 1385
+      }
+    ],
+    "widths": [
+      1320,
+      390,
+      320
+    ]
+  },
+  "leadership": {
+    "pgpair04": 4503,
+    "pgpair05": 26626,
+    "pgpair06": 4363,
+    "terms": {
+      "exit": [
+        574,
+        253,
+        574
+      ],
+      "pause": [
+        4552,
+        3928,
+        4131
+      ]
+    },
+    "terms-final": {
+      "exit": [
+        457,
+        237,
+        542
+      ],
+      "pause": [
+        4162,
+        3532,
+        4311
+      ]
+    }
+  },
+  "linuxRecovery": {
+    "hosts": 1,
+    "latencyMs": {
+      "readyMs": {
+        "max": 2560,
+        "p50": 2428,
+        "p95": 2560
+      },
+      "terminalMs": {
+        "max": 2818,
+        "p50": 2659,
+        "p95": 2818
+      },
+      "verifiedHttpMs": {
+        "max": 3044,
+        "p50": 2868,
+        "p95": 3044
+      }
+    },
+    "samples": 15
+  },
+  "metering": {
+    "baselineChanged": 30,
+    "baselineSamples": 32,
+    "fixedChanged": 0,
+    "fixedOverlapMs": [
+      2175,
+      2072,
+      2078
+    ],
+    "fixedSamples": 96,
+    "fixedSharesMs": [
+      {
+        "app": 543,
+        "bot": 544,
+        "computer": 1088
+      },
+      {
+        "app": 519,
+        "bot": 518,
+        "computer": 1036
+      },
+      {
+        "app": 520,
+        "bot": 519,
+        "computer": 1038
+      }
+    ]
+  },
+  "proposals": {
+    "approvals": {
+      "approvalBurstMs": 246,
+      "atomicBinding": true,
+      "exactEstimate": 6257813,
+      "firstTaskMs": 753,
+      "noImplicitSpend": true,
+      "priceChecked": true,
+      "privateScope": true,
+      "projectOnly": true,
+      "replays": 31,
+      "requests": 32,
+      "reuse": true,
+      "revisionChecked": true,
+      "revocation": true,
+      "singleAudit": true,
+      "uniqueBindings": 1,
+      "uniqueMachines": 1,
+      "verifiedTask": true
+    },
+    "expiry": {
+      "capacityReclaimed": true,
+      "elapsedMs": 121038,
+      "expiredRejected": true,
+      "noPlacement": true,
+      "pendingCap": 32
+    },
+    "firstListMs": {
+      "studio-budget": [
+        2550,
+        2421,
+        2138
+      ],
+      "studio-choices": [
+        467,
+        353,
+        370
+      ],
+      "studio-picker": [
+        2238,
+        2124,
+        2119
+      ],
+      "studio-plan": [
+        4347,
+        4138,
+        4164
+      ],
+      "studio-readonly": [
+        2427,
+        2173,
+        2374
+      ],
+      "studio-suggest": [
+        2244,
+        2165,
+        2128
+      ]
+    },
+    "offlineRouting": {
+      "localHints-extension": {
+        "after": {
+          "abstained": 9,
+          "correct": 21,
+          "negativesDeclined": 20,
+          "wrong": 0
+        },
+        "before": {
+          "abstained": 12,
+          "correct": 18,
+          "negativesDeclined": 15,
+          "wrong": 0
+        }
+      },
+      "localHints-original": {
+        "after": {
+          "abstained": 5,
+          "correct": 35,
+          "negativesDeclined": 20,
+          "wrong": 0
+        },
+        "before": {
+          "abstained": 22,
+          "correct": 18,
+          "negativesDeclined": 19,
+          "wrong": 0
+        }
+      },
+      "workload-index": {
+        "consensus": {
+          "abstained": 2,
+          "correct": 18,
+          "negativesDeclined": 8,
+          "wrong": 0
+        },
+        "index": {
+          "abstained": 0,
+          "correct": 19,
+          "negativesDeclined": 2,
+          "wrong": 1
+        },
+        "rule": {
+          "abstained": 0,
+          "correct": 19,
+          "negativesDeclined": 8,
+          "wrong": 1
+        }
+      },
+      "workload-index-held": {
+        "consensus": {
+          "abstained": 15,
+          "correct": 25,
+          "negativesDeclined": 16,
+          "wrong": 0
+        },
+        "index": {
+          "abstained": 0,
+          "correct": 39,
+          "negativesDeclined": 3,
+          "wrong": 1
+        },
+        "rule": {
+          "abstained": 13,
+          "correct": 26,
+          "negativesDeclined": 15,
+          "wrong": 1
+        }
+      },
+      "workload-model": {
+        "predicted": {
+          "abstained": 0,
+          "correct": 7,
+          "negativesDeclined": 0,
+          "wrong": 13
+        }
+      }
+    },
+    "transport": {
+      "combined": {
+        "p50Ms": 1542.4,
+        "p95Ms": 1650.4
+      },
+      "reused": {
+        "p50Ms": 385.2,
+        "p95Ms": 1543.6
+      },
+      "separate": {
+        "p50Ms": 3481.8,
+        "p95Ms": 3553.3
+      }
+    }
+  },
+  "provisioning": {
+    "agent": {
+      "branchIsolation": true,
+      "deduplicated": true,
+      "firstTaskMs": 2720,
+      "identity": "fixture",
+      "manualPin": true,
+      "ownerBlocksAgent": true,
+      "realCloud": true,
+      "restrictedTools": true,
+      "resumed": true,
+      "revokedOnOpenConnection": true,
+      "sharedBinding": true,
+      "test": "studio-agent",
+      "transport": "Rust stdio MCP + WSS"
+    },
+    "backupSet": {
+      "contentVerified": true,
+      "credentialsDisabled": true,
+      "credentialsRotated": true,
+      "databasesCleaned": true,
+      "dbBytes": 9294,
+      "diskArchiveBytes": 134253568,
+      "disksCleaned": true,
+      "executableVerified": true,
+      "homes": 1,
+      "incompleteBackupRefused": true,
+      "mismatchRejectedBeforeBootstrap": true,
+      "offlineBackupMs": 3170,
+      "offlineRestoreMs": 6477,
+      "payloadMiB": 128,
+      "projectTreeVerified": true,
+      "restorePaused": true,
+      "restoreThroughVerificationAndCleanupMs": 12338,
+      "separateIdentities": true,
+      "sqliteVerified": true,
+      "test": "backup-set",
+      "venvSymlinksVerified": true
+    },
+    "capacityMiB": 8,
+    "checkpointBytes": 1319673,
+    "checkpointMs": 3142,
+    "development": {
+      "contentVerified": true,
+      "deleteWhileSleeping": true,
+      "diskBacked": true,
+      "executablePreserved": true,
+      "gitHistory": true,
+      "guestMiB": 384,
+      "guestReadyMs": 406,
+      "hashMs": 9012,
+      "noVolumeLeak": true,
+      "nonSparse": true,
+      "otherHomeIsolated": true,
+      "payloadMiB": 1088,
+      "privatePermissions": true,
+      "releaseAndReplaceMs": 667,
+      "runtime": "runc",
+      "sameVolumeAfterReplace": true,
+      "sqliteUnicode": true,
+      "storage": "local-volume",
+      "test": "development",
+      "venvMs": 92,
+      "verifyMs": 9006,
+      "virtualEnvironment": true,
+      "wakeMs": 422,
+      "writeAndFsyncMs": 3566
+    },
+    "liveCounters": {
+      "activeSamples": 4,
+      "clearedOnStop": true,
+      "cpuLimitMilli": 500,
+      "freshSamples": 4,
+      "idleMemoryBytes": 585728,
+      "largestCpuMilli": 511,
+      "noHostDetails": true,
+      "peakObservedBytes": 26746880,
+      "processChange": true,
+      "runtime": "runc",
+      "test": "live-counters"
+    },
+    "plans": 3,
+    "recovery": {
+      "authorizationVersioned": true,
+      "autosaveSeconds": 30,
+      "controllerRecoveryMs": 917,
+      "deleted": true,
+      "detachedTicksOver40": true,
+      "disableSupported": true,
+      "ephemeralProcessGone": true,
+      "failedSavePreserved": true,
+      "firstCommitMs": 30326,
+      "homeReused": true,
+      "nodeRecoveryMs": 1138,
+      "processSurvivedServiceRestarts": true,
+      "restoreAndVerifyMs": 519,
+      "runtime": "runc",
+      "sameGuest": true,
+      "savedBytes": 2158877,
+      "sqliteAndBinaryVerified": true,
+      "test": "persistent",
+      "unchangedRevisionStable": true
+    },
+    "restoreToTerminalMs": 5017,
+    "routing": {
+      "admissionAtomic": true,
+      "blockedWithoutFallback": true,
+      "continuity": true,
+      "delegationScope": true,
+      "fileLocality": true,
+      "heldNoSubstitution": true,
+      "manualPin": true,
+      "pickerChecked": true,
+      "previewReadOnly": true,
+      "projectScope": true,
+      "replayAfterSwitch": true,
+      "replays": 31,
+      "requests": 32,
+      "revisionGuard": true,
+      "revokedPickerDenied": true,
+      "runtime": "runc",
+      "scopeChecked": true,
+      "singleWrite": true,
+      "submissionBurstMs": 203,
+      "test": "bindings"
+    },
+    "ssh": {
+      "firstCommandMs": 7554,
+      "holdRequired": true,
+      "keysCleaned": true,
+      "nonRoot": true,
+      "openSsh": true,
+      "reattachMs": 7037,
+      "releaseFenced": true,
+      "releaseToExitMs": 1801,
+      "savedFile": true,
+      "sharedShell": true,
+      "singleWriter": true,
+      "terminalResize": true,
+      "test": "ssh-session"
+    },
+    "startup": {
+      "childExitHandled": true,
+      "crashCircuitOpened": true,
+      "disabledPersists": true,
+      "interactiveSessionKept": true,
+      "linkRejected": true,
+      "noVolumeLeak": true,
+      "oldGuestFenced": true,
+      "processRecoveryObservedMs": 1966,
+      "replacementReadyMs": 2416,
+      "restartedWithoutOwner": true,
+      "retryBudget": 4,
+      "runtime": "runc",
+      "serviceObservedMs": 4611,
+      "singleRecovery": true,
+      "sqliteVerified": true,
+      "test": "startup",
+      "verifiedTerminalMs": 4992
+    },
+    "studio": {
+      "bindOnly": true,
+      "fullComposer": true,
+      "identity": "fixture",
+      "invalidHostHidden": true,
+      "liveCloud": true,
+      "nonEditorDenied": true,
+      "studioDataHost": true,
+      "test": "studio-picker",
+      "transport": "fastify.inject",
+      "widths": [
+        {
+          "automatic": true,
+          "firstListMs": 4594,
+          "fits": true,
+          "hostCommand": true,
+          "manual": true,
+          "readOnlyTask": true,
+          "reopened": true,
+          "requiresExplicitAttachment": true,
+          "unbind": true,
+          "width": 320
+        },
+        {
+          "automatic": true,
+          "firstListMs": 4149,
+          "fits": true,
+          "hostCommand": true,
+          "manual": true,
+          "readOnlyTask": true,
+          "reopened": true,
+          "requiresExplicitAttachment": true,
+          "unbind": true,
+          "width": 412
+        },
+        {
+          "automatic": true,
+          "firstListMs": 4140,
+          "fits": true,
+          "hostCommand": true,
+          "manual": true,
+          "readOnlyTask": true,
+          "reopened": true,
+          "requiresExplicitAttachment": true,
+          "unbind": true,
+          "width": 920
+        }
+      ],
+      "writeDenied": true
+    }
+  },
+  "scheduling": {
+    "bounded": {
+      "databaseCgroupBytes": 60964864,
+      "idle": {
+        "databaseCgroupBytes": 50294784,
+        "databaseCpuMs": 106,
+        "elapsedMs": 5002,
+        "serviceCpuMs": 20,
+        "servicePssKiB": 14965
+      },
+      "p50Ms": 1107,
+      "p95Ms": 2003,
+      "p99Ms": 2029,
+      "servicePssKiB": 15735,
+      "throughput": 23.59,
+      "totalCpuMs": 1294
+    },
+    "final": {
+      "databaseCgroupBytes": 61153280,
+      "idle": {
+        "databaseCgroupBytes": 51179520,
+        "databaseCpuMs": 117,
+        "elapsedMs": 5002,
+        "serviceCpuMs": 20,
+        "servicePssKiB": 14939
+      },
+      "p50Ms": 1015,
+      "p95Ms": 1672,
+      "p99Ms": 1700,
+      "servicePssKiB": 15755,
+      "throughput": 28.15,
+      "totalCpuMs": 1204
+    },
+    "notify": {
+      "databaseCgroupBytes": 61321216,
+      "idle": {
+        "databaseCgroupBytes": 59625472,
+        "databaseCpuMs": 358,
+        "elapsedMs": 5002,
+        "serviceCpuMs": 60,
+        "servicePssKiB": 15909
+      },
+      "p50Ms": 967,
+      "p95Ms": 1691,
+      "p99Ms": 1724,
+      "servicePssKiB": 16008,
+      "throughput": 27.76,
+      "totalCpuMs": 1452
+    },
+    "poll": {
+      "databaseCgroupBytes": 60563456,
+      "idle": {
+        "databaseCgroupBytes": 50688000,
+        "databaseCpuMs": 370,
+        "elapsedMs": 5002,
+        "serviceCpuMs": 90,
+        "servicePssKiB": 14751
+      },
+      "p50Ms": 4010,
+      "p95Ms": 7317,
+      "p99Ms": 7611,
+      "servicePssKiB": 15500,
+      "throughput": 6.3,
+      "totalCpuMs": 2627
+    }
+  },
+  "sharedNode": {
+    "arch": "aarch64",
+    "bothReadBackMs": [
+      1401,
+      1596,
+      2148
+    ],
+    "busyP95Ms": [
+      722,
+      808,
+      756
+    ],
+    "dualPerSecond": [
+      56.14,
+      55.36,
+      57.21
+    ],
+    "memoryLimit": {
+      "guestMiB": 224,
+      "peerWrites": 24,
+      "recoveryMs": 635,
+      "widths": [
+        1320,
+        390,
+        320
+      ]
+    },
+    "quietP95Ms": [
+      707,
+      708,
+      742
+    ],
+    "revokedMs": [
+      575,
+      574,
+      532
+    ],
+    "runtime": "systrap"
+  },
+  "sourceAccess": {
+    "channel": {
+      "httpsMedianMs": 9.0,
+      "maxMs": 109,
+      "medianMs": 99.0,
+      "memoryDeltaBytes": 462848,
+      "samples": 8,
+      "taskDelta": 3
+    },
+    "poll": {
+      "httpsMedianMs": 11.0,
+      "maxMs": 4255,
+      "medianMs": 4231.5,
+      "memoryDeltaBytes": 4096,
+      "samples": 8,
+      "taskDelta": 0
+    }
+  },
+  "terminalBurst": {
+    "beforeCompleted": 1,
+    "beforeDisconnects": 4,
+    "fixedCompleted": 16,
+    "fixedDisconnects": 0,
+    "fixedFrames": 7984
+  },
+  "transaction": {
+    "groups": {
+      "fair/equal": {
+        "admission": {
+          "batchMs": [
+            303
+          ],
+          "connectMs": [
+            297
+          ],
+          "p95us": [
+            287018
+          ],
+          "p99us": [
+            287563
+          ]
+        },
+        "clients": 128,
+        "endMs": {
+          "p50": 2473,
+          "p95": 4811,
+          "p99": 4820
+        },
+        "files": [
+          "batch-fair.jsonl"
+        ],
+        "meanComputerPeakMiB": 8.1,
+        "meanCpuSeconds": 0.0009,
+        "measuredCpuJobs": 32,
+        "nodeHoursPer1000": 0.04182,
+        "orders": [
+          "ABABABABABABABABABABABABABABABAB"
+        ],
+        "refused": 96,
+        "rssMiB": {
+          "controller": [
+            26.121
+          ],
+          "node": [
+            8.25
+          ],
+          "scheduler": [
+            7.125
+          ]
+        },
+        "runMs": {
+          "p50": 120,
+          "p95": 140,
+          "p99": 141
+        },
+        "runs": 1,
+        "successes": 32,
+        "tenants": {
+          "alpha": {
+            "endMs": {
+              "p50": 2473,
+              "p95": 4820,
+              "p99": 4820
+            },
+            "meanCpuSeconds": 0.0005,
+            "measuredCpuJobs": 16,
+            "runMs": {
+              "p50": 128,
+              "p95": 140,
+              "p99": 140
+            },
+            "successes": 16,
+            "waitMs": {
+              "p50": 2335,
+              "p95": 4692,
+              "p99": 4692
+            }
+          },
+          "beta": {
+            "endMs": {
+              "p50": 2451,
+              "p95": 4811,
+              "p99": 4811
+            },
+            "meanCpuSeconds": 0.0014,
+            "measuredCpuJobs": 16,
+            "runMs": {
+              "p50": 111,
+              "p95": 141,
+              "p99": 141
+            },
+            "successes": 16,
+            "waitMs": {
+              "p50": 2343,
+              "p95": 4704,
+              "p99": 4704
+            }
+          }
+        },
+        "throughput": 6.6418,
+        "waitMs": {
+          "p50": 2343,
+          "p95": 4692,
+          "p99": 4704
+        },
+        "wallMs": 4818
+      },
+      "fair/weighted": {
+        "admission": {
+          "batchMs": [
+            264
+          ],
+          "connectMs": [
+            239
+          ],
+          "p95us": [
+            246333
+          ],
+          "p99us": [
+            246966
+          ]
+        },
+        "clients": 128,
+        "endMs": {
+          "p50": 2524,
+          "p95": 4800,
+          "p99": 4945
+        },
+        "files": [
+          "batch-fair.jsonl"
+        ],
+        "meanComputerPeakMiB": 8.1,
+        "meanCpuSeconds": 0.001,
+        "measuredCpuJobs": 32,
+        "nodeHoursPer1000": 0.04095,
+        "orders": [
+          "ABBABBABBABBABBABBABBABBAAAAAAAA"
+        ],
+        "refused": 96,
+        "rssMiB": {
+          "controller": [
+            27.121
+          ],
+          "node": [
+            8.25
+          ],
+          "scheduler": [
+            7.125
+          ]
+        },
+        "runMs": {
+          "p50": 119,
+          "p95": 140,
+          "p99": 141
+        },
+        "runs": 1,
+        "successes": 32,
+        "tenants": {
+          "alpha": {
+            "endMs": {
+              "p50": 3474,
+              "p95": 4945,
+              "p99": 4945
+            },
+            "meanCpuSeconds": 0.0004,
+            "measuredCpuJobs": 16,
+            "runMs": {
+              "p50": 119,
+              "p95": 141,
+              "p99": 141
+            },
+            "successes": 16,
+            "waitMs": {
+              "p50": 3334,
+              "p95": 4813,
+              "p99": 4813
+            }
+          },
+          "beta": {
+            "endMs": {
+              "p50": 1785,
+              "p95": 3554,
+              "p99": 3554
+            },
+            "meanCpuSeconds": 0.0016,
+            "measuredCpuJobs": 16,
+            "runMs": {
+              "p50": 110,
+              "p95": 134,
+              "p99": 134
+            },
+            "successes": 16,
+            "waitMs": {
+              "p50": 1683,
+              "p95": 3453,
+              "p99": 3453
+            }
+          }
+        },
+        "throughput": 6.7825,
+        "waitMs": {
+          "p50": 2427,
+          "p95": 4699,
+          "p99": 4813
+        },
+        "wallMs": 4718
+      },
+      "fault/failover": {
+        "admission": {
+          "batchMs": [
+            284
+          ],
+          "connectMs": [
+            196
+          ],
+          "p95us": [
+            271617
+          ],
+          "p99us": [
+            271996
+          ]
+        },
+        "clients": 128,
+        "endMs": {
+          "p50": 12381,
+          "p95": 29512,
+          "p99": 29807
+        },
+        "files": [
+          "batch-fault.jsonl"
+        ],
+        "meanComputerPeakMiB": 41.22,
+        "meanCpuSeconds": 1.1387,
+        "measuredCpuJobs": 24,
+        "nodeHoursPer1000": 0.25829,
+        "orders": [
+          "BABAAAAABBBBAAAAAABBAAAABBBBBBBB"
+        ],
+        "recovery": {
+          "controllerMs": [
+            4022
+          ],
+          "nodeMs": [
+            112
+          ],
+          "offlineMs": [
+            3038
+          ],
+          "schedulerMs": [
+            90
+          ]
+        },
+        "refused": null,
+        "rssMiB": {
+          "controller": [
+            26.0
+          ],
+          "node": [
+            8.5
+          ],
+          "scheduler": [
+            7.0
+          ]
+        },
+        "runMs": {
+          "p50": 3257,
+          "p95": 4435,
+          "p99": 4450
+        },
+        "runs": 1,
+        "successes": 32,
+        "tenants": {
+          "alpha": {
+            "endMs": {
+              "p50": 9959,
+              "p95": 16273,
+              "p99": 16273
+            },
+            "meanCpuSeconds": 0.63,
+            "measuredCpuJobs": 12,
+            "runMs": {
+              "p50": 1549,
+              "p95": 4450,
+              "p99": 4450
+            },
+            "successes": 16,
+            "waitMs": {
+              "p50": 8345,
+              "p95": 14764,
+              "p99": 14764
+            }
+          },
+          "beta": {
+            "endMs": {
+              "p50": 16170,
+              "p95": 29807,
+              "p99": 29807
+            },
+            "meanCpuSeconds": 1.6474,
+            "measuredCpuJobs": 12,
+            "runMs": {
+              "p50": 3374,
+              "p95": 4435,
+              "p99": 4435
+            },
+            "successes": 16,
+            "waitMs": {
+              "p50": 12433,
+              "p95": 26494,
+              "p99": 26494
+            }
+          }
+        },
+        "throughput": 1.0754,
+        "waitMs": {
+          "p50": 10012,
+          "p95": 26269,
+          "p99": 26494
+        },
+        "wallMs": 29755
+      },
+      "mixed/mixed_load": {
+        "admission": {
+          "batchMs": [
+            253
+          ],
+          "connectMs": [
+            185
+          ],
+          "p95us": [
+            239851
+          ],
+          "p99us": [
+            240072
+          ]
+        },
+        "clients": 128,
+        "endMs": {
+          "p50": 10326,
+          "p95": 29726,
+          "p99": 29774
+        },
+        "files": [
+          "batch-mixed.jsonl"
+        ],
+        "meanComputerPeakMiB": 41.19,
+        "meanCpuSeconds": 1.1407,
+        "measuredCpuJobs": 32,
+        "nodeHoursPer1000": 0.25865,
+        "orders": [
+          "BABAAAAABBAAAAAABBAAAABBBBBBBBBB"
+        ],
+        "refused": 96,
+        "rssMiB": {
+          "controller": [
+            26.75
+          ],
+          "node": [
+            8.5
+          ],
+          "scheduler": [
+            7.125
+          ]
+        },
+        "runMs": {
+          "p50": 1892,
+          "p95": 4374,
+          "p99": 4470
+        },
+        "runs": 1,
+        "successes": 32,
+        "tenants": {
+          "alpha": {
+            "endMs": {
+              "p50": 6695,
+              "p95": 13277,
+              "p99": 13277
+            },
+            "meanCpuSeconds": 0.6388,
+            "measuredCpuJobs": 16,
+            "runMs": {
+              "p50": 1546,
+              "p95": 1892,
+              "p99": 1892
+            },
+            "successes": 16,
+            "waitMs": {
+              "p50": 4987,
+              "p95": 11954,
+              "p99": 11954
+            }
+          },
+          "beta": {
+            "endMs": {
+              "p50": 16312,
+              "p95": 29774,
+              "p99": 29774
+            },
+            "meanCpuSeconds": 1.6426,
+            "measuredCpuJobs": 16,
+            "runMs": {
+              "p50": 3367,
+              "p95": 4470,
+              "p99": 4470
+            },
+            "successes": 16,
+            "waitMs": {
+              "p50": 12977,
+              "p95": 26407,
+              "p99": 26407
+            }
+          }
+        },
+        "throughput": 1.0739,
+        "waitMs": {
+          "p50": 8556,
+          "p95": 26392,
+          "p99": 26407
+        },
+        "wallMs": 29797
+      },
+      "mixed/weighted_load": {
+        "admission": {
+          "batchMs": [
+            323
+          ],
+          "connectMs": [
+            208
+          ],
+          "p95us": [
+            307595
+          ],
+          "p99us": [
+            308030
+          ]
+        },
+        "clients": 128,
+        "endMs": {
+          "p50": 43895,
+          "p95": 76443,
+          "p99": 77760
+        },
+        "files": [
+          "batch-mixed.jsonl"
+        ],
+        "meanComputerPeakMiB": 41.16,
+        "meanCpuSeconds": 1.1667,
+        "measuredCpuJobs": 32,
+        "nodeHoursPer1000": 0.67337,
+        "orders": [
+          "ABBABBABBABBABBABBABBABBAAAAAAAA"
+        ],
+        "refused": 96,
+        "rssMiB": {
+          "controller": [
+            26.375
+          ],
+          "node": [
+            8.5
+          ],
+          "scheduler": [
+            7.125
+          ]
+        },
+        "runMs": {
+          "p50": 1443,
+          "p95": 3604,
+          "p99": 3662
+        },
+        "runs": 1,
+        "successes": 32,
+        "tenants": {
+          "alpha": {
+            "endMs": {
+              "p50": 60382,
+              "p95": 77760,
+              "p99": 77760
+            },
+            "meanCpuSeconds": 0.615,
+            "measuredCpuJobs": 16,
+            "runMs": {
+              "p50": 1254,
+              "p95": 1443,
+              "p99": 1443
+            },
+            "successes": 16,
+            "waitMs": {
+              "p50": 59136,
+              "p95": 76477,
+              "p99": 76477
+            }
+          },
+          "beta": {
+            "endMs": {
+              "p50": 33815,
+              "p95": 67240,
+              "p99": 67240
+            },
+            "meanCpuSeconds": 1.7184,
+            "measuredCpuJobs": 16,
+            "runMs": {
+              "p50": 3474,
+              "p95": 3662,
+              "p99": 3662
+            },
+            "successes": 16,
+            "waitMs": {
+              "p50": 30399,
+              "p95": 63699,
+              "p99": 63699
+            }
+          }
+        },
+        "throughput": 0.4125,
+        "waitMs": {
+          "p50": 42596,
+          "p95": 75231,
+          "p99": 76477
+        },
+        "wallMs": 77572
+      },
+      "reversed/mixed_load": {
+        "admission": {
+          "batchMs": [
+            262
+          ],
+          "connectMs": [
+            177
+          ],
+          "p95us": [
+            249832
+          ],
+          "p99us": [
+            250231
+          ]
+        },
+        "clients": 128,
+        "endMs": {
+          "p50": 9509,
+          "p95": 28074,
+          "p99": 28520
+        },
+        "files": [
+          "batch-reversed.jsonl"
+        ],
+        "meanComputerPeakMiB": 41.16,
+        "meanCpuSeconds": 1.1117,
+        "measuredCpuJobs": 32,
+        "nodeHoursPer1000": 0.24611,
+        "orders": [
+          "BABABBBBAABBBBBBAABBBBAAAAAAAAAA"
+        ],
+        "refused": 96,
+        "rssMiB": {
+          "controller": [
+            26.926
+          ],
+          "node": [
+            8.5
+          ],
+          "scheduler": [
+            7.125
+          ]
+        },
+        "runMs": {
+          "p50": 1764,
+          "p95": 4102,
+          "p99": 4434
+        },
+        "runs": 1,
+        "successes": 32,
+        "tenants": {
+          "alpha": {
+            "endMs": {
+              "p50": 16094,
+              "p95": 28520,
+              "p99": 28520
+            },
+            "meanCpuSeconds": 1.5814,
+            "measuredCpuJobs": 16,
+            "runMs": {
+              "p50": 3204,
+              "p95": 4434,
+              "p99": 4434
+            },
+            "successes": 16,
+            "waitMs": {
+              "p50": 12830,
+              "p95": 25559,
+              "p99": 25559
+            }
+          },
+          "beta": {
+            "endMs": {
+              "p50": 6337,
+              "p95": 12719,
+              "p99": 12719
+            },
+            "meanCpuSeconds": 0.6421,
+            "measuredCpuJobs": 16,
+            "runMs": {
+              "p50": 1490,
+              "p95": 1764,
+              "p99": 1764
+            },
+            "successes": 16,
+            "waitMs": {
+              "p50": 4950,
+              "p95": 11363,
+              "p99": 11363
+            }
+          }
+        },
+        "throughput": 1.1287,
+        "waitMs": {
+          "p50": 8037,
+          "p95": 25084,
+          "p99": 25559
+        },
+        "wallMs": 28352
+      },
+      "reversed/weighted_load": {
+        "admission": {
+          "batchMs": [
+            405
+          ],
+          "connectMs": [
+            198
+          ],
+          "p95us": [
+            382307
+          ],
+          "p99us": [
+            382870
+          ]
+        },
+        "clients": 128,
+        "endMs": {
+          "p50": 34914,
+          "p95": 74307,
+          "p99": 77709
+        },
+        "files": [
+          "batch-reversed.jsonl"
+        ],
+        "meanComputerPeakMiB": 41.02,
+        "meanCpuSeconds": 1.1736,
+        "measuredCpuJobs": 32,
+        "nodeHoursPer1000": 0.67244,
+        "orders": [
+          "ABBABBABBABBABBABBABBABBAAAAAAAA"
+        ],
+        "refused": 96,
+        "rssMiB": {
+          "controller": [
+            26.375
+          ],
+          "node": [
+            8.5
+          ],
+          "scheduler": [
+            7.125
+          ]
+        },
+        "runMs": {
+          "p50": 1436,
+          "p95": 3607,
+          "p99": 3624
+        },
+        "runs": 1,
+        "successes": 32,
+        "tenants": {
+          "alpha": {
+            "endMs": {
+              "p50": 47325,
+              "p95": 77709,
+              "p99": 77709
+            },
+            "meanCpuSeconds": 1.7191,
+            "measuredCpuJobs": 16,
+            "runMs": {
+              "p50": 3425,
+              "p95": 3624,
+              "p99": 3624
+            },
+            "successes": 16,
+            "waitMs": {
+              "p50": 43906,
+              "p95": 74347,
+              "p99": 74347
+            }
+          },
+          "beta": {
+            "endMs": {
+              "p50": 25144,
+              "p95": 49753,
+              "p99": 49753
+            },
+            "meanCpuSeconds": 0.628,
+            "measuredCpuJobs": 16,
+            "runMs": {
+              "p50": 1274,
+              "p95": 1436,
+              "p99": 1436
+            },
+            "successes": 16,
+            "waitMs": {
+              "p50": 23827,
+              "p95": 48460,
+              "p99": 48460
+            }
+          }
+        },
+        "throughput": 0.4131,
+        "waitMs": {
+          "p50": 31420,
+          "p95": 70882,
+          "p99": 74347
+        },
+        "wallMs": 77465
+      },
+      "runc/load": {
+        "admission": {
+          "batchMs": [
+            290
+          ],
+          "connectMs": [
+            185
+          ],
+          "p95us": [
+            277000
+          ],
+          "p99us": [
+            277274
+          ]
+        },
+        "clients": 128,
+        "endMs": {
+          "p50": 8172,
+          "p95": 16274,
+          "p99": 16324
+        },
+        "files": [
+          "batch-runc.jsonl"
+        ],
+        "meanComputerPeakMiB": 31.93,
+        "meanCpuSeconds": 0.7791,
+        "measuredCpuJobs": 32,
+        "nodeHoursPer1000": 0.14043,
+        "orders": [
+          "ABABABABBABABABABABABAABBABABABA"
+        ],
+        "refused": 96,
+        "rssMiB": {
+          "controller": [
+            26.625
+          ],
+          "node": [
+            8.125
+          ],
+          "scheduler": [
+            7.0
+          ]
+        },
+        "runMs": {
+          "p50": 2107,
+          "p95": 2370,
+          "p99": 2372
+        },
+        "runs": 1,
+        "successes": 32,
+        "tenants": {
+          "alpha": {
+            "endMs": {
+              "p50": 8172,
+              "p95": 16324,
+              "p99": 16324
+            },
+            "meanCpuSeconds": 0.7766,
+            "measuredCpuJobs": 16,
+            "runMs": {
+              "p50": 2109,
+              "p95": 2372,
+              "p99": 2372
+            },
+            "successes": 16,
+            "waitMs": {
+              "p50": 5828,
+              "p95": 14913,
+              "p99": 14913
+            }
+          },
+          "beta": {
+            "endMs": {
+              "p50": 7894,
+              "p95": 16082,
+              "p99": 16082
+            },
+            "meanCpuSeconds": 0.7816,
+            "measuredCpuJobs": 16,
+            "runMs": {
+              "p50": 2074,
+              "p95": 2370,
+              "p99": 2370
+            },
+            "successes": 16,
+            "waitMs": {
+              "p50": 5524,
+              "p95": 14647,
+              "p99": 14647
+            }
+          }
+        },
+        "throughput": 1.978,
+        "waitMs": {
+          "p50": 5828,
+          "p95": 14761,
+          "p99": 14913
+        },
+        "wallMs": 16178
+      },
+      "systrap/load": {
+        "admission": {
+          "batchMs": [
+            309
+          ],
+          "connectMs": [
+            429
+          ],
+          "p95us": [
+            282079
+          ],
+          "p99us": [
+            282612
+          ]
+        },
+        "clients": 128,
+        "endMs": {
+          "p50": 15825,
+          "p95": 30991,
+          "p99": 31279
+        },
+        "files": [
+          "batch-systrap.jsonl"
+        ],
+        "meanComputerPeakMiB": 49.47,
+        "meanCpuSeconds": 1.5819,
+        "measuredCpuJobs": 32,
+        "nodeHoursPer1000": 0.27153,
+        "orders": [
+          "BABABBAABBAABAABBAABBAABBAABBAAB"
+        ],
+        "refused": 96,
+        "rssMiB": {
+          "controller": [
+            26.625
+          ],
+          "node": [
+            8.5
+          ],
+          "scheduler": [
+            7.25
+          ]
+        },
+        "runMs": {
+          "p50": 3780,
+          "p95": 4226,
+          "p99": 4227
+        },
+        "runs": 1,
+        "successes": 32,
+        "tenants": {
+          "alpha": {
+            "endMs": {
+              "p50": 15777,
+              "p95": 30991,
+              "p99": 30991
+            },
+            "meanCpuSeconds": 1.5976,
+            "measuredCpuJobs": 16,
+            "runMs": {
+              "p50": 3745,
+              "p95": 4227,
+              "p99": 4227
+            },
+            "successes": 16,
+            "waitMs": {
+              "p50": 12057,
+              "p95": 27526,
+              "p99": 27526
+            }
+          },
+          "beta": {
+            "endMs": {
+              "p50": 15825,
+              "p95": 31279,
+              "p99": 31279
+            },
+            "meanCpuSeconds": 1.5661,
+            "measuredCpuJobs": 16,
+            "runMs": {
+              "p50": 3788,
+              "p95": 4171,
+              "p99": 4171
+            },
+            "successes": 16,
+            "waitMs": {
+              "p50": 12188,
+              "p95": 27494,
+              "p99": 27494
+            }
+          }
+        },
+        "throughput": 1.023,
+        "waitMs": {
+          "p50": 12188,
+          "p95": 27494,
+          "p99": 27526
+        },
+        "wallMs": 31280
+      }
+    },
+    "lifecycle": [
+      "batch-lifecycle.jsonl"
+    ],
+    "readyMs": {
+      "runc": [
+        667
+      ],
+      "systrap": [
+        1452
+      ]
+    }
+  },
+  "verified": true,
+  "viewer": {
+    "bundle": {
+      "bytes": 188824,
+      "medianFirstFrameMs": 6876.5,
+      "medianLoadMs": 458.5,
+      "medianReconnectMs": 5229.0,
+      "requests": 1
+    },
+    "modules": {
+      "bytes": 577247,
+      "medianFirstFrameMs": 11972.5,
+      "medianLoadMs": 4952.5,
+      "medianReconnectMs": 5481.5,
+      "requests": 52
+    }
+  }
+}

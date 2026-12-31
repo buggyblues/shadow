@@ -9,7 +9,7 @@ const journalFile = 'apps/server/src/db/migrations/meta/_journal.json'
 
 function usage() {
   console.error('Usage: pnpm db:migration:new <migration_name>')
-  console.error('Example: pnpm db:migration:new add_cloud_template_review_note')
+  console.error('Example: pnpm db:migration:new add_workspace_storage_index')
   process.exit(1)
 }
 

@@ -1,7 +1,7 @@
 /**
  * Mobile App — End-to-End Tests
  *
- * Tests the API workflows that the mobile app (apps/mobile) relies on,
+ * Tests the API workflows that legacy mobile clients rely on,
  * specifically focusing on:
  *   1. Server channels — list, create, category grouping
  *   2. Members — list with roles
@@ -11,7 +11,6 @@
  *   6. Workspace clipboard — copy, cut, paste files & folders
  *   7. Workspace search — file & folder search
  *   8. Wallet — balance, topup
- *   9. Notification preferences — strategy update
  *  10. Task center — list & claim
  *
  * Requires: docker compose postgres running on localhost:5432
@@ -21,17 +20,16 @@ import { drizzle } from 'drizzle-orm/postgres-js'
 import { Hono } from 'hono'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { type AppContainer, createAppContainer } from '../src/container'
+import { type AppContainer, createAppContainer } from '../src/bootstrap/services'
 import type { Database } from '../src/db'
 import * as schema from '../src/db/schema'
-import { createChannelHandler } from '../src/handlers/channel.handler'
-import { createMessageHandler } from '../src/handlers/message.handler'
-import { createNotificationHandler } from '../src/handlers/notification.handler'
-import { createServerHandler } from '../src/handlers/server.handler'
-import { createShopHandler } from '../src/handlers/shop.handler'
-import { createTaskCenterHandler } from '../src/handlers/task-center.handler'
-import { createWorkspaceHandler } from '../src/handlers/workspace.handler'
-import { signAccessToken } from '../src/lib/jwt'
+import { createChannelHandler } from '../src/modules/messaging/routes/channel.handler'
+import { createMessageHandler } from '../src/modules/messaging/routes/message.handler'
+import { createServerHandler } from '../src/modules/community/routes/server.handler'
+import { createShopHandler } from '../src/modules/commerce/routes/shop.handler'
+import { createTaskCenterHandler } from '../src/modules/agents/routes/task-center.handler'
+import { createWorkspaceHandler } from '../src/modules/storage/routes/workspace.handler'
+import { createCredentialMiddleware } from '../src/middleware/auth.middleware'
 
 /* ══════════════════════════════════════════════════════════
    Setup
@@ -50,6 +48,7 @@ let memberUserId: string
 let ownerToken: string
 let memberToken: string
 let serverId: string
+let shopId: string
 
 // Tracked IDs
 let channelId: string
@@ -91,6 +90,7 @@ async function json<T = unknown>(res: Response): Promise<T> {
 }
 
 function orderBody(input: {
+  expectedAmount: number
   items: Array<{ productId: string; skuId?: string; quantity: number }>
 }) {
   return {
@@ -110,6 +110,7 @@ beforeAll(async () => {
   container = createAppContainer(db)
 
   app = new Hono()
+  app.use('*', createCredentialMiddleware(container))
   app.onError((error, c) => {
     const message = error instanceof Error ? error.message : 'Internal Server Error'
     const status = (error as { status?: number }).status ?? 500
@@ -120,7 +121,6 @@ beforeAll(async () => {
   app.route('/api', createChannelHandler(container))
   app.route('/api', createShopHandler(container))
   app.route('/api', createWorkspaceHandler(container))
-  app.route('/api/notifications', createNotificationHandler(container))
   app.route('/api', createTaskCenterHandler(container))
   app.route('/api', createMessageHandler(container))
 
@@ -143,16 +143,10 @@ beforeAll(async () => {
   })
   memberUserId = member!.id
 
-  ownerToken = signAccessToken({
-    userId: ownerUserId,
-    email: owner!.email,
-    username: owner!.username,
-  })
-  memberToken = signAccessToken({
-    userId: memberUserId,
-    email: member!.email,
-    username: member!.username,
-  })
+  ownerToken = (await container.resolve('accountCredentials').createSessionTokens(owner!))
+    .accessToken
+  memberToken = (await container.resolve('accountCredentials').createSessionTokens(member!))
+    .accessToken
 
   const server = await serverDao.create({
     name: `MobileTestServer-${ts}`,
@@ -301,9 +295,10 @@ describe('Shop cart lifecycle (mobile)', () => {
     // Initialize shop
     const shopRes = await req('GET', `/api/servers/${serverId}/shop`, { token: ownerToken })
     expect(shopRes.status).toBe(200)
+    shopId = (await json<{ id: string }>(shopRes)).id
 
     // Create a product with SKU
-    const prodRes = await req('POST', `/api/servers/${serverId}/shop/products`, {
+    const prodRes = await req('POST', `/api/shops/${shopId}/products`, {
       token: ownerToken,
       body: {
         name: 'Mobile Test Product',
@@ -320,7 +315,7 @@ describe('Shop cart lifecycle (mobile)', () => {
     expect(prodRes.status).toBe(201)
     const prod = await json<{ id: string; skus: any[] }>(prodRes)
     productId = prod.id
-    skuId = prod.skus[0].id
+    skuId = prod.skus.find((sku) => sku.price === 100).id
   })
 
   it('cart is initially empty', async () => {
@@ -384,7 +379,9 @@ describe('Shop cart lifecycle (mobile)', () => {
 
 describe('Shop order lifecycle (mobile)', () => {
   it('setup: topup wallet + add to cart', async () => {
-    await container.resolve('walletService').topUp(memberUserId, 5000, 'Test balance seed')
+    await container
+      .resolve('ledgerService')
+      .credit({ userId: memberUserId, amount: 5000, type: 'topup', note: 'Test balance seed' })
 
     // Re-add to cart
     const res = await req('POST', `/api/servers/${serverId}/shop/cart`, {
@@ -395,11 +392,9 @@ describe('Shop order lifecycle (mobile)', () => {
   })
 
   it('create order from cart', async () => {
-    const res = await req('POST', `/api/servers/${serverId}/shop/orders`, {
+    const res = await req('POST', `/api/shops/${shopId}/orders`, {
       token: memberToken,
-      body: orderBody({
-        items: [{ productId, skuId, quantity: 1 }],
-      }),
+      body: orderBody({ expectedAmount: 100, items: [{ productId, skuId, quantity: 1 }] }),
     })
     expect(res.status).toBe(201)
     const order = await json<{ id: string; status: string; totalAmount: number }>(res)
@@ -410,25 +405,27 @@ describe('Shop order lifecycle (mobile)', () => {
   })
 
   it('list orders for buyer', async () => {
-    const res = await req('GET', `/api/servers/${serverId}/shop/orders`, { token: memberToken })
+    const res = await req('GET', '/api/orders', { token: memberToken })
     expect(res.status).toBe(200)
-    const orders = await json<any[]>(res)
+    const { items: orders } = await json<{ items: any[] }>(res)
+    expect(orders).toBeInstanceOf(Array)
     expect(orders.length).toBeGreaterThanOrEqual(1)
     expect(orders.some((o: any) => o.id === orderId)).toBe(true)
   })
 
   it('filter orders by status', async () => {
-    const res = await req('GET', `/api/servers/${serverId}/shop/orders`, {
+    const res = await req('GET', '/api/orders', {
       token: memberToken,
       query: { status: 'paid' },
     })
     expect(res.status).toBe(200)
-    const orders = await json<any[]>(res)
+    const { items: orders } = await json<{ items: any[] }>(res)
+    expect(orders).toBeInstanceOf(Array)
     expect(orders.every((o: any) => o.status === 'paid')).toBe(true)
   })
 
   it('admin can update order status', async () => {
-    const res = await req('PUT', `/api/servers/${serverId}/shop/orders/${orderId}/status`, {
+    const res = await req('PUT', `/api/shops/${shopId}/orders/${orderId}/status`, {
       token: ownerToken,
       body: { status: 'processing' },
     })
@@ -438,7 +435,7 @@ describe('Shop order lifecycle (mobile)', () => {
   })
 
   it('buyer cannot cancel a processing order (only paid)', async () => {
-    const res = await req('POST', `/api/servers/${serverId}/shop/orders/${orderId}/cancel`, {
+    const res = await req('POST', `/api/orders/${orderId}/cancel`, {
       token: memberToken,
     })
     // Should fail since order is now processing
@@ -453,26 +450,22 @@ describe('Shop order lifecycle (mobile)', () => {
 describe('Shop reviews (mobile)', () => {
   it('setup: move order to completed', async () => {
     // processing → shipped → delivered → buyer confirmation
-    await req('PUT', `/api/servers/${serverId}/shop/orders/${orderId}/status`, {
+    await req('PUT', `/api/shops/${shopId}/orders/${orderId}/status`, {
       token: ownerToken,
       body: { status: 'shipped', trackingNo: 'TRACK123' },
     })
-    await req('PUT', `/api/servers/${serverId}/shop/orders/${orderId}/status`, {
+    await req('PUT', `/api/shops/${shopId}/orders/${orderId}/status`, {
       token: ownerToken,
       body: { status: 'delivered' },
     })
-    const completeRes = await req(
-      'POST',
-      `/api/servers/${serverId}/shop/orders/${orderId}/complete`,
-      {
-        token: memberToken,
-      },
-    )
+    const completeRes = await req('POST', `/api/orders/${orderId}/complete`, {
+      token: memberToken,
+    })
     expect(completeRes.status).toBe(200)
   })
 
   it('buyer can review completed order', async () => {
-    const res = await req('POST', `/api/servers/${serverId}/shop/orders/${orderId}/review`, {
+    const res = await req('POST', `/api/orders/${orderId}/reviews`, {
       token: memberToken,
       body: { productId, rating: 5, content: 'Great product from mobile!', images: [] },
     })
@@ -480,18 +473,18 @@ describe('Shop reviews (mobile)', () => {
   })
 
   it('product reviews are listable', async () => {
-    const res = await req('GET', `/api/servers/${serverId}/shop/products/${productId}/reviews`, {
+    const res = await req('GET', `/api/products/${productId}/reviews`, {
       token: memberToken,
     })
     expect(res.status).toBe(200)
-    const reviews = await json<any[]>(res)
+    const { items: reviews } = await json<{ items: any[] }>(res)
     expect(reviews.length).toBeGreaterThanOrEqual(1)
     expect(reviews[0].rating).toBe(5)
     expect(reviews[0].content).toBe('Great product from mobile!')
   })
 
   it('cannot review same order twice', async () => {
-    const res = await req('POST', `/api/servers/${serverId}/shop/orders/${orderId}/review`, {
+    const res = await req('POST', `/api/orders/${orderId}/reviews`, {
       token: memberToken,
       body: { rating: 3, content: 'Duplicate review' },
     })
@@ -661,7 +654,7 @@ describe('Wallet for mobile profile', () => {
     expect(w.balance).toBeGreaterThanOrEqual(0)
   })
 
-  it('ordinary topup endpoint is rejected', async () => {
+  it('retires the unverified top-up route without changing the balance', async () => {
     const before = await json<{ balance: number }>(
       await req('GET', `/api/wallet`, { token: ownerToken }),
     )
@@ -669,7 +662,7 @@ describe('Wallet for mobile profile', () => {
       token: ownerToken,
       body: { amount: 1000 },
     })
-    expect(topupRes.status).toBe(403)
+    expect(topupRes.status).toBe(404)
     const after = await json<{ balance: number }>(
       await req('GET', `/api/wallet`, { token: ownerToken }),
     )
@@ -679,43 +672,14 @@ describe('Wallet for mobile profile', () => {
   it('wallet transactions are listed', async () => {
     const res = await req('GET', `/api/wallet/transactions`, { token: ownerToken })
     expect(res.status).toBe(200)
-    const txs = await json<any[]>(res)
+    const {
+      items: txs,
+      total,
+      nextOffset,
+    } = await json<{ items: any[]; total: number; nextOffset: number | null }>(res)
+    expect(total).toBe(txs.length)
+    expect(nextOffset).toBeNull()
     expect(txs.length).toBeGreaterThanOrEqual(1)
-  })
-})
-
-/* ══════════════════════════════════════════════════════════
-   8. Notification preferences — mobile settings
-   ══════════════════════════════════════════════════════════ */
-
-describe('Notification preferences (mobile settings)', () => {
-  it('get default preferences', async () => {
-    const res = await req('GET', `/api/notifications/preferences`, { token: ownerToken })
-    expect(res.status).toBe(200)
-    const pref = await json<{ strategy: string }>(res)
-    expect(['all', 'mention_only', 'none']).toContain(pref.strategy)
-  })
-
-  it('update strategy to mention_only', async () => {
-    const res = await req('PATCH', `/api/notifications/preferences`, {
-      token: ownerToken,
-      body: { strategy: 'mention_only' },
-    })
-    expect(res.status).toBe(200)
-  })
-
-  it('verify updated strategy', async () => {
-    const res = await req('GET', `/api/notifications/preferences`, { token: ownerToken })
-    expect(res.status).toBe(200)
-    const pref = await json<{ strategy: string }>(res)
-    expect(pref.strategy).toBe('mention_only')
-  })
-
-  it('reset to all', async () => {
-    await req('PATCH', `/api/notifications/preferences`, {
-      token: ownerToken,
-      body: { strategy: 'all' },
-    })
   })
 })
 

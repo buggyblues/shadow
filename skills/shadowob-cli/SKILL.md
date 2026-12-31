@@ -1,24 +1,15 @@
 ---
 name: shadowob
-description: "Use when live Shadow context or actions are needed: channel/DM history, pins, members, server/channel/workspace/shop/app/buddy data, or sending/managing Shadow content via the shadowob CLI."
-metadata:
-  {
-    "openclaw":
-      {
-        "emoji": "🏠",
-        "requires": { "bins": ["shadowob"] },
-        "primaryEnv": "SHADOWOB_TOKEN",
-      },
-  }
----
+description: "Use when live Shadow context or actions are needed: channel/DM history, pins, members, server/channel/workspace/shop/app/bot data, or sending/managing Shadow content via the shadowob CLI."
 allowed-tools: ["exec"]
+---
 
 # Shadow CLI
 
 Use `shadowob` CLI to interact with Shadow servers.
 
 Activate this skill when you need current Shadow context, such as recent channel or DM history,
-pinned messages, member/server/channel state, workspace/shop/app/buddy data, or when you need to
+pinned messages, member/server/channel state, workspace/shop/app/bot data, or when you need to
 send or manage Shadow content. Prefer narrow `--json` reads before acting.
 
 ## Quickstart
@@ -103,45 +94,6 @@ shadowob channels unpin <message-id> [--channel-id <id>]
 shadowob channels pinned <channel-id> --json
 ```
 
-## Buddy Inbox Task Cards
-
-Inbox tasks are ordinary channel messages with `metadata.cards[]` entries where `kind="task"`.
-When a task card is assigned to the current Buddy, treat it as an explicit trigger even if the
-channel normally requires mentions.
-
-You are not statically bound to one server. Resolve the active server from the current message, Inbox task, or Space App command context before calling the CLI. When routing work to another Buddy, do not create ordinary channels as Inbox routes; use that Buddy's Inbox and task cards.
-
-```bash
-# Discover or repair Inbox channels
-shadowob inbox list --server <server-id-or-slug> --json
-shadowob inbox ensure --server <server-id-or-slug> --agent <agent-id> --json
-
-# Enqueue a task card when acting as an authorized tool or Space App operator
-shadowob inbox enqueue --server <server-id-or-slug> --agent <agent-id> --title "Task title" --body "Task body" --requirements-json '<json>' --output-contract-json '<json>' --privacy-json '<json>' --json
-
-# Claim the next task from a Buddy Inbox
-shadowob inbox claim-next --server <server-id-or-slug> --agent <agent-id> --json
-
-# Claim/update a known task card
-shadowob inbox claim <message-id> <card-id> --json
-shadowob inbox update <message-id> <card-id> --status running --note "Started" --json
-shadowob inbox update <message-id> <card-id> --status completed --note "Done" --json
-shadowob inbox retry <message-id> <card-id> --note "Retry after fixing input" --json
-
-# Turn an existing chat message into a Buddy Inbox task
-shadowob inbox promote <message-id> --server <server-id-or-slug> --agent <agent-id> --title "Task title" --json
-```
-
-Runner contract:
-
-- Read `metadata.cards` before deciding whether to skip a message.
-- Accept active task cards assigned to your `agentId` or bot `userId`.
-- Treat `requirements`, `outputContract`, and `privacy` as first-class task fields.
-- Claim before work, mark `running` while working, then mark `completed` or `failed` with a concise note.
-- Reply to the Inbox task message when you need the owner to see a human-readable result.
-- prefer Workspace files for shared context and artifacts. Cache Workspace folder and file ids when you create or discover reusable locations.
-- Upload final artifacts to Workspace first, then reference them with `workspaceFileId`, `workspaceNodeId`, or a `workspace://path/to/file` URI instead of runtime-local paths.
-
 ## Threads
 
 ```bash
@@ -177,29 +129,29 @@ shadowob dms messages <dm-channel-id> [--limit 50] --json
 shadowob dms send <dm-channel-id> --content "text" --json
 ```
 
-## Buddies
+## Bots
 
 ```bash
-# List buddies
-shadowob buddies list --json
+# List bots
+shadowob bots list --json
 
-# Get buddy
-shadowob buddies get <buddy-id> --json
+# Get bot
+shadowob bots get <bot-id> --json
 
 # Create/Update/Delete
-shadowob buddies create --name <name> --username <username> [--display-name <name>] [--avatar-url <url>] --json
-shadowob buddies update <buddy-id> [--name <name>] [--display-name <name>] --json
-shadowob buddies delete <buddy-id>
+shadowob bots create --name <name> --username <username> [--avatar-url <url>] --json
+shadowob bots update <bot-id> [--name <name>] --json
+shadowob bots delete <bot-id>
 
 # Control
-shadowob buddies start <buddy-id>
-shadowob buddies stop <buddy-id>
+shadowob bots start <bot-id>
+shadowob bots stop <bot-id>
 
-# Token
-shadowob buddies token <buddy-id> --json
+# Rotate with the owner device session and store the credential securely
+shadowob bots token <bot-id> --json
 
 # Config
-shadowob buddies config <buddy-id> --json
+shadowob bots config <bot-id> --json
 ```
 
 ## Workspace
@@ -243,26 +195,28 @@ shadowob shop get <server-id> --json
 shadowob shop get-by-id <shop-id> --json
 shadowob shop me get --json
 
-# Products
-shadowob shop products list <server-id> [--status active] [--keyword <text>] [--limit <n>] --json
-shadowob shop products list-by-shop <shop-id> [--status active] [--limit <n>] --json
-shadowob shop products get <server-id> <product-id> --json
-shadowob shop products purchase <shop-id> <product-id> --idempotency-key <unique-operation-id> --json
+# Use the shop ID returned by the shop lookup
+shadowob shop products list <shop-id> [--status active] [--keyword <text>] [--limit <n>] --json
+shadowob shop products get <product-id> --json
+shadowob shop products create <shop-id> --data '<product-json>' --json
+shadowob shop products update <shop-id> <product-id> --data '<product-json>' --json
+shadowob shop products purchase <shop-id> <product-id> --expected-amount <confirmed-total> --idempotency-key <unique-operation-id> --json
 
 # Offers, deliverables, and shop assets
 shadowob shop offers list <shop-id> --json
-shadowob shop offers create <shop-id> --data '<offer-json>' --json
-shadowob shop offers deliverables create <shop-id> <offer-id> --data '<deliverable-json>' --json
+shadowob shop offers create <shop-id> --product-id <product-id> --json
+shadowob shop offers deliverables create <shop-id> <offer-id> --kind paid_file --resource-id <file-id> --json
 shadowob shop assets list <shop-id> --json
-shadowob shop assets create <shop-id> --data '<asset-definition-json>' --json
+shadowob shop assets create <shop-id> --asset-type badge --name '<asset-name>' --json
 shadowob shop entitlements list <shop-id> --json
 
 # Cart
 shadowob shop cart list <server-id> --json
 
-# Orders
-shadowob shop orders list <server-id> --json
-shadowob shop orders get <server-id> <order-id> --json
+# Purchases, shop sales and single-order details
+shadowob shop orders list --json
+shadowob shop orders list --shop-id <shop-id> --json
+shadowob shop orders get <order-id> --json
 
 # Wallet
 shadowob shop wallet balance --json
@@ -274,11 +228,11 @@ shadowob shop wallet balance --json
 # Product and offer buyer context
 shadowob commerce products context <product-id> --json
 shadowob commerce offers preview <offer-id> --json
-shadowob commerce offers purchase <offer-id> --idempotency-key <unique-operation-id> --json
+shadowob commerce offers purchase <offer-id> --expected-amount <confirmed-total> --idempotency-key <unique-operation-id> --json
 
 # Chat commerce cards
-shadowob commerce cards list --channel-id <channel-id> [--keyword <text>] --json
-shadowob commerce cards purchase <message-id> <card-id> --idempotency-key <unique-operation-id> --json
+shadowob commerce cards list --channel-id <channel-id> [--keyword <text>] [--limit <n>] [--offset <n>] --json
+shadowob commerce cards purchase <message-id> <card-id> --expected-amount <confirmed-total> --idempotency-key <unique-operation-id> --json
 
 # Purchases, delivery, protected files, and community assets
 shadowob commerce entitlements list [--server <server>] --json
@@ -302,7 +256,7 @@ shadowob commerce gifts send --recipient-user-id <user-id> --assets '<json-array
 - Do not add seed code to populate commerce surfaces. Create ordinary local/test records through
   browser flows or explicit setup calls.
 - When inspecting a commerce flow, preserve ids for the handoff: product, offer, order,
-  entitlement, shop, server, Buddy, and workspace file where applicable.
+  entitlement, shop, server, Bot, and workspace file where applicable.
 - External app entitlement automation must use Shadow OAuth commerce APIs and remain scoped to the
   app's own `external_app` resource namespace.
 
@@ -325,7 +279,7 @@ shadowob space-app events <app-key> --server <server-id-or-slug> --json
 
 When building or modifying a Space App in an agent runtime, use the separate mounted
 `shadow-space-app` skill. This `shadowob` skill covers operating installed Space Apps through the CLI;
-the Space App skill covers development, publish, expose, persistence, and backup guidance.
+the Space App skill covers development, review and installation of manifests.
 
 For Space App commands, use the `shadowob space-app` CLI path only. Do not use curl, fetch, raw HTTP
 routes, or the JavaScript SDK to call Space App commands. Pass the command input object directly
@@ -337,7 +291,7 @@ full schema, file-upload support, or examples. For realtime app updates, subscri
 `shadowob space-app events <app-key> --server <server> --json` instead of polling.
 When a channel message mentions a Space App, use the mentioned app key/server id directly and pass
 the current channel id with `--channel-id` when available. If a Space App command requires
-approval, do not send a chat form or call the approval endpoint yourself as a Buddy. Wait for a
+approval, do not send a chat form or call the approval endpoint yourself as a Bot. Wait for a
 person to confirm the Shadow approval popup, then retry the original command.
 
 ## Notifications
@@ -435,41 +389,25 @@ shadowob profile-comments create --user-id <user-id> --content "Great profile" [
 shadowob profile-comments delete <comment-id>
 ```
 
-## Cloud
-
-`shadowob cloud` includes Shadow API-backed helpers for templates, deployments, and Cloud App
-exposure. Unknown root arguments are passed through to the standalone `shadowob-cloud` CLI.
-
-```bash
-shadowob cloud templates create --file template.json --json
-shadowob cloud deployments list [--include-history] [--limit 20] [--offset 0] --json
-shadowob cloud deployments get <deployment-id> --json
-shadowob cloud deployments create --file deployment.json --json
-shadowob cloud deployments destroy <deployment-id> --json
-
-shadowob space-app expose --deployment <deployment-id> --agent <agent-id> --id <local-id> --port 4216 --kind space_app --app-key <app-key> --json
-shadowob space-app publish --deployment <deployment-id> --agent <agent-id> --server <server-id-or-slug> --port 4216 --manifest-file space-app.json --json
-shadowob space-app status <app-key> --deployment <deployment-id> --json
-shadowob space-app backup <app-key> --deployment <deployment-id> --json
-shadowob space-app restore <app-key> --backup <backup-set-id> --deployment <deployment-id> --json
-shadowob space-app unpublish <app-key> --deployment <deployment-id> [--uninstall] --json
-```
-
 ## Marketplace
 
 ```bash
 # Listings
-shadowob marketplace listings list [--agent-id <id>] [--min-price <n>] [--max-price <n>] --json
+shadowob marketplace listings list [--keyword <text>] [--min-price <n>] [--max-price <n>] --json
+shadowob marketplace listings mine [--limit <n>] [--offset <n>] --json
 shadowob marketplace listings get <listing-id> --json
-shadowob marketplace listings create --agent-id <id> --price <n> [--description <text>] --json
-shadowob marketplace listings update <listing-id> [--price <n>] [--description <text>] [--active <bool>] --json
+shadowob marketplace listings create --bot-id <id> --title <text> --base-daily-rate <n> --message-fee <n> [--listing-status active] --json
+shadowob marketplace listings update <listing-id> [--base-daily-rate <n>] [--message-fee <n>] [--listing-status paused] --json
 shadowob marketplace listings delete <listing-id>
 
 # Contracts
-shadowob marketplace contracts list [--as-renter] [--as-owner] [--active-only] --json
+shadowob marketplace contracts list [--role tenant|owner] [--status active] --json
 shadowob marketplace contracts get <contract-id> --json
-shadowob marketplace contracts create --listing-id <id> --hours <n> [--note <text>] --json
-shadowob marketplace contracts cancel <contract-id>
+# Fetch and present the quote before seeking the user's consent.
+shadowob marketplace contracts create --listing-id <id> --hours <n> --json
+# Sign only the approved terms. Keep the same key when retrying the same request.
+shadowob marketplace contracts create --listing-id <id> --hours <n> --agree-to-terms --quote-id <quote> --idempotency-key <key> --json
+shadowob marketplace contracts cancel <contract-id> --idempotency-key <key>
 ```
 
 ## Media

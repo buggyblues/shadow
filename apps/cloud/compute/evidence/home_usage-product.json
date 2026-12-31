@@ -1,0 +1,14 @@
+{
+    "runtime": "runc",
+    "logicalBytes": 411041792,
+    "allocatedBytes": 8396800,
+    "freshMs": 8342,
+    "removedBytes": 8388608,
+    "permissionMarkedPartial": true,
+    "hardLinkCountedOnce": true,
+    "externalLinkNotFollowed": true,
+    "fifoDidNotBlock": true,
+    "staleHidden": true,
+    "quotaNotAdvertised": true,
+    "noPrivateNames": true
+}

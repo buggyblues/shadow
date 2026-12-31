@@ -16,11 +16,8 @@
 - [ ] Server (`apps/server`)
 - [ ] Web (`apps/web`)
 - [ ] Admin (`apps/admin`)
-- [ ] Desktop (`apps/desktop`)
-- [ ] Mobile (`apps/mobile`)
 - [ ] SDK (`packages/sdk`, `packages/sdk-python`)
 - [ ] Shared (`packages/shared`)
-- [ ] OpenClaw (`packages/openclaw-shadowob`)
 - [ ] CI / Workflows
 
 ## Checklist

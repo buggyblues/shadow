@@ -32,7 +32,7 @@ describe('S01/C02 cart checkout error toast', () => {
           },
         ])
       }
-      if (String(path).includes('/shop/orders') && options?.method === 'POST') {
+      if (String(path).includes('/api/shops/s1/orders') && options?.method === 'POST') {
         return Promise.reject(new Error('余额不足(400)'))
       }
       return Promise.resolve({})

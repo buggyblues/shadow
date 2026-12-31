@@ -5,7 +5,6 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fetchApi } from '../lib/api'
 import { showToast } from '../lib/toast'
-import { OsBackground } from './os-experiment/shell'
 
 type CreatedSpace = {
   id: string
@@ -32,9 +31,8 @@ export function CreateSpacePage() {
     onSuccess: async (space) => {
       await queryClient.invalidateQueries({ queryKey: ['servers'] })
       navigate({
-        to: '/spaces/$serverIdOrSlug',
-        params: { serverIdOrSlug: spaceRouteKey(space) },
-        search: { tour: 'space-setup' },
+        to: '/servers/$serverSlug',
+        params: { serverSlug: spaceRouteKey(space) },
         replace: true,
       })
     },
@@ -47,7 +45,6 @@ export function CreateSpacePage() {
 
   return (
     <div className="relative h-full min-h-0 w-full overflow-hidden bg-[#071018] text-white">
-      <OsBackground />
       <main className="relative z-10 grid h-full place-items-center px-5 py-12">
         <form
           className="w-full max-w-xl"
@@ -60,25 +57,25 @@ export function CreateSpacePage() {
           <GlassPanel className="overflow-hidden rounded-[30px] border border-white/12 bg-black/28 p-6 shadow-[0_28px_90px_rgba(0,0,0,0.34)] backdrop-blur-2xl sm:p-8">
             <div className="text-center">
               <p className="text-xs font-black uppercase tracking-[0.32em] text-white/48">
-                {t('os.createSpaceEyebrow')}
+                {t('spaceNavigation.createSpaceEyebrow')}
               </p>
               <h1 className="mt-4 text-3xl font-black leading-tight text-white sm:text-4xl">
-                {t('os.createSpaceTitle')}
+                {t('spaceNavigation.createSpaceTitle')}
               </h1>
               <p className="mx-auto mt-4 max-w-md text-sm font-semibold leading-7 text-white/62">
-                {t('os.createSpaceSubtitle')}
+                {t('spaceNavigation.createSpaceSubtitle')}
               </p>
             </div>
 
             <div className="mt-8 space-y-5">
               <label className="block">
                 <span className="mb-2 block text-sm font-black text-white/78">
-                  {t('os.createSpaceNameLabel')}
+                  {t('spaceNavigation.createSpaceNameLabel')}
                 </span>
                 <Input
                   value={name}
                   onChange={(event) => setName(event.currentTarget.value)}
-                  placeholder={t('os.createSpaceNamePlaceholder')}
+                  placeholder={t('spaceNavigation.createSpaceNamePlaceholder')}
                   className="h-12 w-full rounded-2xl border-white/12 bg-white/10 px-4 text-base font-bold text-white placeholder:text-white/34"
                   autoFocus
                 />
@@ -104,7 +101,7 @@ export function CreateSpacePage() {
                 className="justify-center px-5 font-black"
                 onClick={() => navigate({ to: '/discover/browse' })}
               >
-                {t('os.createSpaceBack')}
+                {t('spaceNavigation.createSpaceBack')}
               </Button>
               <Button
                 type="submit"
@@ -113,7 +110,11 @@ export function CreateSpacePage() {
                 disabled={!trimmedName || createSpace.isPending}
                 loading={createSpace.isPending}
               >
-                {t(createSpace.isPending ? 'os.createSpaceCreating' : 'os.createSpaceSubmit')}
+                {t(
+                  createSpace.isPending
+                    ? 'spaceNavigation.createSpaceCreating'
+                    : 'spaceNavigation.createSpaceSubmit',
+                )}
               </Button>
             </div>
           </GlassPanel>

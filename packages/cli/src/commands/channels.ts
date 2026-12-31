@@ -283,7 +283,7 @@ export function createChannelsCommand(): Command {
       ) => {
         try {
           const client = await getClient(options.profile)
-          await client.pinMessage(messageId, options.channelId)
+          await client.pinMessage(options.channelId, messageId)
           const outputOpts: OutputOptions = { json: options.json }
           outputSuccess('Message pinned', outputOpts)
         } catch (error) {
@@ -310,7 +310,7 @@ export function createChannelsCommand(): Command {
       ) => {
         try {
           const client = await getClient(options.profile)
-          await client.unpinMessage(messageId, options.channelId)
+          await client.unpinMessage(options.channelId, messageId)
           const outputOpts: OutputOptions = { json: options.json }
           outputSuccess('Message unpinned', outputOpts)
         } catch (error) {
@@ -326,19 +326,31 @@ export function createChannelsCommand(): Command {
   channels
     .command('pinned')
     .description('List pinned messages in a channel')
+    .option('--offset <offset>', 'Start at this result offset', '0')
+    .option('--limit <limit>', 'Page size (1-100)', '30')
     .argument('<channel-id>', 'Channel ID')
     .option('--profile <name>', 'Profile to use')
     .option('--json', 'Output as JSON')
-    .action(async (channelId: string, options: { profile?: string; json?: boolean }) => {
-      try {
-        const client = await getClient(options.profile)
-        const messages = await client.getPinnedMessages(channelId)
-        output(messages, { json: options.json })
-      } catch (error) {
-        outputError(error instanceof Error ? error.message : String(error), { json: options.json })
-        process.exit(1)
-      }
-    })
+    .action(
+      async (
+        channelId: string,
+        options: { offset: string; limit: string; profile?: string; json?: boolean },
+      ) => {
+        try {
+          const client = await getClient(options.profile)
+          const messages = await client.getPinnedMessages(channelId, {
+            offset: Number(options.offset),
+            limit: Number(options.limit),
+          })
+          output(messages, { json: options.json })
+        } catch (error) {
+          outputError(error instanceof Error ? error.message : String(error), {
+            json: options.json,
+          })
+          process.exit(1)
+        }
+      },
+    )
 
   return channels
 }

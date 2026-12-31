@@ -39,6 +39,27 @@ describe('ShadowClient', () => {
     })
   })
 
+  it('exposes managed computers, project agents and IM without the retired clients', () => {
+    expect(client.getComputerControl).toBeTypeOf('function')
+    expect(client.listHostings).toBeTypeOf('function')
+    expect(client.listApplicationGrants).toBeTypeOf('function')
+    expect(client.sendProjectTurn).toBeTypeOf('function')
+    expect(client.sendMessage).toBeTypeOf('function')
+    expect(client.getTaskCenter).toBeTypeOf('function')
+    for (const method of [
+      'listComputers',
+      'listConnectorComputers',
+      'listCloudComputers',
+      'listCloudTemplates',
+      'listCloudDeployments',
+      'reconcileCloudRuntimeExposures',
+      'listBotInboxes',
+      'claimTaskCard',
+    ]) {
+      expect(client).not.toHaveProperty(method)
+    }
+  })
+
   describe('request error handling', () => {
     beforeEach(() => {
       globalThis.fetch = vi.fn() as typeof fetch
@@ -108,136 +129,6 @@ describe('ShadowClient', () => {
       globalThis.fetch = mockFetch as typeof fetch
 
       await expect(client.getMe()).rejects.toThrow('failed (500)')
-    })
-  })
-
-  describe('connector computers', () => {
-    beforeEach(() => {
-      globalThis.fetch = vi.fn() as typeof fetch
-    })
-
-    afterEach(() => {
-      restoreStubbedGlobals()
-    })
-
-    it('calls connector computer endpoints', async () => {
-      const mockFetch = vi.fn().mockImplementation(
-        async () =>
-          new Response(JSON.stringify({ computers: [], command: 'npx', agent: { id: 'a1' } }), {
-            status: 200,
-            headers: { 'content-type': 'application/json' },
-          }),
-      )
-      globalThis.fetch = mockFetch as typeof fetch
-
-      await client.listConnectorComputers()
-      await client.createConnectorBootstrap({
-        serverUrl: 'https://shadowob.com',
-        name: 'Laptop',
-        deviceFingerprint: 'device-shared-1',
-      })
-      await client.createAgentOnConnectorComputer('pc-1', {
-        runtimeId: 'codex',
-        serverUrl: 'https://shadowob.com',
-        name: 'Alice',
-        username: 'alice',
-      })
-      await client.configureAgentOnConnectorComputer('pc-1', 'agent-1', {
-        runtimeId: 'claude-code',
-        serverUrl: 'https://shadowob.com',
-        workDir: '/workspace/project',
-      })
-
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        1,
-        'https://api.example.com/api/connector/computers',
-        expect.objectContaining({
-          headers: expect.objectContaining({
-            Authorization: 'Bearer test-token-123',
-          }),
-        }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        2,
-        'https://api.example.com/api/connector/computers/bootstrap',
-        expect.objectContaining({
-          method: 'POST',
-          body: JSON.stringify({
-            serverUrl: 'https://shadowob.com',
-            name: 'Laptop',
-            deviceFingerprint: 'device-shared-1',
-          }),
-        }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        3,
-        'https://api.example.com/api/connector/computers/pc-1/buddies',
-        expect.objectContaining({
-          method: 'POST',
-          body: JSON.stringify({
-            runtimeId: 'codex',
-            serverUrl: 'https://shadowob.com',
-            name: 'Alice',
-            username: 'alice',
-          }),
-        }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        4,
-        'https://api.example.com/api/connector/computers/pc-1/buddies/agent-1/configure',
-        expect.objectContaining({
-          method: 'POST',
-          body: JSON.stringify({
-            runtimeId: 'claude-code',
-            serverUrl: 'https://shadowob.com',
-            workDir: '/workspace/project',
-          }),
-        }),
-      )
-    })
-  })
-
-  describe('unified computers', () => {
-    beforeEach(() => {
-      globalThis.fetch = vi.fn().mockImplementation(
-        async () =>
-          new Response(JSON.stringify({ computers: [], computer: {}, ok: true }), {
-            status: 200,
-            headers: { 'content-type': 'application/json' },
-          }),
-      ) as typeof fetch
-    })
-
-    afterEach(() => {
-      restoreStubbedGlobals()
-    })
-
-    it('calls list, detail, rename, and remove routes with namespaced ids', async () => {
-      await client.listComputers('local')
-      await client.getComputer('local:computer-1')
-      await client.updateComputer('local:computer-1', { name: 'Studio Mac' })
-      await client.removeComputer('local:computer-1')
-
-      expect(globalThis.fetch).toHaveBeenNthCalledWith(
-        1,
-        'https://api.example.com/api/computers?kind=local',
-        expect.any(Object),
-      )
-      expect(globalThis.fetch).toHaveBeenNthCalledWith(
-        2,
-        'https://api.example.com/api/computers/local%3Acomputer-1',
-        expect.any(Object),
-      )
-      expect(globalThis.fetch).toHaveBeenNthCalledWith(
-        3,
-        'https://api.example.com/api/computers/local%3Acomputer-1',
-        expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ name: 'Studio Mac' }) }),
-      )
-      expect(globalThis.fetch).toHaveBeenNthCalledWith(
-        4,
-        'https://api.example.com/api/computers/local%3Acomputer-1',
-        expect.objectContaining({ method: 'DELETE' }),
-      )
     })
   })
 
@@ -674,38 +565,6 @@ describe('ShadowClient', () => {
         JSON.stringify({ clientId: 'sdk' }),
       ])
     })
-
-    it('updates voice policy for a Buddy', async () => {
-      const mockFetch = vi.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            agentId: 'agent-1',
-            channelId: 'channel-1',
-            autoJoin: true,
-          }),
-          { status: 200, headers: { 'content-type': 'application/json' } },
-        ),
-      )
-      globalThis.fetch = mockFetch as typeof fetch
-
-      await client.updateVoicePolicy('channel-1', {
-        agentId: 'agent-1',
-        autoJoin: true,
-        consumeScreenShare: true,
-      })
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://api.example.com/api/channels/channel-1/voice-policy',
-        expect.objectContaining({
-          method: 'PUT',
-          body: JSON.stringify({
-            agentId: 'agent-1',
-            autoJoin: true,
-            consumeScreenShare: true,
-          }),
-        }),
-      )
-    })
   })
 
   describe('auth methods', () => {
@@ -827,7 +686,7 @@ describe('ShadowClient', () => {
       )
     })
 
-    it('should call membership and play launch endpoints', async () => {
+    it('should call membership endpoints', async () => {
       const mockFetch = vi.fn().mockResolvedValue({
         ok: true,
         json: () => Promise.resolve({ status: 'visitor', capabilities: [] }),
@@ -836,12 +695,6 @@ describe('ShadowClient', () => {
 
       await client.getMembership()
       await client.redeemInviteCode('ABCD1234')
-      await client.launchPlay({
-        playId: 'daily-brief',
-        launchSessionId: 'launch-session-1',
-        inviteCode: 'ABCD1234',
-      })
-      await client.getPlayCatalog()
 
       expect(mockFetch).toHaveBeenCalledWith(
         'https://api.example.com/api/membership/me',
@@ -853,21 +706,6 @@ describe('ShadowClient', () => {
           method: 'POST',
           body: JSON.stringify({ code: 'ABCD1234' }),
         }),
-      )
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://api.example.com/api/play/launch',
-        expect.objectContaining({
-          method: 'POST',
-          body: JSON.stringify({
-            playId: 'daily-brief',
-            launchSessionId: 'launch-session-1',
-            inviteCode: 'ABCD1234',
-          }),
-        }),
-      )
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://api.example.com/api/play/catalog',
-        expect.any(Object),
       )
     })
   })
@@ -881,14 +719,16 @@ describe('ShadowClient', () => {
       restoreStubbedGlobals()
     })
 
-    it('should call listServers with GET', async () => {
+    it('returns the server and its membership exactly once', async () => {
+      const server = { id: 'one', name: 'Paired' }
+      const member = { id: 'two', serverId: 'one', role: 'owner' }
       const mockFetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve([]),
+        json: () => Promise.resolve([{ server, member }]),
       })
       globalThis.fetch = mockFetch as typeof fetch
 
-      await client.listServers()
+      expect(await client.listServers()).toEqual([{ server, member }])
 
       expect(mockFetch).toHaveBeenCalledWith(
         'https://api.example.com/api/servers',
@@ -906,15 +746,6 @@ describe('ShadowClient', () => {
             builtinKey: 'workspace',
             title: 'Workspace',
             x: 24,
-            y: 56,
-          },
-          {
-            id: 'buddy-inbox:550e8400-e29b-41d4-a716-446655440001',
-            kind: 'buddy-inbox' as const,
-            agentId: '550e8400-e29b-41d4-a716-446655440001',
-            channelId: '550e8400-e29b-41d4-a716-446655440002',
-            title: 'Planner Buddy',
-            x: 128,
             y: 56,
           },
         ],
@@ -939,9 +770,8 @@ describe('ShadowClient', () => {
             widthCells: 10,
             heightCells: 4,
             rotation: -3,
-            defaultAgentId: '550e8400-e29b-41d4-a716-446655440001',
-            inboxViewMode: 'chat' as const,
-            placeholder: 'Ask Buddy anything',
+            defaultBotId: '550e8400-e29b-41d4-a716-446655440001',
+            placeholder: 'Ask Bot anything',
             completionItems: ['Summarize today', 'Draft a reply'],
           },
           {
@@ -1120,7 +950,7 @@ describe('ShadowClient', () => {
           collaboration: {
             id: 'collab-1',
             rootMessageId: 'root-1',
-            buddyId: 'buddy-1',
+            botId: 'bot-1',
             turn: 1,
           },
         },
@@ -1136,7 +966,7 @@ describe('ShadowClient', () => {
               collaboration: {
                 id: 'collab-1',
                 rootMessageId: 'root-1',
-                buddyId: 'buddy-1',
+                botId: 'bot-1',
                 turn: 1,
               },
             },
@@ -1254,129 +1084,31 @@ describe('ShadowClient', () => {
       restoreStubbedGlobals()
     })
 
-    it('should call listPolicies via the agent policies endpoint and filter by server', async () => {
-      const mockFetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: () =>
-          Promise.resolve([
-            {
-              id: 'p1',
-              serverId: 'srv-1',
-              channelId: 'ch-1',
-              mentionOnly: false,
-              reply: true,
-              config: {},
-            },
-            {
-              id: 'p2',
-              serverId: 'srv-2',
-              channelId: 'ch-2',
-              mentionOnly: true,
-              reply: true,
-              config: {},
-            },
-          ]),
-      })
-      globalThis.fetch = mockFetch as typeof fetch
-
-      const policies = await client.listPolicies('agent-1', 'srv-1')
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://api.example.com/api/agents/agent-1/policies',
-        expect.any(Object),
-      )
-      expect(policies).toEqual([
-        {
-          id: 'p1',
-          serverId: 'srv-1',
-          channelId: 'ch-1',
-          mentionOnly: false,
-          reply: true,
-          config: {},
-        },
-      ])
-    })
-
-    it('should call upsertPolicy via the batch agent policies endpoint', async () => {
-      const mockFetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: () =>
-          Promise.resolve([
-            {
-              id: 'p1',
-              serverId: 'srv-1',
-              channelId: 'ch-1',
-              mentionOnly: false,
-              reply: true,
-              config: { mode: 'test' },
-            },
-          ]),
-      })
-      globalThis.fetch = mockFetch as typeof fetch
-
-      await client.upsertPolicy('agent-1', 'srv-1', {
-        channelId: 'ch-1',
-        listen: false,
-        mentionOnly: false,
-        reply: true,
-        config: { mode: 'test' },
-      })
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://api.example.com/api/agents/agent-1/policies',
-        expect.objectContaining({
-          method: 'PUT',
-          body: JSON.stringify({
-            policies: [
-              {
-                serverId: 'srv-1',
-                channelId: 'ch-1',
-                listen: false,
-                mentionOnly: false,
-                reply: true,
-                config: { mode: 'test' },
-              },
-            ],
-          }),
-        }),
-      )
-    })
-
-    it('should resolve a policy id before deletePolicy', async () => {
-      const mockFetch = vi
+    it('uses one Bot policy resource for filtering, effective values, audio, text and deletion', async () => {
+      const fetch = vi
         .fn()
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () =>
-            Promise.resolve([
-              {
-                id: 'p1',
-                serverId: 'srv-1',
-                channelId: 'ch-1',
-                mentionOnly: false,
-                reply: true,
-                config: {},
-              },
-            ]),
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve({ success: true }),
-        })
-      globalThis.fetch = mockFetch as typeof fetch
-
-      await client.deletePolicy('agent-1', 'srv-1', 'ch-1')
-
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        1,
-        'https://api.example.com/api/agents/agent-1/policies',
-        expect.any(Object),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        2,
-        'https://api.example.com/api/agents/agent-1/policies/p1',
-        expect.objectContaining({ method: 'DELETE' }),
-      )
+        .mockImplementation(() =>
+          Promise.resolve(new Response('[]', { headers: { 'content-type': 'application/json' } })),
+        )
+      globalThis.fetch = fetch as typeof globalThis.fetch
+      const data = {
+        policies: [
+          { serverId: 'space', channelId: 'channel', reply: true, voice: { autoJoin: true } },
+        ],
+      }
+      await client.listBotPolicies('bot', { serverId: 'space' })
+      await client.getEffectiveBotPolicy('bot', 'channel')
+      await client.updateBotPolicies('bot', data)
+      await client.deleteBotPolicy('bot', 'policy')
+      const path = 'https://api.example.com/api/bots/bot/policies'
+      expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+        path + '?serverId=space',
+        path + '/effective/channel',
+        path,
+        path + '/policy',
+      ])
+      expect(fetch.mock.calls[2]![1]).toMatchObject({ method: 'PATCH', body: JSON.stringify(data) })
+      expect(fetch.mock.calls[3]![1].method).toBe('DELETE')
     })
 
     it('should call slash command registry endpoints', async () => {
@@ -1386,15 +1118,15 @@ describe('ShadowClient', () => {
       })
       globalThis.fetch = mockFetch as typeof fetch
 
-      await client.updateAgentSlashCommands('agent-1', [
+      await client.updateBotSlashCommands('agent-1', [
         { name: 'audit', description: 'Run audit', aliases: ['seo'] },
       ])
-      await client.getAgentSlashCommands('agent-1')
+      await client.getBotSlashCommands('agent-1')
       await client.listChannelSlashCommands('channel-1')
 
       expect(mockFetch).toHaveBeenNthCalledWith(
         1,
-        'https://api.example.com/api/agents/agent-1/slash-commands',
+        'https://api.example.com/api/bots/agent-1/slash-commands',
         expect.objectContaining({
           method: 'PUT',
           body: JSON.stringify({
@@ -1404,7 +1136,7 @@ describe('ShadowClient', () => {
       )
       expect(mockFetch).toHaveBeenNthCalledWith(
         2,
-        'https://api.example.com/api/agents/agent-1/slash-commands',
+        'https://api.example.com/api/bots/agent-1/slash-commands',
         expect.any(Object),
       )
       expect(mockFetch).toHaveBeenNthCalledWith(
@@ -1615,130 +1347,6 @@ describe('ShadowClient', () => {
     })
   })
 
-  describe('notification methods', () => {
-    beforeEach(() => {
-      globalThis.fetch = vi.fn() as typeof fetch
-    })
-
-    afterEach(() => {
-      restoreStubbedGlobals()
-    })
-
-    it('should mark all notifications read with POST', async () => {
-      const mockFetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ ok: true }),
-      })
-      globalThis.fetch = mockFetch as typeof fetch
-
-      await client.markAllNotificationsRead()
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://api.example.com/api/notifications/read-all',
-        expect.objectContaining({ method: 'POST' }),
-      )
-    })
-
-    it('should include channelId when marking a notification scope read', async () => {
-      const mockFetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ updated: 1 }),
-      })
-      globalThis.fetch = mockFetch as typeof fetch
-
-      await client.markScopeRead({ channelId: 'channel-1' })
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://api.example.com/api/notifications/read-scope',
-        expect.objectContaining({
-          method: 'POST',
-          body: JSON.stringify({ channelId: 'channel-1' }),
-        }),
-      )
-    })
-
-    it('should update channel preferences and register push tokens', async () => {
-      const mockFetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ ok: true }),
-      })
-      globalThis.fetch = mockFetch as typeof fetch
-
-      await client.updateNotificationChannelPreference({
-        kind: 'commerce.renewal_failed',
-        channel: 'mobile_push',
-        enabled: false,
-      })
-      await client.registerPushToken({
-        platform: 'ios',
-        token: 'ExponentPushToken[abc]',
-        deviceName: 'iPhone',
-      })
-
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        1,
-        'https://api.example.com/api/notifications/channel-preferences',
-        expect.objectContaining({
-          method: 'PATCH',
-          body: JSON.stringify({
-            kind: 'commerce.renewal_failed',
-            channel: 'mobile_push',
-            enabled: false,
-          }),
-        }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        2,
-        'https://api.example.com/api/notifications/push-tokens',
-        expect.objectContaining({
-          method: 'POST',
-          body: JSON.stringify({
-            platform: 'ios',
-            token: 'ExponentPushToken[abc]',
-            deviceName: 'iPhone',
-          }),
-        }),
-      )
-    })
-
-    it('should manage Space-scoped Space App notification preferences', async () => {
-      const mockFetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve([]),
-      })
-      globalThis.fetch = mockFetch as typeof fetch
-
-      await client.getSpaceAppNotificationPreferences('server-1')
-      await client.updateSpaceAppNotificationPreference({
-        serverId: 'server-1',
-        appKey: 'travel',
-        topicKey: 'trip.reminder',
-        enabled: false,
-        channels: ['in_app'],
-      })
-
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        1,
-        'https://api.example.com/api/notifications/space-app-preferences?serverId=server-1',
-        expect.any(Object),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        2,
-        'https://api.example.com/api/notifications/space-app-preferences',
-        expect.objectContaining({
-          method: 'PATCH',
-          body: JSON.stringify({
-            serverId: 'server-1',
-            appKey: 'travel',
-            topicKey: 'trip.reminder',
-            enabled: false,
-            channels: ['in_app'],
-          }),
-        }),
-      )
-    })
-  })
-
   describe('commerce methods', () => {
     beforeEach(() => {
       globalThis.fetch = vi.fn() as typeof fetch
@@ -1748,6 +1356,34 @@ describe('ShadowClient', () => {
       restoreStubbedGlobals()
     })
 
+    it('binds card, direct checkout and refund requests to the chosen resource', async () => {
+      const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
+      globalThis.fetch = fetch as typeof globalThis.fetch
+      const body = { expectedAmount: 135, idempotencyKey: 'retry-card' }
+      await client.purchaseMessageCommerceCard('message', 'card', body)
+      expect(fetch).toHaveBeenLastCalledWith(
+        'https://api.example.com/api/messages/message/commerce-cards/card/purchase',
+        expect.objectContaining({ method: 'POST', body: JSON.stringify(body) }),
+      )
+      const direct = { ...body, idempotencyKey: 'retry-direct', autoRenew: true }
+      await client.purchaseCommerceOffer('offer', direct)
+      expect(fetch).toHaveBeenLastCalledWith(
+        'https://api.example.com/api/commerce/offers/offer/purchase',
+        expect.objectContaining({ body: JSON.stringify(direct) }),
+      )
+      const url = 'https://api.example.com/api/entitlements/grant/refund-requests'
+      await client.requestRefundReview('grant', { reason: 'Not delivered' })
+      expect(fetch).toHaveBeenLastCalledWith(
+        url,
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ reason: 'Not delivered' }),
+        }),
+      )
+      await client.refundRequests('grant', { offset: 0 })
+      expect(fetch).toHaveBeenLastCalledWith(url + '?offset=0', expect.any(Object))
+    })
+
     it('should fetch product picker cards and purchase with idempotency', async () => {
       const mockFetch = vi.fn().mockResolvedValue({
         ok: true,
@@ -1755,12 +1391,15 @@ describe('ShadowClient', () => {
       })
       globalThis.fetch = mockFetch as typeof fetch
 
-      await client.listCommerceProductCards({ target: 'channel', channelId: 'channel-1', limit: 3 })
+      await client.listCommerceProductCards({ channelId: 'channel-1', limit: 3, offset: 0 })
       await client.getCommerceOfferCheckoutPreview('offer-1', {
         skuId: 'sku-1',
         viewerUserId: 'user-2',
       })
-      await client.purchaseShopProduct('shop-1', 'prod-1', { idempotencyKey: 'idem-1' })
+      await client.buyProduct('shop-1', 'prod-1', {
+        expectedAmount: 120,
+        idempotencyKey: 'product-idem-1',
+      })
       await client.createShopAssetDefinition('shop-1', {
         assetType: 'badge',
         name: 'Founder',
@@ -1777,7 +1416,7 @@ describe('ShadowClient', () => {
 
       expect(mockFetch).toHaveBeenNthCalledWith(
         1,
-        'https://api.example.com/api/commerce/product-picker?target=channel&channelId=channel-1&limit=3',
+        'https://api.example.com/api/commerce/product-picker?channelId=channel-1&limit=3&offset=0',
         expect.any(Object),
       )
       expect(mockFetch).toHaveBeenNthCalledWith(
@@ -1790,7 +1429,7 @@ describe('ShadowClient', () => {
         'https://api.example.com/api/shops/shop-1/products/prod-1/purchase',
         expect.objectContaining({
           method: 'POST',
-          body: JSON.stringify({ idempotencyKey: 'idem-1' }),
+          body: JSON.stringify({ expectedAmount: 120, idempotencyKey: 'product-idem-1' }),
         }),
       )
       expect(mockFetch).toHaveBeenNthCalledWith(
@@ -1931,16 +1570,18 @@ describe('ShadowClient', () => {
       })
       globalThis.fetch = mockFetch as typeof fetch
 
-      await client.createOrder('server-1', {
+      await client.placeOrder('shop-1', {
+        expectedAmount: 240,
         idempotencyKey: 'order-idem-1',
         items: [{ productId: 'prod-1', skuId: 'sku-1', quantity: 2 }],
       })
 
       expect(mockFetch).toHaveBeenCalledWith(
-        'https://api.example.com/api/servers/server-1/shop/orders',
+        'https://api.example.com/api/shops/shop-1/orders',
         expect.objectContaining({
           method: 'POST',
           body: JSON.stringify({
+            expectedAmount: 240,
             idempotencyKey: 'order-idem-1',
             items: [{ productId: 'prod-1', skuId: 'sku-1', quantity: 2 }],
           }),
@@ -2008,620 +1649,70 @@ describe('ShadowClient', () => {
       )
     })
 
+    it('binds native Bot, catalog and order operations to the canonical identifiers', async () => {
+      const request = vi.fn(async (_url: string, _options?: RequestInit) =>
+        Response.json({ ok: true }),
+      )
+      globalThis.fetch = request as typeof globalThis.fetch
+      await client.updateBot('bot', { enabled: false, avatarUrl: null })
+      await client.getBotChatAccess('bot')
+      await client.listProducts('shop', { categoryId: 'cat', status: 'draft', offset: 0 })
+      await client.getProduct('item')
+      await client.listOrders({ shopId: 'shop', status: 'paid', offset: 0 })
+      await client.listShopOrders('shop', { limit: 2 })
+      await client.getOrder('order')
+      await client.cancelOrder('order')
+      await client.completeOrder('order')
+      await client.updateOrderStatus('shop', 'order', { status: 'shipped', trackingNo: '1' })
+      await client.createReview('order', { productId: 'item', rating: 4, isAnonymous: true })
+      await client.listProductReviews('item')
+      await client.listOrderReviews('order')
+      await client.replyToReview('shop', 'review', { reply: 'thanks' })
+      expect(
+        request.mock.calls.map(([url, init]) => [
+          init?.method ?? 'GET',
+          String(url).replace('https://api.example.com/api', ''),
+        ]),
+      ).toEqual([
+        ['PATCH', '/bots/bot'],
+        ['GET', '/bots/bot/chat-access'],
+        ['GET', '/shops/shop/products?categoryId=cat&status=draft&offset=0'],
+        ['GET', '/products/item'],
+        ['GET', '/orders?shopId=shop&status=paid&offset=0'],
+        ['GET', '/shops/shop/orders?limit=2'],
+        ['GET', '/orders/order'],
+        ['POST', '/orders/order/cancel'],
+        ['POST', '/orders/order/complete'],
+        ['PUT', '/shops/shop/orders/order/status'],
+        ['POST', '/orders/order/reviews'],
+        ['GET', '/products/item/reviews'],
+        ['GET', '/orders/order/reviews'],
+        ['PUT', '/shops/shop/reviews/review/reply'],
+      ])
+      expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({
+        enabled: false,
+        avatarUrl: null,
+      })
+    })
+
     it('should pass wallet transaction display filters', async () => {
       const mockFetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve([]),
+        json: () => Promise.resolve({ items: [], total: 2, nextOffset: null }),
       })
       globalThis.fetch = mockFetch as typeof fetch
 
-      await client.getWalletTransactions({
+      const page = await client.getWalletTransactions({
         audience: 'consumer',
         direction: 'income',
         limit: 20,
         offset: 40,
       })
 
+      expect(page).toEqual({ items: [], total: 2, nextOffset: null })
       expect(mockFetch).toHaveBeenCalledWith(
         'https://api.example.com/api/wallet/transactions?audience=consumer&direction=income&limit=20&offset=40',
         expect.any(Object),
-      )
-    })
-  })
-
-  describe('buddy inbox helpers', () => {
-    beforeEach(() => {
-      globalThis.fetch = vi.fn().mockImplementation(
-        () =>
-          new Response(JSON.stringify({ ok: true }), {
-            status: 200,
-            headers: { 'content-type': 'application/json' },
-          }),
-      ) as typeof fetch
-    })
-
-    afterEach(() => {
-      restoreStubbedGlobals()
-    })
-
-    it('uses canonical Buddy Inbox API paths', async () => {
-      await client.listBuddyInboxes()
-      await client.listServerBuddyInboxes('shadow-plays')
-      await client.ensureBuddyInbox('shadow-plays', 'agent-1')
-      await client.updateBuddyInboxAdmissionPolicy('shadow-plays', 'agent-1', {
-        defaultMode: 'allow',
-        rules: [],
-      })
-      await client.listBuddyInboxAdmissionPending('shadow-plays', 'agent-1')
-      await client.approveBuddyInboxAdmissionPending('shadow-plays', 'agent-1', 'pending-1')
-      await client.rejectBuddyInboxAdmissionPending('shadow-plays', 'agent-1', 'pending-2')
-      await client.enqueueInboxTaskForAgent('shadow-plays', 'agent-1', {
-        title: 'Install',
-        idempotencyKey: 'skills:install:x',
-      })
-      await client.enqueueInboxTask('channel-1', { title: 'Review' })
-
-      const calls = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls
-      expect(calls.map((call) => call[0])).toEqual([
-        'https://api.example.com/api/buddy-inboxes',
-        'https://api.example.com/api/servers/shadow-plays/inboxes',
-        'https://api.example.com/api/servers/shadow-plays/inboxes/agent-1',
-        'https://api.example.com/api/servers/shadow-plays/inboxes/agent-1/admission-policy',
-        'https://api.example.com/api/servers/shadow-plays/inboxes/agent-1/admission-pending',
-        'https://api.example.com/api/servers/shadow-plays/inboxes/agent-1/admission-pending/pending-1/approve',
-        'https://api.example.com/api/servers/shadow-plays/inboxes/agent-1/admission-pending/pending-2/reject',
-        'https://api.example.com/api/servers/shadow-plays/inboxes/agent-1/tasks',
-        'https://api.example.com/api/channels/channel-1/inbox/tasks',
-      ])
-      expect(calls[3]?.[1]).toMatchObject({ method: 'PUT' })
-      expect(calls[5]?.[1]).toMatchObject({ method: 'POST' })
-      expect(calls[6]?.[1]).toMatchObject({ method: 'POST' })
-      expect(calls[7]?.[1]).toMatchObject({ method: 'POST' })
-      expect(calls[8]?.[1]).toMatchObject({ method: 'POST' })
-    })
-  })
-
-  describe('cloud deployment runtime helpers', () => {
-    beforeEach(() => {
-      globalThis.fetch = vi.fn() as typeof fetch
-    })
-
-    afterEach(() => {
-      restoreStubbedGlobals()
-    })
-
-    it('creates cloud templates and deployments through typed helpers', async () => {
-      const mockFetch = vi
-        .fn()
-        .mockResolvedValueOnce(
-          new Response(
-            JSON.stringify({
-              slug: 'team-template',
-              name: 'Team Template',
-              content: { version: '1.0.0' },
-            }),
-            {
-              status: 201,
-              headers: { 'content-type': 'application/json' },
-            },
-          ),
-        )
-        .mockResolvedValueOnce(
-          new Response(
-            JSON.stringify({
-              id: 'deployment-1',
-              namespace: 'team-namespace',
-              name: 'Team Runtime',
-              status: 'pending',
-            }),
-            {
-              status: 201,
-              headers: { 'content-type': 'application/json' },
-            },
-          ),
-        )
-        .mockResolvedValueOnce(
-          new Response(
-            JSON.stringify({
-              id: 'deployment-1',
-              namespace: 'team-namespace',
-              name: 'Team Runtime',
-              status: 'deployed',
-            }),
-            {
-              status: 200,
-              headers: { 'content-type': 'application/json' },
-            },
-          ),
-        )
-
-      globalThis.fetch = mockFetch as typeof fetch
-
-      await client.createCloudTemplate({
-        slug: 'team-template',
-        name: 'Team Template',
-        content: { version: '1.0.0' },
-      })
-      await client.createCloudDeployment({
-        namespace: 'team-namespace',
-        name: 'Team Runtime',
-        templateSlug: 'team-template',
-        resourceTier: 'lightweight',
-        agentCount: 1,
-        configSnapshot: { version: '1.0.0' },
-        runtimeContext: { locale: 'zh-CN', timezone: 'Asia/Shanghai' },
-      })
-      await client.getCloudDeployment('deployment-1')
-
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        1,
-        'https://api.example.com/api/cloud-saas/templates',
-        expect.objectContaining({
-          method: 'POST',
-          body: JSON.stringify({
-            slug: 'team-template',
-            name: 'Team Template',
-            content: { version: '1.0.0' },
-          }),
-        }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        2,
-        'https://api.example.com/api/cloud-saas/deployments',
-        expect.objectContaining({
-          method: 'POST',
-          body: JSON.stringify({
-            namespace: 'team-namespace',
-            name: 'Team Runtime',
-            templateSlug: 'team-template',
-            resourceTier: 'lightweight',
-            agentCount: 1,
-            configSnapshot: { version: '1.0.0' },
-            runtimeContext: { locale: 'zh-CN', timezone: 'Asia/Shanghai' },
-          }),
-        }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        3,
-        'https://api.example.com/api/cloud-saas/deployments/deployment-1',
-        expect.objectContaining({
-          headers: expect.objectContaining({
-            Authorization: 'Bearer test-token-123',
-          }),
-        }),
-      )
-    })
-
-    it('lists cloud deployments with pagination parameters', async () => {
-      const mockFetch = vi.fn().mockResolvedValue(
-        new Response(JSON.stringify([]), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        }),
-      )
-      globalThis.fetch = mockFetch as typeof fetch
-
-      await client.listCloudDeployments({ includeHistory: true, limit: 20, offset: 40 })
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://api.example.com/api/cloud-saas/deployments?includeHistory=1&limit=20&offset=40',
-        expect.any(Object),
-      )
-    })
-
-    it('lists and reads cloud computers through the product-layer API', async () => {
-      const mockFetch = vi.fn().mockImplementation(
-        () =>
-          new Response(JSON.stringify([]), {
-            status: 200,
-            headers: { 'content-type': 'application/json' },
-          }),
-      )
-      globalThis.fetch = mockFetch as typeof fetch
-
-      await client.listCloudComputers({ includeHistory: true, limit: 20, offset: 40 })
-      await client.getCloudComputer('computer-1')
-      await client.createCloudComputer({
-        name: 'Work',
-        shellColor: 'grape',
-        resourceTier: 'standard',
-        buddy: { name: 'Studio Buddy', runtimeId: 'openclaw' },
-      })
-      await client.updateCloudComputer('computer-1', { name: 'Studio', shellColor: 'grape' })
-      await client.createCloudComputerDesktopSession('computer-1')
-      await client.createCloudComputerBrowserSession('computer-1')
-      await client.captureCloudComputerBrowser('computer-1')
-      await client.navigateCloudComputerBrowser('computer-1', 'https://example.com')
-      await client.clickCloudComputerBrowser('computer-1', { x: 10, y: 20 })
-      await client.typeCloudComputerBrowser('computer-1', 'hello')
-      await client.keyCloudComputerBrowser('computer-1', 'Enter')
-      await client.createCloudComputerWorkspaceMount('computer-1', {
-        serverId: 'server-1',
-        readOnly: true,
-      })
-      await client.repairCloudComputerDesktop('computer-1')
-      await client.repairCloudComputerBrowser('computer-1')
-      await client.repairCloudComputerRuntime('computer-1')
-      await client.rebuildCloudComputerRuntime('computer-1')
-      await client.listCloudComputerBackups('computer-1', { agentId: 'agent-1' })
-      await client.createCloudComputerBackup('computer-1', {
-        agentId: 'agent-1',
-        retentionDays: 7,
-      })
-      await client.restoreCloudComputer('computer-1', { backupId: 'backup-1' })
-      await client.listCloudComputerBuddies('computer-1')
-      await client.createCloudComputerBuddy('computer-1', {
-        name: 'Studio Buddy',
-        description: 'Helps the studio plan and ship work.',
-        avatarUrl: '/api/media/avatar/studio-buddy.png',
-        serverId: 'server-1',
-      })
-      await client.startCloudComputerBuddy('computer-1', 'buddy-1')
-      await client.stopCloudComputerBuddy('computer-1', 'buddy-1')
-      await client.pauseCloudComputer('computer-1')
-      await client.resumeCloudComputer('computer-1')
-      await client.cancelCloudComputer('computer-1')
-      await client.deleteCloudComputer('computer-1')
-      await client.listCloudComputerApps('computer-1')
-      await client.listCloudComputerRuntimeCatalog()
-      await client.listCloudComputerRuntimes('computer-1')
-      await client.installCloudComputerRuntime('computer-1', 'codex')
-      await client.listCloudComputerResourceProfiles()
-      await client.quoteCloudComputerConfiguration('computer-1', 'standard')
-      await client.applyCloudComputerConfiguration('computer-1', 'signed.quote')
-      await client.removeCloudComputerBuddy('computer-1', 'buddy-1')
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://api.example.com/api/cloud-computers/runtimes',
-        expect.any(Object),
-      )
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://api.example.com/api/cloud-computers/computer-1/runtimes/codex/install',
-        expect.objectContaining({ method: 'POST' }),
-      )
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://api.example.com/api/cloud-computers/computer-1/configuration/quote',
-        expect.objectContaining({
-          method: 'POST',
-          body: JSON.stringify({ resourceTier: 'standard' }),
-        }),
-      )
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://api.example.com/api/cloud-computers/computer-1/configuration',
-        expect.objectContaining({
-          method: 'PATCH',
-          body: JSON.stringify({ quoteToken: 'signed.quote' }),
-        }),
-      )
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://api.example.com/api/cloud-computers/computer-1/buddies/buddy-1',
-        expect.objectContaining({ method: 'DELETE' }),
-      )
-
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        1,
-        'https://api.example.com/api/cloud-computers?includeHistory=1&limit=20&offset=40',
-        expect.any(Object),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        2,
-        'https://api.example.com/api/cloud-computers/computer-1',
-        expect.any(Object),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        3,
-        'https://api.example.com/api/cloud-computers',
-        expect.objectContaining({
-          body: JSON.stringify({
-            name: 'Work',
-            shellColor: 'grape',
-            resourceTier: 'standard',
-            buddy: { name: 'Studio Buddy', runtimeId: 'openclaw' },
-          }),
-          method: 'POST',
-        }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        4,
-        'https://api.example.com/api/cloud-computers/computer-1',
-        expect.objectContaining({
-          body: JSON.stringify({ name: 'Studio', shellColor: 'grape' }),
-          method: 'PATCH',
-        }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        5,
-        'https://api.example.com/api/cloud-computers/computer-1/desktop/session',
-        expect.objectContaining({ method: 'POST' }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        6,
-        'https://api.example.com/api/cloud-computers/computer-1/browser/session',
-        expect.objectContaining({ method: 'POST' }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        7,
-        'https://api.example.com/api/cloud-computers/computer-1/browser/screenshot',
-        expect.objectContaining({ method: 'POST' }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        8,
-        'https://api.example.com/api/cloud-computers/computer-1/browser/navigate',
-        expect.objectContaining({
-          body: JSON.stringify({ url: 'https://example.com' }),
-          method: 'POST',
-        }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        9,
-        'https://api.example.com/api/cloud-computers/computer-1/browser/click',
-        expect.objectContaining({
-          body: JSON.stringify({ x: 10, y: 20 }),
-          method: 'POST',
-        }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        10,
-        'https://api.example.com/api/cloud-computers/computer-1/browser/type',
-        expect.objectContaining({
-          body: JSON.stringify({ text: 'hello' }),
-          method: 'POST',
-        }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        11,
-        'https://api.example.com/api/cloud-computers/computer-1/browser/key',
-        expect.objectContaining({
-          body: JSON.stringify({ key: 'Enter' }),
-          method: 'POST',
-        }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        12,
-        'https://api.example.com/api/cloud-computers/computer-1/workspace-mounts',
-        expect.objectContaining({
-          body: JSON.stringify({ serverId: 'server-1', readOnly: true }),
-          method: 'POST',
-        }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        13,
-        'https://api.example.com/api/cloud-computers/computer-1/desktop/repair',
-        expect.objectContaining({ method: 'POST' }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        14,
-        'https://api.example.com/api/cloud-computers/computer-1/browser/repair',
-        expect.objectContaining({ method: 'POST' }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        15,
-        'https://api.example.com/api/cloud-computers/computer-1/runtime/repair',
-        expect.objectContaining({ method: 'POST' }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        16,
-        'https://api.example.com/api/cloud-computers/computer-1/runtime/rebuild',
-        expect.objectContaining({ method: 'POST' }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        17,
-        'https://api.example.com/api/cloud-computers/computer-1/backups?agentId=agent-1',
-        expect.any(Object),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        18,
-        'https://api.example.com/api/cloud-computers/computer-1/backups',
-        expect.objectContaining({
-          body: JSON.stringify({ agentId: 'agent-1', retentionDays: 7 }),
-          method: 'POST',
-        }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        19,
-        'https://api.example.com/api/cloud-computers/computer-1/restore',
-        expect.objectContaining({
-          body: JSON.stringify({ backupId: 'backup-1' }),
-          method: 'POST',
-        }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        20,
-        'https://api.example.com/api/cloud-computers/computer-1/buddies',
-        expect.any(Object),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        21,
-        'https://api.example.com/api/cloud-computers/computer-1/buddies',
-        expect.objectContaining({
-          body: JSON.stringify({
-            name: 'Studio Buddy',
-            description: 'Helps the studio plan and ship work.',
-            avatarUrl: '/api/media/avatar/studio-buddy.png',
-            serverId: 'server-1',
-          }),
-          method: 'POST',
-        }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        22,
-        'https://api.example.com/api/cloud-computers/computer-1/buddies/buddy-1/start',
-        expect.objectContaining({ method: 'POST' }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        23,
-        'https://api.example.com/api/cloud-computers/computer-1/buddies/buddy-1/stop',
-        expect.objectContaining({ method: 'POST' }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        24,
-        'https://api.example.com/api/cloud-computers/computer-1/pause',
-        expect.objectContaining({ method: 'POST' }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        25,
-        'https://api.example.com/api/cloud-computers/computer-1/resume',
-        expect.objectContaining({ method: 'POST' }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        26,
-        'https://api.example.com/api/cloud-computers/computer-1/cancel',
-        expect.objectContaining({ method: 'POST' }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        27,
-        'https://api.example.com/api/cloud-computers/computer-1',
-        expect.objectContaining({ method: 'DELETE' }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        28,
-        'https://api.example.com/api/cloud-computers/computer-1/apps',
-        expect.any(Object),
-      )
-    })
-
-    it('configures Cloud Computer connectors through the product-layer API', async () => {
-      const mockFetch = vi.fn().mockImplementation(
-        () =>
-          new Response(JSON.stringify({ ok: true, connectors: [] }), {
-            status: 200,
-            headers: { 'content-type': 'application/json' },
-          }),
-      )
-      globalThis.fetch = mockFetch as typeof fetch
-
-      await client.listCloudComputerConnectors('computer-1', 'zh-CN')
-      await client.configureCloudComputerConnector('computer-1', 'github', {
-        credentials: { GITHUB_PERSONAL_ACCESS_TOKEN: 'secret' },
-        options: { readOnly: true },
-      })
-      await client.startCloudComputerConnectorOAuth('computer-1', 'github')
-      await client.getCloudComputerConnectorOAuthFlow('flow-1')
-      await client.verifyCloudComputerConnector('computer-1', 'github')
-      await client.removeCloudComputerConnector('computer-1', 'github')
-
-      const endpoint = 'https://api.example.com/api/cloud-computers/computer-1/connectors/github'
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        1,
-        'https://api.example.com/api/cloud-computers/computer-1/connectors?locale=zh-CN',
-        expect.any(Object),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        2,
-        endpoint,
-        expect.objectContaining({
-          method: 'PUT',
-          body: JSON.stringify({
-            credentials: { GITHUB_PERSONAL_ACCESS_TOKEN: 'secret' },
-            options: { readOnly: true },
-          }),
-        }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        3,
-        `${endpoint}/oauth/start`,
-        expect.objectContaining({ method: 'POST' }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        4,
-        'https://api.example.com/api/cloud-computers/oauth/flows/flow-1',
-        expect.any(Object),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        5,
-        `${endpoint}/verify`,
-        expect.objectContaining({ method: 'POST' }),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        6,
-        endpoint,
-        expect.objectContaining({ method: 'DELETE' }),
-      )
-    })
-
-    it('reads cloud templates and cancels deployments', async () => {
-      const jsonResponse = (body: unknown) =>
-        new Response(JSON.stringify(body), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        })
-      const responseBodies = [
-        [],
-        { slug: 'web-app' },
-        { template: 'web-app', requiredEnvVars: [], fields: [], autoDetectedEnvVars: [] },
-        [],
-        { slug: 'my-template' },
-        { ok: true },
-      ]
-      const mockFetch = vi
-        .fn()
-        .mockImplementation(() => Promise.resolve(jsonResponse(responseBodies.shift())))
-      globalThis.fetch = mockFetch as typeof fetch
-
-      await client.listCloudTemplates({ q: 'web', locale: 'zh-CN' })
-      await client.getCloudTemplate('web-app', { locale: 'zh-CN' })
-      await client.getCloudTemplateEnvRefs('web-app')
-      await client.listMyCloudTemplates()
-      await client.getMyCloudTemplate('my-template')
-      await client.cancelCloudDeployment('deployment-1')
-
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        1,
-        'https://api.example.com/api/cloud-saas/templates?q=web&locale=zh-CN',
-        expect.any(Object),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        2,
-        'https://api.example.com/api/cloud-saas/templates/web-app?locale=zh-CN',
-        expect.any(Object),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        3,
-        'https://api.example.com/api/cloud-saas/templates/web-app/env-refs',
-        expect.any(Object),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        4,
-        'https://api.example.com/api/cloud-saas/templates/mine',
-        expect.any(Object),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        5,
-        'https://api.example.com/api/cloud-saas/templates/mine/my-template',
-        expect.any(Object),
-      )
-      expect(mockFetch).toHaveBeenNthCalledWith(
-        6,
-        'https://api.example.com/api/cloud-saas/deployments/deployment-1/cancel',
-        expect.objectContaining({ method: 'POST' }),
-      )
-    })
-
-    it('queues cloud deployment destruction with DELETE', async () => {
-      const mockFetch = vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ ok: true, taskId: 'deployment-1', status: 'destroying' }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        }),
-      )
-      globalThis.fetch = mockFetch as typeof fetch
-
-      const result = await client.destroyCloudDeployment('deployment-1')
-
-      expect(result).toMatchObject({
-        ok: true,
-        success: true,
-        taskId: 'deployment-1',
-        status: 'destroying',
-      })
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://api.example.com/api/cloud-saas/deployments/deployment-1',
-        expect.objectContaining({
-          method: 'DELETE',
-          headers: expect.objectContaining({
-            Authorization: 'Bearer test-token-123',
-          }),
-        }),
       )
     })
   })
@@ -2727,4 +1818,222 @@ describe('ShadowClient', () => {
       )
     })
   })
+})
+
+it('sends sandbox job keys and routes', async () => {
+  const client = new ShadowClient('https://example.com', 'token')
+  const mock = vi
+    .fn()
+    .mockImplementation(async () =>
+      Response.json({ id: 'job', queueUntil: '2026-12-25T00:15:00Z', artifactExpiresAt: null }),
+    )
+  globalThis.fetch = mock
+  try {
+    const request = { task: 'text-stats' as const, input: 'hello' }
+    expect(await client.submitSandboxJob(request, 'unique')).toMatchObject({
+      queueUntil: '2026-12-25T00:15:00Z',
+      artifactExpiresAt: null,
+    })
+    await client.getSandboxJob('job')
+    await client.cancelSandboxJob('job')
+    await client.getSandboxJobArtifact('job')
+    await client.getSandboxJobLogs('job')
+    await client.submitSandboxJob({ task: 'node', input: '', files: [], outputs: ['a'] }, 'code')
+    const base = 'https://example.com/api/cloud/sandbox-jobs'
+    expect(mock.mock.calls.map(([url]) => url)).toEqual([
+      base,
+      base + '/job',
+      base + '/job/cancel',
+      base + '/job/artifact',
+      base + '/job/logs',
+      base,
+    ])
+    expect(mock.mock.calls[0]?.[1]).toMatchObject({
+      method: 'POST',
+      headers: { 'Idempotency-Key': 'unique' },
+      body: JSON.stringify(request),
+    })
+  } finally {
+    restoreStubbedGlobals()
+  }
+})
+
+it('pins workspace revisions and replaces files using the base revision', async () => {
+  const client = new ShadowClient('https://example.com', 'token')
+  const mock = vi.fn().mockImplementation(async () => Response.json({ items: [], next: null }))
+  globalThis.fetch = mock
+  try {
+    const workspace = { workspaceId: 'ws', revision: 1, writeBack: true }
+    await client.createSandboxWorkspace('test')
+    await client.listSandboxWorkspaces()
+    await client.getSandboxWorkspace('ws', 1)
+    await client.replaceSandboxWorkspace('ws', 1, [])
+    await client.submitSandboxJob({ task: 'node', input: '', outputs: ['a'], workspace }, 'test')
+    const base = 'https://example.com/api/cloud/sandbox-workspaces'
+    expect(mock.mock.calls.map(([url]) => url)).toEqual([
+      base,
+      base + '?limit=100',
+      base + '/ws?revision=1',
+      base + '/ws',
+      'https://example.com/api/cloud/sandbox-jobs',
+    ])
+    expect(mock.mock.calls[3]?.[1]).toMatchObject({
+      method: 'PUT',
+      body: JSON.stringify({ revision: 1, files: [] }),
+    })
+    expect(JSON.parse(mock.mock.calls[4]?.[1].body).workspace).toEqual(workspace)
+    await client.listSandboxHistory('ws', 4)
+    await client.restoreSandboxWorkspace('ws', 4, 2)
+    expect(mock.mock.calls[5]?.[0]).toBe(base + '/ws/history?before=4')
+    expect(mock.mock.calls[6]?.[1]).toMatchObject({
+      method: 'POST',
+      body: JSON.stringify({ revision: 4, from: 2 }),
+    })
+  } finally {
+    restoreStubbedGlobals()
+  }
+})
+
+it('preserves raw workspace bytes and encodes nested paths', async () => {
+  const client = new ShadowClient('https://example.com', 'token')
+  const data = Uint8Array.of(0, 255).buffer
+  const mock = vi
+    .fn()
+    .mockImplementation(async (_url, init) =>
+      init.method ? Response.json({ revision: 2 }) : new Response(data),
+    )
+  globalThis.fetch = mock
+  try {
+    const path = 'a/sub dir/file.bin'
+    await client.uploadSandboxFile('ws', 1, path, data)
+    expect(mock.mock.calls[0]?.[0]).toContain('file?revision=1&path=a%2Fsub%20dir%2Ffile.bin')
+    expect(mock.mock.calls[0]?.[1].body).toBe(data)
+    expect(await (await client.downloadSandboxFile('ws', 2, path)).arrayBuffer()).toEqual(data)
+    await client.deleteSandboxFile('ws', 2, path)
+    expect(mock.mock.calls[2]?.[1].method).toBe('DELETE')
+  } finally {
+    restoreStubbedGlobals()
+  }
+})
+
+it('uses generation and idempotency keys on hosting mutations', async () => {
+  const client = new ShadowClient('https://example.com', 'token')
+  const mock = vi
+    .fn()
+    .mockImplementation(async () => Response.json({ computers: [], revisions: [], next: null }))
+  globalThis.fetch = mock
+  try {
+    await client.listHarnessReleases()
+    await client.createHosting('demo', 'probe', 'create')
+    await client.publishHostingRevision('host', 1, 'second', 'publish')
+    await client.controlHosting(
+      'host',
+      { generation: 2, action: 'rollback', revision: 1 },
+      'rollback',
+    )
+    await client.getHosting('host')
+    await client.getComputerControl()
+    await client.createManagedComputer({ workspaceId: 'w' }, 'key')
+    await client.provisionComputerHosting('a/b', 1, 'release')
+    expect(mock.mock.calls[5]?.[0]).toBe('https://example.com/api/cloud/computers?limit=100')
+    expect(mock.mock.calls[6]?.[1].headers['Idempotency-Key']).toBe('key')
+    expect(mock.mock.calls[7]?.[0]).toBe('https://example.com/api/cloud/computers/a%2Fb/hosting')
+    expect(mock.mock.calls[7]?.[1].method).toBe('PUT')
+    await client.controlManagedComputer('a/b', { generation: 3, action: 'sleep' })
+    await client.createComputerAccess('a/b', { mode: 'port', port: 8080 })
+    await client.publishComputerApp('a/b', 0, 1, 'server.js')
+    await client.unpublishComputerApp('a/b', 1)
+    await client.getComputerAppLogs('a/b')
+    await client.rollbackComputerApp('a/b', 4, 1)
+    await client.bindComputerDomain('a/b', 5, 'site.test')
+    await client.verifyComputerDomain('a/b', 5, 'site.test')
+    await client.removeComputerDomain('a/b', 5, 'site.test')
+    expect(mock.mock.calls.slice(14, 17).map(([url, init]) => [url, init.method])).toEqual(
+      ['PUT', 'POST', 'DELETE'].map((m) => [
+        'https://example.com/api/cloud/computers/a%2Fb/app/domain',
+        m,
+      ]),
+    )
+    await client.publishComputerApp('a/b', 5, 2, undefined, { API_TOKEN: null })
+    await client.createManagedComputer({ name: 'Static', template: 'static', launch: true }, 'new')
+    await client.provisionComputerRuntime('a/b')
+    await client.controlComputerAgent('a/b', { generation: 2, action: 'start' })
+    await client.enableProjectAgent('a/b', 4)
+    await client.sendProjectTurn('a/b', { revision: 4, text: 'draft', clientId: 'turn' })
+    await client.listProjectTurns('a/b', 'p/q')
+    await client.cancelProjectTurn('a/b', 't/x')
+    await client.listProjectRooms()
+    await client.listProjectTriggers('a/b')
+    await client.createProjectTrigger('a/b', {
+      kind: 'schedule',
+      intervalMinutes: 10,
+      prompt: 'test',
+    })
+    await client.changeProjectTrigger('a/b', 't/x', 2, 'pause')
+    await client.delegateProjectMessage('a/b', 't/x', 'm', 'test')
+    await client.fireProjectWebhook('t/x', 'fixture', 'evt')
+    await client.listApplicationGrants('a/b')
+    await client.approveApplicationGrant('a/b', 'challenge')
+    await client.getApplicationSession('proof')
+    await client.sendApplicationTurn('proof', { clientId: 'receipt', text: 'test', revision: 3 })
+    await client.cancelApplicationTurn('proof', 't/x')
+    await client.disconnectApplication('proof')
+    await client.revokeApplicationGrant('a/b', 'g/h')
+    expect(mock.mock.calls[33]?.[1].headers).toMatchObject({
+      Authorization: 'Bearer application_proof',
+    })
+    expect(mock.mock.calls[35]?.[0]).toContain('/applications/turns/t%2Fx/cancel')
+    expect(mock.mock.calls[37]?.[0]).toContain('/a%2Fb/applications/g%2Fh')
+    expect(mock.mock.calls[28]?.[0]).toContain('a%2Fb/triggers/t%2Fx')
+    expect(mock.mock.calls[29]?.[0]).toContain('a%2Fb/triggers/t%2Fx/messages')
+    expect(mock.mock.calls[30]?.[0]).toContain('/events/t%2Fx')
+    expect(mock.mock.calls[30]?.[1].headers).toMatchObject({
+      Authorization: 'Bearer fixture',
+      'Idempotency-Key': 'evt',
+    })
+    expect(mock.mock.calls.slice(21, 25).map(([url]) => url.split('a%2Fb/').at(-1))).toEqual([
+      'agent',
+      'turns',
+      'turns?before=p%2Fq',
+      'turns/t%2Fx/cancel',
+    ])
+    expect(JSON.parse(mock.mock.calls[22]?.[1].body)).toEqual({
+      revision: 4,
+      text: 'draft',
+      clientId: 'turn',
+    })
+    expect(JSON.parse(mock.mock.calls[18]?.[1].body)).toEqual({
+      name: 'Static',
+      template: 'static',
+      launch: true,
+    })
+    expect(mock.mock.calls[19]?.[0]).toBe('https://example.com/api/cloud/computers/a%2Fb/runtime')
+    expect(mock.mock.calls[20]?.[0]).toBe(
+      'https://example.com/api/cloud/computers/a%2Fb/agent/actions',
+    )
+    expect(JSON.parse(mock.mock.calls[17]?.[1].body)).toMatchObject({
+      entry: 'auto',
+      env: { API_TOKEN: null },
+    })
+    expect(mock.mock.calls[12]?.[0]).toBe('https://example.com/api/cloud/computers/a%2Fb/app/logs')
+    expect(mock.mock.calls[13]?.[1].method).toBe('POST')
+    expect(JSON.parse(mock.mock.calls[13]?.[1].body)).toEqual({ generation: 4, rollbackTo: 1 })
+    expect(mock.mock.calls[10]?.[0]).toBe('https://example.com/api/cloud/computers/a%2Fb/app')
+    expect(mock.mock.calls[10]?.[1].method).toBe('PUT')
+    expect(mock.mock.calls[11]?.[1].method).toBe('DELETE')
+    expect(mock.mock.calls[9]?.[0]).toBe('https://example.com/api/cloud/computers/a%2Fb/access')
+    expect(JSON.parse(mock.mock.calls[9]?.[1].body)).toEqual({ mode: 'port', port: 8080 })
+    expect(mock.mock.calls[8]?.[0]).toBe('https://example.com/api/cloud/computers/a%2Fb/actions')
+    expect(JSON.parse(mock.mock.calls[8]?.[1].body)).toEqual({ generation: 3, action: 'sleep' })
+    expect(mock.mock.calls[0]?.[0]).toBe('https://example.com/api/cloud/hostings/releases')
+    expect(mock.mock.calls[2]?.[1].headers['Idempotency-Key']).toBe('publish')
+    expect(JSON.parse(mock.mock.calls[3]?.[1].body)).toEqual({
+      generation: 2,
+      action: 'rollback',
+      revision: 1,
+    })
+    expect(mock.mock.calls[4]?.[0]).toBe('https://example.com/api/cloud/hostings/host?limit=100')
+  } finally {
+    restoreStubbedGlobals()
+  }
 })

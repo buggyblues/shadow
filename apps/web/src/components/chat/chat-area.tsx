@@ -1,8 +1,4 @@
-import {
-  type BuddyInboxViewMode,
-  buildBuddyInboxViewMessages,
-  parseBuddyInboxAgentId,
-} from '@shadowob/shared'
+import { availableBots } from '../../lib/bots'
 import {
   Badge,
   Button,
@@ -29,7 +25,6 @@ import {
   ClipboardCopy,
   Copy,
   Hash,
-  Inbox,
   Loader2,
   LockKeyhole,
   LogIn,
@@ -40,7 +35,6 @@ import {
   PawPrint,
   Search,
   Smartphone,
-  UserPlus,
   Users,
   Volume2,
   X,
@@ -75,13 +69,9 @@ import { useUIStore } from '../../stores/ui.store'
 import { UserAvatar } from '../common/avatar'
 import { useConfirmStore } from '../common/confirm-dialog'
 import { InvitePanel } from '../common/invite-panel'
-import { normalizeBuddyAgentPresenceStatus, PresenceAvatar } from '../common/presence-avatar'
+import { PresenceAvatar } from '../common/presence-avatar'
+import { DelegateMessage } from '../computers/project-triggers'
 import { type PickerResult, WorkspaceFilePicker } from '../workspace'
-import {
-  type ChannelSwitcherOption,
-  getChannelSwitcherSection,
-  groupChannelSwitcherOptions,
-} from './channel-switcher-options'
 import {
   CHAT_MESSAGES_STALE_MS,
   type ChatMessagesPage,
@@ -163,29 +153,6 @@ type ThreadFocusTarget = {
   requestId: number
 }
 
-function recordValue(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
-function stringValue(value: unknown) {
-  return typeof value === 'string' && value.trim() ? value.trim() : null
-}
-
-function taskCardThreadId(message: Message) {
-  const cards = Array.isArray(message.metadata?.cards) ? message.metadata.cards : []
-  for (const card of cards) {
-    const record = recordValue(card)
-    if (record?.kind !== 'task') continue
-    const data = recordValue(record.data)
-    const task = recordValue(data?.task)
-    const threadId = stringValue(task?.threadId)
-    if (threadId) return threadId
-  }
-  return null
-}
-
 function flattenMessagePages(data: InfiniteData<MessagesPage, string | null> | undefined) {
   return data?.pages.flatMap((page) => page.messages) ?? []
 }
@@ -244,7 +211,12 @@ interface Channel {
   } | null
 }
 
-export type { ChannelSwitcherOption } from './channel-switcher-options'
+export interface ChannelSwitcherOption {
+  id: string
+  name: string
+  type?: string
+  isArchived?: boolean
+}
 
 interface MemberEvent {
   serverId: string
@@ -296,38 +268,11 @@ interface MemberCacheEntry {
   }
 }
 
-interface ServerMemberEntry {
-  userId: string
-  user?: {
-    id: string
-    username: string
-    displayName: string | null
-    avatarUrl: string | null
-    status?: string | null
-    isBot?: boolean
-  } | null
-  agent?: {
-    id: string
-    status?: string | null
-    lastHeartbeat?: string | null
-  } | null
-}
-
 interface BuddyAgentCacheEntry {
   botUser?: {
     id: string
     username?: string | null
     displayName?: string | null
-  } | null
-}
-
-interface BuddyAgentAccessEntry {
-  userId: string
-  config?: {
-    buddyMode?: 'private' | 'shareable'
-  } | null
-  botUser?: {
-    id: string
   } | null
 }
 
@@ -350,13 +295,6 @@ const WORK_STATUS_TIMEOUT_MS = {
 } as const
 
 const SELECTION_DRAG_THRESHOLD_PX = 6
-const FOCUS_CHAT_MESSAGE_EVENT = 'shadow:focus-chat-message'
-const INBOX_VIEW_MODE_STORAGE_PREFIX = 'shadow:inbox-view-mode:v1'
-
-type FocusChatMessageEvent = CustomEvent<{
-  channelId?: string | null
-  messageId?: string | null
-}>
 
 interface SelectionDragBox {
   left: number
@@ -382,31 +320,6 @@ function isSelectionDragIgnoredTarget(target: EventTarget | null) {
   )
 }
 
-function isBuddyInboxViewMode(value: unknown): value is BuddyInboxViewMode {
-  return value === 'chat' || value === 'tasks'
-}
-
-function inboxViewModeStorageKey(channelId: string) {
-  return `${INBOX_VIEW_MODE_STORAGE_PREFIX}:${channelId}`
-}
-
-function readSavedInboxViewMode(channelId: string): BuddyInboxViewMode {
-  try {
-    const value = window.localStorage.getItem(inboxViewModeStorageKey(channelId))
-    return isBuddyInboxViewMode(value) ? value : 'chat'
-  } catch {
-    return 'chat'
-  }
-}
-
-function writeSavedInboxViewMode(channelId: string, mode: BuddyInboxViewMode) {
-  try {
-    window.localStorage.setItem(inboxViewModeStorageKey(channelId), mode)
-  } catch {
-    /* localStorage can be unavailable in restricted browser contexts. */
-  }
-}
-
 type ChatAreaChannelSwitcher = {
   channels: ChannelSwitcherOption[]
   activeChannelId: string
@@ -417,13 +330,9 @@ type ChatChannelHeaderProps = {
   channelDisplayName: string
   visibleChannelTopic?: string | null
   channelIsArchived: boolean
-  isInboxChannel: boolean
   directPeer: Channel['otherUser']
   directPeerName: string
   directPeerIsPrivateBuddy: boolean
-  inboxBuddy: ServerMemberEntry['user'] | null
-  inboxBuddyName: string
-  inboxBuddyPresenceStatus: string | null
   channelSwitcher?: ChatAreaChannelSwitcher
   showSearchPanel: boolean
   showMemberToggle: boolean
@@ -446,13 +355,9 @@ const ChatChannelHeader = memo(function ChatChannelHeader({
   channelDisplayName,
   visibleChannelTopic,
   channelIsArchived,
-  isInboxChannel,
   directPeer,
   directPeerName,
   directPeerIsPrivateBuddy,
-  inboxBuddy,
-  inboxBuddyName,
-  inboxBuddyPresenceStatus,
   channelSwitcher,
   showSearchPanel,
   showMemberToggle,
@@ -469,28 +374,10 @@ const ChatChannelHeader = memo(function ChatChannelHeader({
   onExitCopilot,
 }: ChatChannelHeaderProps) {
   const { t } = useTranslation()
-  const channelSwitcherGroups = useMemo(
-    () => (channelSwitcher ? groupChannelSwitcherOptions(channelSwitcher.channels) : null),
-    [channelSwitcher],
-  )
-  const hasChannelSwitcherItems = Boolean(
-    channelSwitcherGroups &&
-      (channelSwitcherGroups.channels.length > 0 || channelSwitcherGroups.inboxes.length > 0),
-  )
+  const hasChannelSwitcherItems = Boolean(channelSwitcher?.channels.length)
   const canShowMemberToggle = showMemberToggle && hasActiveServer
 
   const renderChannelSwitcherIcon = (item: ChannelSwitcherOption) => {
-    if (getChannelSwitcherSection(item) === 'inbox') {
-      return (
-        <PresenceAvatar
-          userId={item.userId ?? undefined}
-          avatarUrl={item.avatarUrl}
-          displayName={item.name}
-          status={item.status}
-          size="xs"
-        />
-      )
-    }
     const type = item.type
     const Icon = type === 'voice' ? Volume2 : type === 'announcement' ? Megaphone : Hash
     return <Icon size={14} className="shrink-0 text-text-muted" />
@@ -537,21 +424,9 @@ const ChatChannelHeader = memo(function ChatChannelHeader({
           status={directPeer.status}
           size="sm"
         />
-      ) : inboxBuddy ? (
-        <PresenceAvatar
-          userId={inboxBuddy.id}
-          avatarUrl={inboxBuddy.avatarUrl}
-          displayName={inboxBuddyName}
-          status={inboxBuddyPresenceStatus}
-          size="sm"
-        />
       ) : (
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-bg-tertiary/50 text-primary shadow-inner">
-          {isInboxChannel ? (
-            <Inbox size={16} strokeWidth={2.5} />
-          ) : (
-            <Hash size={16} strokeWidth={2.5} />
-          )}
+          <Hash size={16} strokeWidth={2.5} />
         </div>
       )}
       {channelSwitcher ? (
@@ -570,40 +445,15 @@ const ChatChannelHeader = memo(function ChatChannelHeader({
           </PopoverTrigger>
           <PopoverContent align="start" className="w-64 p-1.5">
             <div className="max-h-72 overflow-y-auto pr-1">
-              {channelSwitcherGroups && channelSwitcherGroups.inboxes.length > 0 && (
-                <div>
-                  <div className="px-2 pb-1 pt-1 text-[11px] font-black uppercase text-text-muted">
-                    {t('channel.copilotInboxSection')}
-                  </div>
-                  {renderChannelSwitcherItems(channelSwitcherGroups.inboxes)}
-                </div>
-              )}
-              {channelSwitcherGroups && channelSwitcherGroups.channels.length > 0 && (
-                <div className={cn(channelSwitcherGroups.inboxes.length > 0 && 'mt-1')}>
-                  <div className="px-2 pb-1 pt-1 text-[11px] font-black uppercase text-text-muted">
-                    {t('channel.copilotChannelSection')}
-                  </div>
-                  {renderChannelSwitcherItems(channelSwitcherGroups.channels)}
-                </div>
-              )}
+              {renderChannelSwitcherItems(channelSwitcher.channels)}
             </div>
           </PopoverContent>
         </Popover>
       ) : (
         <div className="flex min-w-0 items-center gap-1.5">
-          <h3
-            className={cn(
-              'truncate text-[15px] font-black tracking-tight text-text-primary',
-              !isInboxChannel && 'uppercase',
-            )}
-          >
+          <h3 className="truncate text-[15px] font-black uppercase tracking-tight text-text-primary">
             {channelDisplayName}
           </h3>
-          {isInboxChannel && (
-            <Badge variant="primary" size="xs" className="shrink-0">
-              {t('inbox.queueBadge')}
-            </Badge>
-          )}
           {channelIsArchived && (
             <Badge variant="warning" size="xs" className="shrink-0">
               {t('channel.archivedTitle')}
@@ -740,17 +590,11 @@ function areChatChannelHeaderPropsEqual(
     prev.channelDisplayName === next.channelDisplayName &&
     prev.visibleChannelTopic === next.visibleChannelTopic &&
     prev.channelIsArchived === next.channelIsArchived &&
-    prev.isInboxChannel === next.isInboxChannel &&
     prev.directPeer?.id === next.directPeer?.id &&
     prev.directPeer?.avatarUrl === next.directPeer?.avatarUrl &&
     prev.directPeer?.status === next.directPeer?.status &&
     prev.directPeerName === next.directPeerName &&
     prev.directPeerIsPrivateBuddy === next.directPeerIsPrivateBuddy &&
-    prev.inboxBuddy?.id === next.inboxBuddy?.id &&
-    prev.inboxBuddy?.avatarUrl === next.inboxBuddy?.avatarUrl &&
-    prev.inboxBuddy?.status === next.inboxBuddy?.status &&
-    prev.inboxBuddyName === next.inboxBuddyName &&
-    prev.inboxBuddyPresenceStatus === next.inboxBuddyPresenceStatus &&
     prev.channelSwitcher === next.channelSwitcher &&
     prev.showSearchPanel === next.showSearchPanel &&
     prev.showMemberToggle === next.showMemberToggle &&
@@ -803,6 +647,7 @@ export function ChatArea({
   const queryClient = useQueryClient()
   const routeSearch = useSearch({ strict: false }) as {
     msg?: string | null
+    thread?: string | null
     focus?: string | number | null
   }
   const storeActiveChannelId = useChatStore((state) => state.activeChannelId)
@@ -811,6 +656,8 @@ export function ChatArea({
   const activeServerId = serverIdProp ?? storeActiveServerId
   const routeMessageId =
     typeof routeSearch.msg === 'string' && routeSearch.msg.trim() ? routeSearch.msg.trim() : null
+  const routeThreadId = typeof routeSearch.thread === 'string' ? routeSearch.thread : null
+  const lastFocus = useRef<string | null>(null)
   const routeMessageFocus = routeSearch.focus == null ? '' : String(routeSearch.focus)
   const user = useAuthStore((s) => s.user)
   const closeMobileMemberList = useUIStore((state) => state.closeMobileMemberList)
@@ -830,7 +677,6 @@ export function ChatArea({
   const [selectionAnchorId, setSelectionAnchorId] = useState<string | null>(null)
   const [selectionDragBox, setSelectionDragBox] = useState<SelectionDragBox | null>(null)
   const [showPageQr, setShowPageQr] = useState(false)
-  const [inboxViewMode, setInboxViewModeState] = useState<BuddyInboxViewMode>('chat')
   const [activeThread, setActiveThread] = useState<Thread | null>(null)
   const [activeThreadParent, setActiveThreadParent] = useState<Message | null>(null)
   const [threadFocusTarget, setThreadFocusTarget] = useState<ThreadFocusTarget | null>(null)
@@ -878,10 +724,7 @@ export function ChatArea({
         channelMembers.find((m) => m.userId === payload.userId) ??
         serverMembers.find((m) => m.userId === payload.userId)
       const buddyAgents =
-        queryClient.getQueryData<BuddyAgentCacheEntry[]>([
-          'members-buddy-agents',
-          activeServerId,
-        ]) ?? []
+        queryClient.getQueryData<BuddyAgentCacheEntry[]>(['members-bots', activeServerId]) ?? []
       const buddyAgent = buddyAgents.find((agent) => agent.botUser?.id === payload.userId)
       const candidates = [
         payload.displayName,
@@ -993,8 +836,8 @@ export function ChatArea({
   })
 
   const { data: buddyAgents = [] } = useQuery({
-    queryKey: ['agents', 'include-rentals', 'dm-buddy-modes'],
-    queryFn: () => fetchApi<BuddyAgentAccessEntry[]>('/api/agents?includeRentals=true'),
+    queryKey: ['bots', 'include-rentals'],
+    queryFn: availableBots,
     enabled: channel?.kind === 'dm',
     staleTime: 60_000,
   })
@@ -1003,7 +846,7 @@ export function ChatArea({
     () =>
       new Set(
         buddyAgents
-          .filter((agent) => agent.config?.buddyMode !== 'shareable')
+          .filter((agent) => agent.config?.botMode !== 'shareable')
           .map((agent) => agent.botUser?.id ?? agent.userId),
       ),
     [buddyAgents],
@@ -1013,66 +856,10 @@ export function ChatArea({
   const directPeerIsPrivateBuddy = Boolean(
     directPeer?.isBot && privateBuddyUserIds.has(directPeer.id),
   )
-  const isInboxChannel = channel?.topic?.startsWith('shadow:buddy-inbox:') ?? false
-  const activeChannelSwitcherOption = useMemo(
-    () => channelSwitcher?.channels.find((item) => item.id === activeChannelId) ?? null,
-    [activeChannelId, channelSwitcher],
-  )
-  const isCopilotInboxChannel =
-    activeChannelSwitcherOption !== null &&
-    getChannelSwitcherSection(activeChannelSwitcherOption) === 'inbox'
-  const usesInboxTaskView = isInboxChannel || isCopilotInboxChannel
-  const handleInboxViewModeChange = useCallback(
-    (mode: BuddyInboxViewMode) => {
-      setInboxViewModeState(mode)
-      if (usesInboxTaskView && activeChannelId) {
-        writeSavedInboxViewMode(activeChannelId, mode)
-      }
-    },
-    [activeChannelId, usesInboxTaskView],
-  )
-  const inboxAgentId = isInboxChannel ? parseBuddyInboxAgentId(channel?.topic) : null
-  const { data: inboxServerMembers = [] } = useQuery({
-    queryKey: ['members', activeServerId, 'inbox-buddy', inboxAgentId],
-    queryFn: () => fetchApi<ServerMemberEntry[]>(`/api/servers/${activeServerId}/members`),
-    enabled: Boolean(isInboxChannel && activeServerId && inboxAgentId),
-    staleTime: 30_000,
-    refetchOnMount: false,
-  })
-  const inboxBuddyMember = useMemo(
-    () => inboxServerMembers.find((member) => member.agent?.id === inboxAgentId) ?? null,
-    [inboxAgentId, inboxServerMembers],
-  )
-  const inboxBuddy = inboxBuddyMember?.user ?? null
-  const inboxBuddyName =
-    inboxBuddy?.displayName ?? inboxBuddy?.username ?? channel?.name ?? t('inbox.queueBadge')
-  const inboxBuddyBusy = Boolean(
-    inboxBuddy?.id &&
-      workStatuses.some(
-        (status) => status.userId === inboxBuddy.id && (status.typing || status.activity),
-      ),
-  )
-  const inboxBuddyPresenceStatus = normalizeBuddyAgentPresenceStatus({
-    userStatus: inboxBuddy?.status,
-    agentStatus: inboxBuddyMember?.agent?.status,
-    lastHeartbeat: inboxBuddyMember?.agent?.lastHeartbeat,
-    busy: inboxBuddyBusy,
-  })
-  const channelDisplayName = directPeer
-    ? directPeerName
-    : inboxBuddy
-      ? inboxBuddyName
-      : (channel?.name ?? '...')
-  const visibleChannelTopic = usesInboxTaskView ? null : userFacingChannelTopic(channel?.topic)
+  const channelDisplayName = directPeer ? directPeerName : (channel?.name ?? '...')
+  const visibleChannelTopic = userFacingChannelTopic(channel?.topic)
   const normalizedSearchQuery = debouncedSearchQuery.trim()
 
-  useEffect(() => {
-    if (!activeChannelId || !usesInboxTaskView) {
-      setInboxViewModeState('chat')
-      return
-    }
-    setInboxViewModeState(readSavedInboxViewMode(activeChannelId))
-  }, [activeChannelId, usesInboxTaskView])
   const syncChannelMutationResult = useCallback(
     (updatedChannel: Channel) => {
       patchChannelAcrossCachedCollections(queryClient, updatedChannel.id, updatedChannel)
@@ -1135,7 +922,7 @@ export function ChatArea({
   const { data: threads = [] } = useQuery({
     queryKey: ['threads', activeChannelId],
     queryFn: () => fetchApi<Thread[]>(`/api/channels/${activeChannelId}/threads`),
-    enabled: Boolean(activeChannelId && (loadThreadMetadata || usesInboxTaskView)),
+    enabled: Boolean(activeChannelId && loadThreadMetadata),
     staleTime: 30_000,
   })
 
@@ -1215,12 +1002,6 @@ export function ChatArea({
     return [...data.pages].reverse().flatMap((p) => p.messages)
   }, [data])
 
-  const timelineMessages = useMemo(() => {
-    return buildBuddyInboxViewMessages(messages, {
-      isInboxChannel: usesInboxTaskView,
-    })
-  }, [messages, usesInboxTaskView])
-
   // O(1) message lookup map — avoids O(n) .find() for replyToMessage
   const messageMap = useMemo(() => {
     const map = new Map<string, Message>()
@@ -1245,13 +1026,8 @@ export function ChatArea({
   }, [threads])
 
   const threadForMessage = useCallback(
-    (message: Message) => {
-      const parentThread = threadsByParentId.get(message.id)
-      if (parentThread) return parentThread
-      const taskThreadId = taskCardThreadId(message)
-      return taskThreadId ? (threadsById.get(taskThreadId) ?? null) : null
-    },
-    [threadsById, threadsByParentId],
+    (message: Message) => threadsByParentId.get(message.id) ?? null,
+    [threadsByParentId],
   )
 
   const buildThreadName = useCallback(
@@ -1334,7 +1110,7 @@ export function ChatArea({
   )
 
   const focusSearchResult = useCallback(
-    async (result: SearchMessageResult) => {
+    async (result: Pick<SearchMessageResult, 'id' | 'threadId'>) => {
       if (!result.threadId) {
         focusMessageFromSearch(result.id)
         return
@@ -1345,7 +1121,7 @@ export function ChatArea({
       let thread = threadsById.get(result.threadId) ?? null
       try {
         if (!thread) {
-          thread = await fetchApi<Thread>(`/api/threads/${result.threadId}`)
+          thread = await fetchApi<Thread>(`/api/threads/${encodeURIComponent(result.threadId)}`)
           upsertThread(thread)
         }
       } catch {
@@ -1517,18 +1293,18 @@ export function ChatArea({
 
   // Build timeline with pre-computed grouping — avoids per-message work during render.
   const timeline = useMemo<TimelineItem[]>(
-    () => buildChatTimeline(timelineMessages, systemEvents),
-    [systemEvents, timelineMessages],
+    () => buildChatTimeline(messages, systemEvents),
+    [systemEvents, messages],
   )
   const latestMessageId = useMemo(() => {
     let latest: Message | null = null
-    for (const message of timelineMessages) {
+    for (const message of messages) {
       if (!latest || new Date(message.createdAt).getTime() > new Date(latest.createdAt).getTime()) {
         latest = message
       }
     }
     return latest?.id ?? null
-  }, [timelineMessages])
+  }, [messages])
 
   // Listen for new messages via WebSocket
   useSocketEvent('message:new', (msg: Message) => {
@@ -1847,8 +1623,7 @@ export function ChatArea({
       }),
   })
 
-  // Inbox/task timelines keep dynamic blocks in normal flow so scroll does not update ChatArea render state.
-  const shouldVirtualize = !usesInboxTaskView && timeline.length > CHAT_VIRTUALIZE_THRESHOLD
+  const shouldVirtualize = timeline.length > CHAT_VIRTUALIZE_THRESHOLD
 
   const virtualizer = useVirtualizer({
     count: timeline.length,
@@ -1942,24 +1717,23 @@ export function ChatArea({
   )
 
   useEffect(() => {
-    if (!activeChannelId || !routeMessageId) return
-    requestMessageFocus(routeMessageId)
-  }, [activeChannelId, requestMessageFocus, routeMessageFocus, routeMessageId])
-
-  useEffect(() => {
-    const handleFocusMessage = (event: Event) => {
-      const detail = (event as FocusChatMessageEvent).detail
-      const messageId =
-        typeof detail?.messageId === 'string' && detail.messageId.trim()
-          ? detail.messageId.trim()
-          : null
-      if (!messageId) return
-      if (detail?.channelId && detail.channelId !== activeChannelId) return
-      requestMessageFocus(messageId)
+    if (!activeChannelId || !routeMessageId) {
+      lastFocus.current = null
+      return
     }
-    window.addEventListener(FOCUS_CHAT_MESSAGE_EVENT, handleFocusMessage)
-    return () => window.removeEventListener(FOCUS_CHAT_MESSAGE_EVENT, handleFocusMessage)
-  }, [activeChannelId, requestMessageFocus])
+    const key = JSON.stringify([activeChannelId, routeMessageId, routeThreadId, routeMessageFocus])
+    if (lastFocus.current === key) return
+    lastFocus.current = key
+    if (routeThreadId) void focusSearchResult({ id: routeMessageId, threadId: routeThreadId })
+    else requestMessageFocus(routeMessageId)
+  }, [
+    activeChannelId,
+    focusSearchResult,
+    requestMessageFocus,
+    routeMessageFocus,
+    routeMessageId,
+    routeThreadId,
+  ])
 
   useEffect(() => {
     if (!activeChannelId || !pendingAnchorMessageId) return
@@ -2176,8 +1950,8 @@ export function ChatArea({
   const handleSelectRangeTo = useCallback(
     (messageId: string) => {
       const anchorId = selectionAnchorId ?? messageId
-      const anchorIndex = timelineMessages.findIndex((message) => message.id === anchorId)
-      const targetIndex = timelineMessages.findIndex((message) => message.id === messageId)
+      const anchorIndex = messages.findIndex((message) => message.id === anchorId)
+      const targetIndex = messages.findIndex((message) => message.id === messageId)
 
       if (anchorIndex === -1 || targetIndex === -1) {
         setSelectedMessageIds(new Set([messageId]))
@@ -2188,11 +1962,11 @@ export function ChatArea({
 
       const start = Math.min(anchorIndex, targetIndex)
       const end = Math.max(anchorIndex, targetIndex)
-      setSelectedMessageIds(new Set(timelineMessages.slice(start, end + 1).map((m) => m.id)))
+      setSelectedMessageIds(new Set(messages.slice(start, end + 1).map((m) => m.id)))
       setSelectionMode(true)
       setSelectionAnchorId(anchorId)
     },
-    [selectionAnchorId, timelineMessages],
+    [selectionAnchorId, messages],
   )
 
   const handleSelectionPointerDown = useCallback(
@@ -2554,13 +2328,9 @@ export function ChatArea({
           channelDisplayName={channelDisplayName}
           visibleChannelTopic={visibleChannelTopic}
           channelIsArchived={Boolean(channel?.isArchived)}
-          isInboxChannel={isInboxChannel}
           directPeer={directPeer}
           directPeerName={directPeerName}
           directPeerIsPrivateBuddy={directPeerIsPrivateBuddy}
-          inboxBuddy={inboxBuddy}
-          inboxBuddyName={inboxBuddyName}
-          inboxBuddyPresenceStatus={inboxBuddyPresenceStatus}
           channelSwitcher={channelSwitcher}
           showSearchPanel={showSearchPanel}
           showMemberToggle={showMemberToggle}
@@ -2604,17 +2374,13 @@ export function ChatArea({
             <div className="flex items-center justify-center h-full text-text-muted">
               <span className="animate-pulse">{t('chat.loading')}</span>
             </div>
-          ) : timelineMessages.length === 0 && systemEvents.length === 0 ? (
-            usesInboxTaskView ? (
-              <InboxEmptyState />
-            ) : (
-              <EmptyChannelState
-                channelName={channel?.name}
-                serverId={activeServerId}
-                channelId={activeChannelId}
-                isArchived={channel?.isArchived}
-              />
-            )
+          ) : messages.length === 0 && systemEvents.length === 0 ? (
+            <EmptyChannelState
+              channelName={channel?.name}
+              serverId={activeServerId}
+              channelId={activeChannelId}
+              isArchived={channel?.isArchived}
+            />
           ) : shouldVirtualize ? (
             <div
               style={{
@@ -2719,6 +2485,19 @@ export function ChatArea({
           </div>
         </div>
 
+        {!selectionMode &&
+          !channel?.isArchived &&
+          replyToId &&
+          (() => {
+            const source = messageMap.get(replyToId)
+            return source &&
+              source.authorId === user?.id &&
+              !source.threadId &&
+              !source.sendStatus &&
+              source.content.trim() ? (
+              <DelegateMessage key={source.id} channelId={activeChannelId} message={source} />
+            ) : null
+          })()}
         {/* Message input or selection toolbar */}
         {selectionMode ? (
           <div className="px-6 py-3 bg-bg-secondary/50 backdrop-blur-md border-t border-border-subtle flex items-center gap-3">
@@ -2745,20 +2524,12 @@ export function ChatArea({
           <MemoMessageInput
             channelId={activeChannelId}
             channelName={channel?.name}
-            placeholder={
-              usesInboxTaskView && inboxViewMode === 'chat'
-                ? t('dm.inputPlaceholderToUser', { name: inboxBuddyName })
-                : undefined
-            }
             replyToId={replyToId}
             replyToMessage={replyToId ? (messageMap.get(replyToId) ?? null) : null}
             onClearReply={clearReply}
             messageMetadata={messageMetadata}
             externalFiles={droppedFiles}
             onExternalFilesConsumed={clearDroppedFiles}
-            enableTaskCards={usesInboxTaskView}
-            inboxViewMode={inboxViewMode}
-            onInboxViewModeChange={handleInboxViewModeChange}
           />
         )}
       </ChatPanel>
@@ -2991,22 +2762,6 @@ function HighlightedSearchText({ content, query }: { content: string; query: str
         ),
       )}
     </>
-  )
-}
-
-function InboxEmptyState() {
-  const { t } = useTranslation()
-
-  return (
-    <div className="flex h-full flex-col items-center justify-center px-4 text-center text-text-muted">
-      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10 text-primary">
-        <Inbox size={24} strokeWidth={2.4} />
-      </div>
-      <p className="mb-2 text-lg font-black text-text-primary">{t('inbox.empty.allTitle')}</p>
-      <p className="max-w-md text-sm font-semibold leading-6 text-text-muted">
-        {t('inbox.empty.allHint')}
-      </p>
-    </div>
   )
 }
 

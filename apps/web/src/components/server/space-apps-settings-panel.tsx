@@ -39,7 +39,7 @@ interface ServerMember {
     displayName?: string | null
     isBot?: boolean
   } | null
-  agent?: {
+  bot?: {
     id: string
     status?: string | null
   } | null
@@ -84,7 +84,7 @@ interface SpaceAppInstallation {
   defaultApprovalMode: 'none' | 'first_time' | 'every_time' | 'policy'
   grants?: Array<{
     id: string
-    buddyAgentId: string
+    botId: string
     permissions: string[]
     approvalMode: string
   }>
@@ -236,7 +236,7 @@ export function SpaceAppsSettingsPanel({ serverSlug }: { serverSlug: string }) {
   })
 
   const buddies = useMemo(
-    () => members.filter((member) => (member.isBot || member.user?.isBot) && member.agent?.id),
+    () => members.filter((member) => (member.isBot || member.user?.isBot) && member.bot?.id),
     [members],
   )
 
@@ -247,7 +247,7 @@ export function SpaceAppsSettingsPanel({ serverSlug }: { serverSlug: string }) {
 
   useEffect(() => {
     if (buddies.length > 0 && !selectedBuddyAgentId) {
-      setSelectedBuddyAgentId(buddies[0]?.agent?.id ?? '')
+      setSelectedBuddyAgentId(buddies[0]?.bot?.id ?? '')
     }
   }, [buddies, selectedBuddyAgentId])
 
@@ -324,7 +324,7 @@ export function SpaceAppsSettingsPanel({ serverSlug }: { serverSlug: string }) {
       fetchApi(`/api/servers/${serverSlug}/space-apps/${selectedApp!.appKey}/grants`, {
         method: 'POST',
         body: JSON.stringify({
-          buddyAgentId: selectedBuddyAgentId,
+          botId: selectedBuddyAgentId,
           permissions: selectedPermissions,
           approvalMode: 'none',
         }),
@@ -818,7 +818,7 @@ function DetailView(props: {
                       className="h-9 w-full rounded-lg border border-border-subtle bg-bg-primary px-3 text-sm text-text-primary outline-none focus:border-primary"
                     >
                       {props.buddies.map((buddy) => (
-                        <option key={buddy.agent!.id} value={buddy.agent!.id}>
+                        <option key={buddy.bot!.id} value={buddy.bot!.id}>
                           {buddy.nickname}
                         </option>
                       ))}

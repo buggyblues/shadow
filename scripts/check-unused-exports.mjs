@@ -18,11 +18,7 @@ const CONSUMER_DIRS = [
   'apps/server/src',
   'apps/web/src',
   'apps/admin/src',
-  'apps/desktop/src',
-  'apps/mobile/src',
-  'apps/mobile/app',
   'packages/sdk/src',
-  'packages/openclaw-shadowob/src',
   'packages/shared/src',
 ]
 

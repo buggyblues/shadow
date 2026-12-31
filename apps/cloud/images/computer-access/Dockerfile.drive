@@ -1,0 +1,21 @@
+# Layer on the egress-capable desktop. The daemon and helper run as one
+# unprivileged local account. FUSE accepts that account only (no allow_other).
+ARG DESKTOP_IMAGE
+FROM ${DESKTOP_IMAGE}
+USER root
+ARG DRIVE_UID
+ARG DRIVE_GID
+RUN set -eu; \
+    test "$DRIVE_UID" -gt 0 && test "$DRIVE_GID" -gt 0; \
+    test -x /opt/ninoid-python/bin/python3 && test -x /opt/ninoid-egress; \
+    if [ "$(id -g node)" != "$DRIVE_GID" ]; then groupmod -g "$DRIVE_GID" node; fi; \
+    if [ "$(id -u node)" != "$DRIVE_UID" ]; then usermod -u "$DRIVE_UID" node; fi; \
+    test "$(id -u node):$(id -g node)" = "$DRIVE_UID:$DRIVE_GID"; \
+    mkdir -p /mnt/ninoid && rmdir /scratch && \
+    ln -s /mnt/ninoid/projects /projects && ln -s /projects /scratch
+COPY bridge.py home.py network.sh /opt/
+COPY desktop/session desktop/activate /opt/desktop/
+RUN chmod 0444 /opt/bridge.py /opt/home.py /opt/network.sh && \
+    chmod 0555 /opt/desktop/session /opt/desktop/activate
+LABEL shadow.drive="v1"
+USER ${DRIVE_UID}:${DRIVE_GID}

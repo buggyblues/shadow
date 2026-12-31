@@ -1,0 +1,2014 @@
+{
+  "test": "native-authorization",
+  "observedUTC": "2026-12-27",
+  "host": {
+    "linux": "Ubuntu 24.04 x86_64",
+    "virtualCpu": 2,
+    "memoryMiB": 3660,
+    "workerRuntime": "runc",
+    "workerSlots": 2
+  },
+  "measurement": {
+    "percentiles": [
+      "p50",
+      "p95",
+      "p99"
+    ],
+    "statistic": "nearest rank",
+    "containerMemory": "cgroup v2 memory.current minus inactive_file, native sampled every 200ms and queued approximately every 1s plus monitoring overhead; peaks are lower bounds",
+    "gatewayMemory": "Rust process RSS, sampled every 25ms for gateway microbenchmark",
+    "zeroStatus": "no HTTP response, including client deadline",
+    "meterOnly": "synthetic leases/claims in a disposable schema, real Ninoid grant projection, no worker containers",
+    "nativeTurns": "Ninoid private chat, project authorization, official CLI binaries and Rust gateway",
+    "provider": "private Unix fixture, 15ms, 160 input / 4 output, no paid inference",
+    "workers": [
+      "OpenCode 2.6.7",
+      "Codex 0.180.0"
+    ]
+  },
+  "gateway": {
+    "before": [
+      {
+        "actors": 1000,
+        "boot": 200,
+        "elapsedMs": 228,
+        "dbSealedRead": false
+      },
+      {
+        "parallel": 1,
+        "count": 8,
+        "codes": {
+          "200": 8
+        },
+        "goodput": 14.59,
+        "successMs": [
+          67,
+          82.8,
+          82.8
+        ],
+        "allMs": [
+          67,
+          82.8,
+          82.8
+        ],
+        "rssMiB": 3.88,
+        "cpuSec": 0.02,
+        "durationSec": 0.55,
+        "forwarded": 8,
+        "peakUpstream": 1,
+        "wrongTenant": 0
+      },
+      {
+        "parallel": 8,
+        "count": 32,
+        "codes": {
+          "200": 32
+        },
+        "goodput": 7.44,
+        "successMs": [
+          899.9,
+          1805.4,
+          1820.1
+        ],
+        "allMs": [
+          899.9,
+          1805.4,
+          1820.1
+        ],
+        "rssMiB": 4.25,
+        "cpuSec": 0.02,
+        "durationSec": 4.3,
+        "forwarded": 32,
+        "peakUpstream": 4,
+        "wrongTenant": 0
+      },
+      {
+        "parallel": 32,
+        "count": 96,
+        "codes": {
+          "0": 33,
+          "200": 63
+        },
+        "goodput": 1.63,
+        "successMs": [
+          4692.9,
+          16402.1,
+          16582.7
+        ],
+        "allMs": [
+          15811.9,
+          17001.9,
+          17002.6
+        ],
+        "rssMiB": 5.5,
+        "cpuSec": 0.12,
+        "durationSec": 38.7,
+        "forwarded": 64,
+        "peakUpstream": 4,
+        "wrongTenant": 0
+      },
+      {
+        "parallel": 128,
+        "count": 128,
+        "codes": {
+          "0": 80,
+          "200": 32,
+          "429": 16
+        },
+        "goodput": 5.14,
+        "successMs": [
+          5758.5,
+          6173,
+          6217.5
+        ],
+        "allMs": [
+          33.9,
+          5993.4,
+          6173
+        ],
+        "rssMiB": 5.75,
+        "cpuSec": 0.04,
+        "durationSec": 6.22,
+        "forwarded": 32,
+        "peakUpstream": 4,
+        "wrongTenant": 0
+      }
+    ],
+    "leaseLookup": [
+      {
+        "actors": 1000,
+        "boot": 200,
+        "elapsedMs": 176,
+        "dbSealedRead": false
+      },
+      {
+        "parallel": 1,
+        "count": 8,
+        "codes": {
+          "200": 8
+        },
+        "goodput": 22.31,
+        "successMs": [
+          45.6,
+          51.7,
+          51.7
+        ],
+        "allMs": [
+          45.6,
+          51.7,
+          51.7
+        ],
+        "rssMiB": 4,
+        "cpuSec": 0.01,
+        "durationSec": 0.36,
+        "forwarded": 8,
+        "peakUpstream": 1,
+        "wrongTenant": 0
+      },
+      {
+        "parallel": 8,
+        "count": 32,
+        "codes": {
+          "200": 32
+        },
+        "goodput": 58.15,
+        "successMs": [
+          133.2,
+          153.6,
+          157.3
+        ],
+        "allMs": [
+          133.2,
+          153.6,
+          157.3
+        ],
+        "rssMiB": 4.38,
+        "cpuSec": 0.03,
+        "durationSec": 0.55,
+        "forwarded": 32,
+        "peakUpstream": 8,
+        "wrongTenant": 0
+      },
+      {
+        "parallel": 32,
+        "count": 96,
+        "codes": {
+          "200": 96
+        },
+        "goodput": 43.94,
+        "successMs": [
+          676.3,
+          879.3,
+          888.1
+        ],
+        "allMs": [
+          676.3,
+          879.3,
+          888.1
+        ],
+        "rssMiB": 5.63,
+        "cpuSec": 0.08,
+        "durationSec": 2.19,
+        "forwarded": 96,
+        "peakUpstream": 11,
+        "wrongTenant": 0
+      },
+      {
+        "parallel": 128,
+        "count": 128,
+        "codes": {
+          "200": 32,
+          "429": 96
+        },
+        "goodput": 56.21,
+        "successMs": [
+          512.8,
+          556.6,
+          558.7
+        ],
+        "allMs": [
+          41,
+          542.3,
+          556.6
+        ],
+        "rssMiB": 5.75,
+        "cpuSec": 0.02,
+        "durationSec": 0.57,
+        "forwarded": 32,
+        "peakUpstream": 11,
+        "wrongTenant": 0
+      },
+      {
+        "crossPrincipal": 403,
+        "exactRetry": 409,
+        "uncertainRetry": 409,
+        "afterRestart": 200
+      },
+      {
+        "receipt": [
+          {
+            "outcome": "pending",
+            "n": 1,
+            "hosts": 1,
+            "micros": null
+          },
+          {
+            "outcome": "settled",
+            "n": 171,
+            "hosts": 96,
+            "micros": "28728"
+          }
+        ],
+        "forwarded": 172,
+        "wrongTenant": 0
+      }
+    ],
+    "beforeOwnerFilter": [
+      {
+        "actors": 1000,
+        "boot": 200,
+        "elapsedMs": 188,
+        "dbSealedRead": false
+      },
+      {
+        "parallel": 1,
+        "count": 96,
+        "codes": {
+          "200": 96
+        },
+        "goodput": 23.04,
+        "successMs": [
+          42.9,
+          52.5,
+          61.8
+        ],
+        "allMs": [
+          42.9,
+          52.5,
+          61.8
+        ],
+        "rssMiB": 4,
+        "cpuSec": 0.13,
+        "durationSec": 4.17,
+        "forwarded": 96,
+        "peakUpstream": 1,
+        "wrongTenant": 0
+      },
+      {
+        "parallel": 8,
+        "count": 256,
+        "codes": {
+          "200": 256
+        },
+        "goodput": 28.37,
+        "successMs": [
+          286.6,
+          408.1,
+          425.6
+        ],
+        "allMs": [
+          286.6,
+          408.1,
+          425.6
+        ],
+        "rssMiB": 4.38,
+        "cpuSec": 0.25,
+        "durationSec": 9.02,
+        "forwarded": 256,
+        "peakUpstream": 8,
+        "wrongTenant": 0
+      },
+      {
+        "parallel": 32,
+        "count": 1000,
+        "codes": {
+          "200": 1000
+        },
+        "goodput": 10.86,
+        "successMs": [
+          3045.5,
+          5018.5,
+          5643.4
+        ],
+        "allMs": [
+          3045.5,
+          5018.5,
+          5643.4
+        ],
+        "rssMiB": 5.75,
+        "cpuSec": 1.13,
+        "durationSec": 92.12,
+        "forwarded": 1000,
+        "peakUpstream": 11,
+        "wrongTenant": 0
+      },
+      {
+        "parallel": 64,
+        "count": 1000,
+        "codes": {
+          "200": 32,
+          "429": 968
+        },
+        "goodput": 52.16,
+        "successMs": [
+          546.7,
+          605.5,
+          609.1
+        ],
+        "allMs": [
+          11.4,
+          27.5,
+          563.8
+        ],
+        "rssMiB": 6.38,
+        "cpuSec": 0.08,
+        "durationSec": 0.61,
+        "forwarded": 32,
+        "peakUpstream": 11,
+        "wrongTenant": 0
+      },
+      {
+        "parallel": 128,
+        "count": 1000,
+        "codes": {
+          "200": 32,
+          "429": 968
+        },
+        "goodput": 54.38,
+        "successMs": [
+          521.9,
+          581.2,
+          584.7
+        ],
+        "allMs": [
+          33.7,
+          66,
+          545.6
+        ],
+        "rssMiB": 6.38,
+        "cpuSec": 0.07,
+        "durationSec": 0.59,
+        "forwarded": 32,
+        "peakUpstream": 20,
+        "wrongTenant": 0
+      },
+      {
+        "crossPrincipal": 403,
+        "exactRetry": 409,
+        "uncertainRetry": 409,
+        "afterRestart": 200
+      },
+      {
+        "receipt": [
+          {
+            "outcome": "pending",
+            "n": 1,
+            "hosts": 1,
+            "micros": null
+          },
+          {
+            "outcome": "settled",
+            "n": 1419,
+            "hosts": 1000,
+            "micros": "238392"
+          }
+        ],
+        "forwarded": 1420,
+        "wrongTenant": 0
+      }
+    ],
+    "ownerFilter": [
+      {
+        "actors": 1000,
+        "boot": 200,
+        "elapsedMs": 135,
+        "dbSealedRead": false
+      },
+      {
+        "parallel": 1,
+        "count": 96,
+        "codes": {
+          "200": 96
+        },
+        "goodput": 29.11,
+        "successMs": [
+          32.8,
+          42.5,
+          53.8
+        ],
+        "allMs": [
+          32.8,
+          42.5,
+          53.8
+        ],
+        "rssMiB": 4,
+        "cpuSec": 0.12,
+        "durationSec": 3.3,
+        "forwarded": 96,
+        "peakUpstream": 1,
+        "wrongTenant": 0
+      },
+      {
+        "parallel": 8,
+        "count": 256,
+        "codes": {
+          "200": 256
+        },
+        "goodput": 84.28,
+        "successMs": [
+          93.1,
+          106.1,
+          117.6
+        ],
+        "allMs": [
+          93.1,
+          106.1,
+          117.6
+        ],
+        "rssMiB": 4.5,
+        "cpuSec": 0.19,
+        "durationSec": 3.04,
+        "forwarded": 256,
+        "peakUpstream": 8,
+        "wrongTenant": 0
+      },
+      {
+        "parallel": 32,
+        "count": 1000,
+        "codes": {
+          "200": 1000
+        },
+        "goodput": 75.95,
+        "successMs": [
+          413.8,
+          479.5,
+          613.6
+        ],
+        "allMs": [
+          413.8,
+          479.5,
+          613.6
+        ],
+        "rssMiB": 5.75,
+        "cpuSec": 0.81,
+        "durationSec": 13.17,
+        "forwarded": 1000,
+        "peakUpstream": 16,
+        "wrongTenant": 0
+      },
+      {
+        "parallel": 64,
+        "count": 1000,
+        "codes": {
+          "200": 32,
+          "429": 968
+        },
+        "goodput": 67.82,
+        "successMs": [
+          432.1,
+          464.2,
+          466.6
+        ],
+        "allMs": [
+          9.7,
+          18.7,
+          444.7
+        ],
+        "rssMiB": 6.25,
+        "cpuSec": 0.08,
+        "durationSec": 0.47,
+        "forwarded": 32,
+        "peakUpstream": 16,
+        "wrongTenant": 0
+      },
+      {
+        "parallel": 128,
+        "count": 1000,
+        "codes": {
+          "200": 32,
+          "429": 968
+        },
+        "goodput": 63.83,
+        "successMs": [
+          452.6,
+          494.2,
+          496.9
+        ],
+        "allMs": [
+          27.6,
+          46.4,
+          469.3
+        ],
+        "rssMiB": 6.25,
+        "cpuSec": 0.07,
+        "durationSec": 0.5,
+        "forwarded": 32,
+        "peakUpstream": 16,
+        "wrongTenant": 0
+      },
+      {
+        "crossPrincipal": 403,
+        "exactRetry": 409,
+        "uncertainRetry": 409,
+        "afterRestart": 200
+      },
+      {
+        "receipt": [
+          {
+            "outcome": "pending",
+            "n": 1,
+            "hosts": 1,
+            "micros": null
+          },
+          {
+            "outcome": "settled",
+            "n": 1419,
+            "hosts": 1000,
+            "micros": "238392"
+          }
+        ],
+        "forwarded": 1420,
+        "wrongTenant": 0
+      }
+    ],
+    "boundedAdmission": [
+      {
+        "actors": 1000,
+        "boot": 200,
+        "elapsedMs": 134,
+        "dbSealedRead": false
+      },
+      {
+        "parallel": 1,
+        "count": 96,
+        "codes": {
+          "200": 96
+        },
+        "goodput": 29.27,
+        "successMs": [
+          32.7,
+          44.3,
+          65.9
+        ],
+        "allMs": [
+          32.7,
+          44.3,
+          65.9
+        ],
+        "rssMiB": 4,
+        "cpuSec": 0.12,
+        "durationSec": 3.28,
+        "forwarded": 96,
+        "peakUpstream": 1,
+        "wrongTenant": 0
+      },
+      {
+        "parallel": 8,
+        "count": 256,
+        "codes": {
+          "200": 256
+        },
+        "goodput": 80.74,
+        "successMs": [
+          95.5,
+          119.9,
+          143.1
+        ],
+        "allMs": [
+          95.5,
+          119.9,
+          143.1
+        ],
+        "rssMiB": 4.5,
+        "cpuSec": 0.21,
+        "durationSec": 3.17,
+        "forwarded": 256,
+        "peakUpstream": 8,
+        "wrongTenant": 0
+      },
+      {
+        "parallel": 32,
+        "count": 1000,
+        "codes": {
+          "200": 1000
+        },
+        "goodput": 76.98,
+        "successMs": [
+          412.8,
+          465.7,
+          520.5
+        ],
+        "allMs": [
+          412.8,
+          465.7,
+          520.5
+        ],
+        "rssMiB": 5.88,
+        "cpuSec": 0.78,
+        "durationSec": 12.99,
+        "forwarded": 1000,
+        "peakUpstream": 17,
+        "wrongTenant": 0
+      },
+      {
+        "parallel": 64,
+        "count": 1000,
+        "codes": {
+          "200": 865,
+          "429": 135
+        },
+        "goodput": 72,
+        "successMs": [
+          843.5,
+          919.3,
+          949.4
+        ],
+        "allMs": [
+          824.8,
+          917.9,
+          945.3
+        ],
+        "rssMiB": 6.5,
+        "cpuSec": 0.67,
+        "durationSec": 12.01,
+        "forwarded": 865,
+        "peakUpstream": 16,
+        "wrongTenant": 0
+      },
+      {
+        "parallel": 128,
+        "count": 1000,
+        "codes": {
+          "200": 775,
+          "429": 225
+        },
+        "goodput": 66.82,
+        "successMs": [
+          1596.8,
+          1726,
+          1782.3
+        ],
+        "allMs": [
+          1518.6,
+          1708.1,
+          1779.5
+        ],
+        "rssMiB": 6.63,
+        "cpuSec": 0.61,
+        "durationSec": 11.6,
+        "forwarded": 775,
+        "peakUpstream": 14,
+        "wrongTenant": 0
+      },
+      {
+        "hotOk": 8,
+        "hotLimited": 16,
+        "restOk": 8
+      },
+      {
+        "crossPrincipal": 403,
+        "exactRetry": 409,
+        "uncertainRetry": 409,
+        "afterRestart": 200
+      },
+      {
+        "receipt": [
+          {
+            "outcome": "pending",
+            "n": 1,
+            "hosts": 1,
+            "micros": null
+          },
+          {
+            "outcome": "rejected",
+            "n": 16,
+            "hosts": 1,
+            "micros": null
+          },
+          {
+            "outcome": "settled",
+            "n": 3011,
+            "hosts": 1000,
+            "micros": "505848"
+          }
+        ],
+        "forwarded": 3012,
+        "wrongTenant": 0
+      }
+    ],
+    "executeOnly": [
+      {
+        "actors": 1000,
+        "boot": 200,
+        "elapsedMs": 135,
+        "dbSealedRead": false
+      },
+      {
+        "parallel": 1,
+        "count": 96,
+        "codes": {
+          "200": 96
+        },
+        "goodput": 30.06,
+        "successMs": [
+          33,
+          36.2,
+          41.9
+        ],
+        "allMs": [
+          33,
+          36.2,
+          41.9
+        ],
+        "rssMiB": 3.88,
+        "cpuSec": 0.13,
+        "durationSec": 3.19,
+        "forwarded": 96,
+        "peakUpstream": 1,
+        "wrongTenant": 0
+      },
+      {
+        "parallel": 8,
+        "count": 256,
+        "codes": {
+          "200": 256
+        },
+        "goodput": 74.63,
+        "successMs": [
+          102.8,
+          130.8,
+          172.5
+        ],
+        "allMs": [
+          102.8,
+          130.8,
+          172.5
+        ],
+        "rssMiB": 4.25,
+        "cpuSec": 0.2,
+        "durationSec": 3.43,
+        "forwarded": 256,
+        "peakUpstream": 8,
+        "wrongTenant": 0
+      },
+      {
+        "parallel": 32,
+        "count": 1000,
+        "codes": {
+          "200": 1000
+        },
+        "goodput": 75.17,
+        "successMs": [
+          419,
+          495.3,
+          524.1
+        ],
+        "allMs": [
+          419,
+          495.3,
+          524.1
+        ],
+        "rssMiB": 5.63,
+        "cpuSec": 0.77,
+        "durationSec": 13.3,
+        "forwarded": 1000,
+        "peakUpstream": 16,
+        "wrongTenant": 0
+      },
+      {
+        "parallel": 64,
+        "count": 1000,
+        "codes": {
+          "200": 782,
+          "429": 218
+        },
+        "goodput": 66.72,
+        "successMs": [
+          841.5,
+          1024.1,
+          1086.2
+        ],
+        "allMs": [
+          811.9,
+          1014.5,
+          1042.1
+        ],
+        "rssMiB": 6.38,
+        "cpuSec": 0.65,
+        "durationSec": 11.72,
+        "forwarded": 782,
+        "peakUpstream": 14,
+        "wrongTenant": 0
+      },
+      {
+        "parallel": 128,
+        "count": 1000,
+        "codes": {
+          "200": 777,
+          "429": 223
+        },
+        "goodput": 69.06,
+        "successMs": [
+          1503,
+          1632.3,
+          1681.9
+        ],
+        "allMs": [
+          1474.2,
+          1627.2,
+          1676.4
+        ],
+        "rssMiB": 6.5,
+        "cpuSec": 0.65,
+        "durationSec": 11.25,
+        "forwarded": 777,
+        "peakUpstream": 13,
+        "wrongTenant": 0
+      },
+      {
+        "hotOk": 8,
+        "hotLimited": 16,
+        "restOk": 8
+      },
+      {
+        "crossPrincipal": 403,
+        "exactRetry": 409,
+        "uncertainRetry": 409,
+        "afterRestart": 200
+      },
+      {
+        "receipt": [
+          {
+            "outcome": "pending",
+            "n": 1,
+            "hosts": 1,
+            "micros": null
+          },
+          {
+            "outcome": "rejected",
+            "n": 16,
+            "hosts": 1,
+            "micros": null
+          },
+          {
+            "outcome": "settled",
+            "n": 2930,
+            "hosts": 1000,
+            "micros": "492240"
+          }
+        ],
+        "forwarded": 2931,
+        "wrongTenant": 0
+      }
+    ]
+  },
+  "native": [
+    {
+      "tenants": 1,
+      "perTenant": 4,
+      "ackMs": {
+        "p50": 115.4,
+        "p95": 171.6,
+        "p99": 171.6
+      },
+      "codes": {
+        "200": 4
+      },
+      "unique": 4,
+      "submittedMs": 180,
+      "sample": 312,
+      "duration": 63.289,
+      "minAvailable": 1321.3,
+      "stats": {
+        "opencode": {
+          "startMiB": 81.95,
+          "maxMiB": 323.7,
+          "peakAnonMiB": 289.26,
+          "endMiB": 84.04,
+          "cpuSeconds": 24.494,
+          "meanCores": 0.387,
+          "oom": 0
+        },
+        "db": {
+          "startMiB": 200.52,
+          "maxMiB": 241.27,
+          "peakAnonMiB": 108.43,
+          "endMiB": 204.69,
+          "cpuSeconds": 45.735,
+          "meanCores": 0.723,
+          "oom": 0
+        },
+        "creative": {
+          "startMiB": 418.59,
+          "maxMiB": 428.41,
+          "peakAnonMiB": 415.92,
+          "endMiB": 396.83,
+          "cpuSeconds": 2.761,
+          "meanCores": 0.044,
+          "oom": 0
+        },
+        "accounts": {
+          "startMiB": 53.24,
+          "maxMiB": 61.95,
+          "peakAnonMiB": 54.36,
+          "endMiB": 53.24,
+          "cpuSeconds": 0.498,
+          "meanCores": 0.008,
+          "oom": 0
+        },
+        "gateway": {
+          "startMiB": 13.32,
+          "maxMiB": 13.34,
+          "peakAnonMiB": 11.78,
+          "endMiB": 13.34,
+          "cpuSeconds": 0.021,
+          "meanCores": 0,
+          "oom": 0
+        },
+        "tunnel": {
+          "startMiB": 23.64,
+          "maxMiB": 23.73,
+          "peakAnonMiB": 13.57,
+          "endMiB": 23.71,
+          "cpuSeconds": 0.142,
+          "meanCores": 0.002,
+          "oom": 0
+        },
+        "meter": {
+          "startMiB": 2.88,
+          "maxMiB": 2.88,
+          "peakAnonMiB": 0,
+          "endMiB": 2.88,
+          "cpuSeconds": 0,
+          "meanCores": 0,
+          "oom": 0
+        },
+        "fixture": {
+          "startMiB": 55.2,
+          "maxMiB": 55.57,
+          "peakAnonMiB": 0,
+          "endMiB": 55.57,
+          "cpuSeconds": 0.01,
+          "meanCores": 0,
+          "oom": 0
+        },
+        "runner": {
+          "startMiB": 119.66,
+          "maxMiB": 119.91,
+          "peakAnonMiB": 0,
+          "endMiB": 119.91,
+          "cpuSeconds": 1.14,
+          "meanCores": 0.018,
+          "oom": 0
+        }
+      },
+      "rows": [
+        {
+          "status": "completed",
+          "n": 4,
+          "queueMs": [
+            16851,
+            52660,
+            52660
+          ],
+          "workMs": [
+            9472,
+            11750,
+            11750
+          ],
+          "latencyMs": [
+            28601,
+            62537,
+            62537
+          ],
+          "elapsedMs": 62542,
+          "recoveries": 0,
+          "ok": 4
+        }
+      ]
+    },
+    {
+      "tenants": 2,
+      "perTenant": 6,
+      "ackMs": {
+        "p50": 897.7,
+        "p95": 1107.3,
+        "p99": 1107.3
+      },
+      "codes": {
+        "200": 12
+      },
+      "unique": 12,
+      "submittedMs": 1132,
+      "sample": 703,
+      "duration": 143.446,
+      "minAvailable": 1224.7,
+      "stats": {
+        "opencode": {
+          "startMiB": 84.05,
+          "maxMiB": 337.95,
+          "peakAnonMiB": 303.19,
+          "endMiB": 87.1,
+          "cpuSeconds": 44.893,
+          "meanCores": 0.313,
+          "oom": 0
+        },
+        "codex": {
+          "startMiB": 164.85,
+          "maxMiB": 219.81,
+          "peakAnonMiB": 101.51,
+          "endMiB": 169,
+          "cpuSeconds": 22.767,
+          "meanCores": 0.159,
+          "oom": 0
+        },
+        "db": {
+          "startMiB": 204.36,
+          "maxMiB": 265.33,
+          "peakAnonMiB": 130.94,
+          "endMiB": 211.12,
+          "cpuSeconds": 113.34,
+          "meanCores": 0.79,
+          "oom": 0
+        },
+        "creative": {
+          "startMiB": 406.69,
+          "maxMiB": 423.24,
+          "peakAnonMiB": 410.66,
+          "endMiB": 414.83,
+          "cpuSeconds": 4.323,
+          "meanCores": 0.03,
+          "oom": 0
+        },
+        "accounts": {
+          "startMiB": 53.27,
+          "maxMiB": 63.15,
+          "peakAnonMiB": 55.52,
+          "endMiB": 53.28,
+          "cpuSeconds": 1.2,
+          "meanCores": 0.008,
+          "oom": 0
+        },
+        "gateway": {
+          "startMiB": 13.62,
+          "maxMiB": 15.21,
+          "peakAnonMiB": 13.4,
+          "endMiB": 15.16,
+          "cpuSeconds": 0.062,
+          "meanCores": 0,
+          "oom": 0
+        },
+        "tunnel": {
+          "startMiB": 23.73,
+          "maxMiB": 23.86,
+          "peakAnonMiB": 13.7,
+          "endMiB": 23.85,
+          "cpuSeconds": 0.271,
+          "meanCores": 0.002,
+          "oom": 0
+        },
+        "meter": {
+          "startMiB": 4.12,
+          "maxMiB": 4.25,
+          "peakAnonMiB": 0,
+          "endMiB": 4.25,
+          "cpuSeconds": 0.02,
+          "meanCores": 0,
+          "oom": 0
+        },
+        "fixture": {
+          "startMiB": 55.95,
+          "maxMiB": 57.82,
+          "peakAnonMiB": 0,
+          "endMiB": 57.82,
+          "cpuSeconds": 0.04,
+          "meanCores": 0,
+          "oom": 0
+        },
+        "runner": {
+          "startMiB": 119.91,
+          "maxMiB": 120.28,
+          "peakAnonMiB": 0,
+          "endMiB": 120.28,
+          "cpuSeconds": 2.63,
+          "meanCores": 0.018,
+          "oom": 0
+        }
+      },
+      "rows": [
+        {
+          "status": "completed",
+          "n": 12,
+          "queueMs": [
+            52981,
+            125507,
+            125507
+          ],
+          "workMs": [
+            15021,
+            19137,
+            19137
+          ],
+          "latencyMs": [
+            68002,
+            141180,
+            141180
+          ],
+          "elapsedMs": 141466,
+          "recoveries": 0,
+          "ok": 12
+        }
+      ]
+    }
+  ],
+  "queued": {
+    "owners": 6,
+    "offered": 24,
+    "accepted": 24,
+    "deduplicated": 6,
+    "signedOut": 6,
+    "completed": 24,
+    "finishedAfterLogout": 24,
+    "admissionMs": [
+      753,
+      853,
+      853
+    ],
+    "ackMs": [
+      3176,
+      3374,
+      3403
+    ],
+    "queueMs": [
+      286144,
+      464887,
+      479444
+    ],
+    "executionMs": [
+      16947,
+      23727,
+      26240
+    ],
+    "latencyMs": [
+      303049,
+      476490,
+      494293
+    ],
+    "elapsedMs": 495378,
+    "recoveries": 0,
+    "peakLeases": 2,
+    "minAvailableMiB": 561.6,
+    "byEngine": [
+      {
+        "engine": "opencode",
+        "peak": 595.91,
+        "cpu": 31.766,
+        "oom": 0,
+        "at": 9316,
+        "computeMicros": 2175,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 217404,
+        "settled": 4
+      },
+      {
+        "engine": "opencode",
+        "peak": 591.17,
+        "cpu": 32.668,
+        "oom": 0,
+        "at": 3366,
+        "computeMicros": 2290,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 228970,
+        "settled": 4
+      },
+      {
+        "engine": "codex",
+        "peak": 102.78,
+        "cpu": 26.638,
+        "oom": 0,
+        "at": 355486,
+        "computeMicros": 1507,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 150645,
+        "settled": 4
+      },
+      {
+        "engine": "opencode",
+        "peak": 615.11,
+        "cpu": 50.831,
+        "oom": 0,
+        "at": 367015,
+        "computeMicros": 1198,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 119770,
+        "settled": 4
+      },
+      {
+        "engine": "codex",
+        "peak": 264.14,
+        "cpu": 24.405,
+        "oom": 0,
+        "at": 222228,
+        "computeMicros": 1335,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 133405,
+        "settled": 4
+      },
+      {
+        "engine": "codex",
+        "peak": 103.68,
+        "cpu": 24.477,
+        "oom": 0,
+        "at": 231963,
+        "computeMicros": 1350,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 134957,
+        "settled": 4
+      }
+    ]
+  },
+  "repeat": {
+    "owners": 6,
+    "offered": 24,
+    "accepted": 24,
+    "deduplicated": 6,
+    "signedOut": 6,
+    "completed": 24,
+    "finishedAfterLogout": 24,
+    "admissionMs": [
+      501,
+      539,
+      539
+    ],
+    "ackMs": [
+      922,
+      1217,
+      1269
+    ],
+    "queueMs": [
+      197839,
+      382095,
+      402717
+    ],
+    "executionMs": [
+      16856,
+      20994,
+      21538
+    ],
+    "latencyMs": [
+      217063,
+      401312,
+      419329
+    ],
+    "elapsedMs": 420065,
+    "recoveries": 0,
+    "peakLeases": 2,
+    "minAvailableMiB": 650,
+    "byEngine": [
+      {
+        "engine": "opencode",
+        "peak": 621.98,
+        "cpu": 48,
+        "oom": 0,
+        "at": 1739,
+        "computeMicros": 1311,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 131032,
+        "settled": 4
+      },
+      {
+        "engine": "opencode",
+        "peak": 628.29,
+        "cpu": 47.814,
+        "oom": 0,
+        "at": 4791,
+        "computeMicros": 1358,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 135777,
+        "settled": 4
+      },
+      {
+        "engine": "codex",
+        "peak": 101.96,
+        "cpu": 25.941,
+        "oom": 0,
+        "at": 285291,
+        "computeMicros": 1437,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 143635,
+        "settled": 4
+      },
+      {
+        "engine": "opencode",
+        "peak": 581.85,
+        "cpu": 53.044,
+        "oom": 0,
+        "at": 281404,
+        "computeMicros": 1315,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 131449,
+        "settled": 4
+      },
+      {
+        "engine": "codex",
+        "peak": 101.17,
+        "cpu": 25.544,
+        "oom": 0,
+        "at": 139841,
+        "computeMicros": 1406,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 140510,
+        "settled": 4
+      },
+      {
+        "engine": "codex",
+        "peak": 263.09,
+        "cpu": 27.703,
+        "oom": 0,
+        "at": 135669,
+        "computeMicros": 1514,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 151351,
+        "settled": 4
+      }
+    ],
+    "first": [
+      {
+        "allocated": 5705,
+        "healthy": 40739,
+        "claimed": 40739
+      },
+      {
+        "allocated": 5705,
+        "healthy": 43244,
+        "claimed": 43244
+      },
+      {
+        "allocated": 134141,
+        "healthy": 177989,
+        "claimed": 177989
+      },
+      {
+        "allocated": 138522,
+        "claimed": 175287,
+        "healthy": 177989
+      },
+      {
+        "allocated": 278998,
+        "claimed": 313540,
+        "healthy": 315615
+      },
+      {
+        "allocated": 285949,
+        "claimed": 328903,
+        "healthy": 330730
+      }
+    ],
+    "services": {
+      "db": 250.48,
+      "accounts": 5.92,
+      "creative": 10.15,
+      "gateway": 0.36,
+      "tunnel": 0.63
+    }
+  },
+  "optimized": {
+    "owners": 6,
+    "offered": 24,
+    "accepted": 24,
+    "deduplicated": 6,
+    "signedOut": 6,
+    "completed": 24,
+    "finishedAfterLogout": 24,
+    "admissionMs": [
+      638,
+      717,
+      717
+    ],
+    "ackMs": [
+      1381,
+      1724,
+      1725
+    ],
+    "queueMs": [
+      168443,
+      309616,
+      330565
+    ],
+    "executionMs": [
+      12707,
+      14582,
+      15720
+    ],
+    "latencyMs": [
+      180164,
+      324132,
+      344551
+    ],
+    "elapsedMs": 345926,
+    "recoveries": 0,
+    "peakLeases": 2,
+    "minAvailableMiB": 655.7,
+    "byEngine": [
+      {
+        "engine": "opencode",
+        "peak": 608.77,
+        "cpu": 47.352,
+        "oom": 0,
+        "at": 5449,
+        "computeMicros": 1054,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 105311,
+        "settled": 4
+      },
+      {
+        "engine": "opencode",
+        "peak": 590.59,
+        "cpu": 48.395,
+        "oom": 0,
+        "at": 2032,
+        "computeMicros": 1105,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 110440,
+        "settled": 4
+      },
+      {
+        "engine": "codex",
+        "peak": 279.19,
+        "cpu": 24.493,
+        "oom": 0,
+        "at": 115024,
+        "computeMicros": 1237,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 123674,
+        "settled": 4
+      },
+      {
+        "engine": "opencode",
+        "peak": 595.46,
+        "cpu": 47.556,
+        "oom": 0,
+        "at": 110768,
+        "computeMicros": 958,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 95766,
+        "settled": 4
+      },
+      {
+        "engine": "codex",
+        "peak": 94.84,
+        "cpu": 22.963,
+        "oom": 0,
+        "at": 237689,
+        "computeMicros": 1161,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 116029,
+        "settled": 4
+      },
+      {
+        "engine": "codex",
+        "peak": 103.92,
+        "cpu": 22.233,
+        "oom": 0,
+        "at": 205871,
+        "computeMicros": 1162,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 116119,
+        "settled": 4
+      }
+    ],
+    "first": [
+      {
+        "allocated": 5982,
+        "healthy": 46135,
+        "claimed": 46135
+      },
+      {
+        "allocated": 5982,
+        "claimed": 43732,
+        "healthy": 46135
+      },
+      {
+        "allocated": 108216,
+        "claimed": 138874,
+        "healthy": 140977
+      },
+      {
+        "allocated": 113696,
+        "claimed": 153959,
+        "healthy": 156509
+      },
+      {
+        "allocated": 204564,
+        "claimed": 241944,
+        "healthy": 243642
+      },
+      {
+        "allocated": 236461,
+        "claimed": 270527,
+        "healthy": 272440
+      }
+    ],
+    "services": {
+      "db": 99.76,
+      "accounts": 5.16,
+      "creative": 14.59,
+      "gateway": 0.37,
+      "tunnel": 0.58
+    }
+  },
+  "automatic": {
+    "owners": 6,
+    "offered": 24,
+    "accepted": 24,
+    "deduplicated": 6,
+    "signedOut": 6,
+    "completed": 24,
+    "finishedAfterLogout": 24,
+    "admissionMs": [
+      694,
+      764,
+      764
+    ],
+    "ackMs": [
+      1236,
+      1620,
+      1698
+    ],
+    "queueMs": [
+      156913,
+      309282,
+      324346
+    ],
+    "executionMs": [
+      11193,
+      15584,
+      15852
+    ],
+    "latencyMs": [
+      165948,
+      318617,
+      330982
+    ],
+    "elapsedMs": 331885,
+    "recoveries": 0,
+    "peakLeases": 2,
+    "minAvailableMiB": 1256.1,
+    "byEngine": [
+      {
+        "engine": "opencode",
+        "peak": 621.46,
+        "cpu": 47.478,
+        "oom": 0,
+        "at": 248548,
+        "computeMicros": 971,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 97071,
+        "settled": 4
+      },
+      {
+        "engine": "opencode",
+        "peak": 603.5,
+        "cpu": 45.65,
+        "oom": 0,
+        "at": 5514,
+        "computeMicros": 907,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 90691,
+        "settled": 4
+      },
+      {
+        "engine": "codex",
+        "peak": 161.71,
+        "cpu": 23.418,
+        "oom": 0,
+        "at": 5547,
+        "computeMicros": 1290,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 128989,
+        "settled": 4
+      },
+      {
+        "engine": "opencode",
+        "peak": 587.25,
+        "cpu": 44.338,
+        "oom": 0,
+        "at": 93622,
+        "computeMicros": 828,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 82765,
+        "settled": 4
+      },
+      {
+        "engine": "codex",
+        "peak": 106.26,
+        "cpu": 30.268,
+        "oom": 0,
+        "at": 177580,
+        "computeMicros": 1691,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 169099,
+        "settled": 4
+      },
+      {
+        "engine": "codex",
+        "peak": 104.79,
+        "cpu": 23.245,
+        "oom": 0,
+        "at": 132589,
+        "computeMicros": 1151,
+        "modelMicros": 672,
+        "heldMicros": 0,
+        "reservedMs": 115096,
+        "settled": 4
+      }
+    ],
+    "standby": 4,
+    "manualActionsBeforeLastReply": 0,
+    "first": [
+      {
+        "allocated": 247192,
+        "claimed": 280759,
+        "healthy": 283153
+      },
+      {
+        "allocated": 6434,
+        "claimed": 33458,
+        "healthy": 35639
+      },
+      {
+        "allocated": 6434,
+        "healthy": 44227,
+        "claimed": 44227
+      },
+      {
+        "allocated": 92235,
+        "claimed": 122197,
+        "healthy": 124435
+      },
+      {
+        "allocated": 176284,
+        "claimed": 210884,
+        "healthy": 213528
+      },
+      {
+        "allocated": 131023,
+        "claimed": 168864,
+        "healthy": 170702
+      }
+    ],
+    "services": {
+      "db": 105.4,
+      "accounts": 3.05,
+      "creative": 12.98,
+      "gateway": 0.26,
+      "tunnel": 0.64
+    }
+  },
+  "recovery": {
+    "privateCodex": {
+      "binary": "0.180.0",
+      "auth": "synthetic test API key",
+      "restoredBeforeCorruptionMs": 3421,
+      "invalidWriteIssue": "save_failed",
+      "retainedLastCommit": true,
+      "restoredAfterRepairMs": 3366,
+      "signedOutOnRebootMs": 2532,
+      "cliAndAccountReadAgree": true
+    },
+    "rotation": {
+      "profiles": 1,
+      "roleSelectProfile": false,
+      "checks": [
+        {
+          "step": "running",
+          "apply": true,
+          "accepted": false,
+          "rewrapped": false,
+          "payloadAndAnchorUnchanged": true,
+          "ms": 179
+        },
+        {
+          "step": "wrong",
+          "apply": true,
+          "accepted": false,
+          "rewrapped": false,
+          "payloadAndAnchorUnchanged": true,
+          "ms": 271
+        },
+        {
+          "step": "rehearse",
+          "apply": false,
+          "accepted": true,
+          "rewrapped": false,
+          "payloadAndAnchorUnchanged": true,
+          "ms": 197
+        },
+        {
+          "step": "apply",
+          "apply": true,
+          "accepted": true,
+          "rewrapped": true,
+          "payloadAndAnchorUnchanged": true,
+          "ms": 204
+        },
+        {
+          "step": "old",
+          "apply": false,
+          "accepted": false,
+          "rewrapped": false,
+          "payloadAndAnchorUnchanged": true,
+          "ms": 221
+        },
+        {
+          "step": "next",
+          "apply": false,
+          "accepted": true,
+          "rewrapped": false,
+          "payloadAndAnchorUnchanged": true,
+          "ms": 189
+        }
+      ],
+      "readyMs": [
+        1727,
+        3360,
+        4169
+      ],
+      "loginStates": [
+        "apiKey",
+        "apiKey",
+        "empty",
+        "empty"
+      ],
+      "deleted": true
+    },
+    "reconnect": {
+      "attempts": [
+        {
+          "case": "cross-project",
+          "code": 403
+        },
+        {
+          "case": "stale",
+          "code": 409
+        },
+        {
+          "case": "invalid profile",
+          "code": 409
+        },
+        {
+          "case": "restore",
+          "code": 200
+        },
+        {
+          "case": "same intent",
+          "code": 200
+        },
+        {
+          "case": "collision",
+          "code": 409
+        },
+        {
+          "case": "new intent",
+          "code": 409
+        }
+      ],
+      "stayedStopped": true,
+      "before": 14,
+      "after": 15,
+      "initialRejection": "fixture did not yet recognize the rotated credential",
+      "completionMs": 14230,
+      "holdBeforeMicros": 180000,
+      "holdAfterMicros": 180000
+    },
+    "wakeup": {
+      "atCapacityMs": 36990,
+      "onNewTurnMs": 33295,
+      "sameBot": true,
+      "oneReceipt": true,
+      "manualStopRespected": true
+    },
+    "interruptedAfterRevocation": {
+      "observedBeforeFixMinutes": 44,
+      "afterFix": "authorization_revoked",
+      "replayed": 0,
+      "unresolvedMicros": 180000
+    },
+    "personalPlan": {
+      "environment": "single-owner Linux self-host, Codex 0.180.0, synthetic signed OIDC issuer and synthetic Responses endpoint; no paid access",
+      "liveProvider": false,
+      "login": {
+        "stateMismatchHttp": 400,
+        "negativeCases": [
+          "client mismatch",
+          "nonce mismatch",
+          "access denied",
+          "changed profile"
+        ],
+        "principalChoices": 2,
+        "neighborChoices": 0,
+        "visibleBeforeLogin": 0,
+        "visibleAfterLogout": 0
+      },
+      "session": {
+        "filesScanned": 4,
+        "plainCredentialMarkerHits": 0,
+        "crossPrincipalReplyBytes": 0,
+        "secondBrokerAcquiredLock": false,
+        "restartMs": 853,
+        "accountUnchanged": true,
+        "uncertainRefreshAttempts": 1,
+        "uncertainRestarts": 2,
+        "invalidGrantLeftSession": false
+      },
+      "run": {
+        "readyMs": 40964,
+        "firstReplyMs": 14302,
+        "firstSettled": 1,
+        "afterBrokerRestart": {
+          "clientSessionHttp": 401,
+          "replyMs": 15141,
+          "verified": true,
+          "settled": 2
+        },
+        "withdrawal": {
+          "authorizationGoneMs": 150,
+          "stoppedMs": 11048,
+          "settled": 2,
+          "moreCharges": false
+        },
+        "renewal": {
+          "oldRevision": 409,
+          "neighbor": 403,
+          "explicit": 200,
+          "replayed": 200,
+          "autoStarted": false,
+          "readyAfterStartMs": 32849,
+          "replyMs": 15227
+        }
+      },
+      "quota": {
+        "signal": "subscription_sharing_usage_limit_exceeded",
+        "priorIntervalEndMs": 81129,
+        "intervalEndMs": 1459,
+        "observedUnavailableMs": 1269,
+        "observedStoppedMs": 1571,
+        "requests": 1,
+        "task": "interrupted",
+        "settled": 0,
+        "heldMicros": 0,
+        "pausedAfterRestart": true,
+        "autoStartedOnResume": false
+      }
+    },
+    "loggedOutAcceptedTurns": [
+      {
+        "engine": "OpenCode",
+        "completionMs": 14550
+      },
+      {
+        "engine": "Codex",
+        "completionMs": 16980
+      }
+    ],
+    "sessionAfterLogout": 401,
+    "withdrawalDuringRequest": {
+      "unavailableObservedMs": 1494,
+      "uncertainObservedMs": 1873,
+      "restartStatus": 409,
+      "otherTenantCompletionMs": 10326,
+      "unresolvedHoldMicros": 180000,
+      "settledIncrementMicros": 0
+    },
+    "checkpoint": {
+      "regularCleanCycles": 5,
+      "verifiedSignIns": 5,
+      "verifiedSignOuts": 5,
+      "browserState": [
+        "persistent HttpOnly cookie",
+        "Local Storage",
+        "IndexedDB"
+      ],
+      "fixtureFiles": [
+        "Codex",
+        "OpenCode",
+        "gh",
+        "glab"
+      ],
+      "desktopRestartsMs": [
+        3374,
+        3439,
+        3417,
+        3380,
+        3389,
+        4266,
+        3537,
+        3393,
+        4418,
+        2612,
+        4265,
+        2542,
+        3394,
+        3375,
+        3498
+      ],
+      "periodicIntervalsMs": [
+        29741,
+        30746,
+        29547,
+        30696
+      ],
+      "afterAccessKillMs": [
+        25019,
+        25027,
+        24248
+      ],
+      "finalRecoveringMs": 4813,
+      "finalReplacementMs": 24248,
+      "afterForgetRows": 0,
+      "nonOwnerChange": 404,
+      "staleChange": 409,
+      "runningChange": 409
+    },
+    "negativeControls": {
+      "cookiePersistence": {
+        "termSignal": [
+          3,
+          5
+        ],
+        "browserClose": [
+          5,
+          5
+        ]
+      },
+      "preFixColdMessageStuck": 1,
+      "preFixCodexInterrupted": 4,
+      "modelAuthenticationHttpStatus": 401
+    }
+  },
+  "noCredentialMisroutes": true,
+  "accountingMatched": true
+}

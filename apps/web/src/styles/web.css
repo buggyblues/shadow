@@ -197,60 +197,7 @@
   animation: online-pulse 2s infinite;
 }
 
-@keyframes notification-bell-shake {
-  0%,
-  100% {
-    transform: rotate(0deg);
-  }
-  12% {
-    transform: rotate(-14deg);
-  }
-  24% {
-    transform: rotate(12deg);
-  }
-  36% {
-    transform: rotate(-9deg);
-  }
-  48% {
-    transform: rotate(7deg);
-  }
-  60% {
-    transform: rotate(-4deg);
-  }
-  72% {
-    transform: rotate(3deg);
-  }
-}
-
-@keyframes notification-bell-wave {
-  0% {
-    opacity: 0.72;
-    transform: scale(1);
-  }
-  70% {
-    opacity: 0;
-    transform: scale(2.05);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(2.05);
-  }
-}
-
-.notification-bell-shake {
-  animation: notification-bell-shake 1.8s ease-in-out infinite;
-  transform-origin: 50% 8%;
-}
-
-.notification-bell-wave {
-  animation: notification-bell-wave 1.8s ease-out infinite;
-}
-
-.notification-bell-wave-delayed {
-  animation-delay: 0.65s;
-}
-
-.avatar-notification-bell {
+.avatar-notification-center {
   background:
     radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.18), transparent 24%),
     linear-gradient(145deg, rgba(28, 34, 40, 0.92), rgba(8, 10, 14, 0.94));
@@ -261,13 +208,13 @@
     0 2px 7px rgba(0, 0, 0, 0.38);
 }
 
-.avatar-notification-bell:hover {
+.avatar-notification-center:hover {
   background:
     radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.22), transparent 24%),
     linear-gradient(145deg, rgba(32, 40, 46, 0.96), rgba(10, 13, 18, 0.96));
 }
 
-.avatar-notification-bell[data-unread="true"] {
+.avatar-notification-center[data-unread="true"] {
   color: var(--color-accent);
   border-color: color-mix(in srgb, var(--color-accent) 76%, transparent);
   box-shadow:
@@ -276,13 +223,6 @@
     0 2px 7px rgba(0, 0, 0, 0.42),
     0 0 0 1px color-mix(in srgb, var(--color-accent) 26%, transparent),
     0 0 12px color-mix(in srgb, var(--color-accent) 38%, transparent);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .notification-bell-shake,
-  .notification-bell-wave {
-    animation: none;
-  }
 }
 
 @keyframes voice-recording-pulse {

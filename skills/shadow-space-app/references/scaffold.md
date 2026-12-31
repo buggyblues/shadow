@@ -51,8 +51,8 @@ The generated `status.get` command is only a protocol smoke test. Replace or ext
 4. Implement domain data and commands.
 5. Replace the iframe shell with the real Space App UI. The UI must call Space App-owned `/api/*`, not command ingress routes.
 6. Run local preview through `shadowob space-app preview --manifest-file`.
-7. For Cloud runtime publish, keep the project under `$SHADOWOB_WORKSPACE`, `/workspace`, or `/home/shadow`, then run `PORT=<port> pnpm start:background` and verify `/health` with `curl`.
-8. Publish only after state paths and backup policy are declared.
+7. Deploy the application on an authorized HTTPS host and verify the manifest URL and API paths.
+8. Review the target Space and permissions before installing the hosted manifest with `shadowob space-app publish --server <server> --manifest-url <url>`.
 
 ## Guardrails
 

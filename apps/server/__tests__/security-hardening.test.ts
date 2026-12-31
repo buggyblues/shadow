@@ -1,17 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { validateJsonLimits } from '../src/lib/json-limits'
 import { assertSafeHttpUrl } from '../src/lib/ssrf'
+import { RentalService } from '../src/modules/agents/services/rental.service'
+import { EconomyPolicyService } from '../src/modules/billing/services/economy-policy.service'
+import { CartService } from '../src/modules/commerce/services/cart.service'
+import { PolicyService } from '../src/modules/identity/services/policy.service'
+import { ChannelAccessService } from '../src/modules/messaging/services/channel-access.service'
 import { actorFromAuthenticatedUser } from '../src/security/actor'
-import { CartService } from '../src/services/cart.service'
-import { validateCloudTemplatePolicy } from '../src/services/cloud-template-policy.service'
-import {
-  DIY_CLOUD_MAX_ESTIMATED_TOKENS,
-  estimateDiyCloudInputBudget,
-} from '../src/services/diy-cloud.service'
-import { EconomyPolicyService } from '../src/services/economy-policy.service'
-import { PolicyService } from '../src/services/policy.service'
-import { RentalService } from '../src/services/rental.service'
-import { ReviewService } from '../src/services/review.service'
 
 describe('validateJsonLimits', () => {
   const limits = {
@@ -51,71 +46,6 @@ describe('validateJsonLimits', () => {
       ok: false,
       error: 'JSON array exceeds 3 items',
     })
-  })
-})
-
-describe('Cloud template policy', () => {
-  const baseTemplate = {
-    version: '1.0.0',
-    use: [{ plugin: 'model-provider' }],
-    deployments: {
-      agents: [{ id: 'agent-1', runtime: 'openclaw' }],
-    },
-  }
-
-  it('accepts official plugin references and rejects unsafe template controls', () => {
-    expect(validateCloudTemplatePolicy(baseTemplate)).toMatchObject({
-      ok: true,
-      pluginIds: ['model-provider'],
-    })
-    expect(
-      validateCloudTemplatePolicy({
-        ...baseTemplate,
-        use: [{ plugin: 'unknown-plugin' }],
-      }),
-    ).toMatchObject({ ok: false, error: 'Unknown or unsupported Cloud plugin: unknown-plugin' })
-    expect(
-      validateCloudTemplatePolicy({
-        ...baseTemplate,
-        deployments: {
-          agents: [
-            {
-              id: 'agent-1',
-              runtime: 'openclaw',
-              networking: { type: 'unrestricted' },
-            },
-          ],
-        },
-      }),
-    ).toMatchObject({ ok: false, error: 'Unrestricted network policy is not permitted' })
-    expect(
-      validateCloudTemplatePolicy({
-        ...baseTemplate,
-        deployments: {
-          agents: [
-            {
-              id: 'agent-1',
-              runtime: 'openclaw',
-              securityContext: { privileged: true },
-            },
-          ],
-        },
-      }),
-    ).toMatchObject({
-      ok: false,
-      error: 'Template-level securityContext overrides are not permitted',
-    })
-  })
-
-  it('estimates DIY generation token budget before model calls', () => {
-    const budget = estimateDiyCloudInputBudget({
-      prompt: 'x'.repeat(64),
-      feedback: 'y'.repeat(32),
-      previousConfig: { value: 'z'.repeat(64) },
-    })
-
-    expect(budget.estimatedTokens).toBeGreaterThan(0)
-    expect(DIY_CLOUD_MAX_ESTIMATED_TOKENS).toBeGreaterThan(budget.estimatedTokens)
   })
 })
 
@@ -223,9 +153,9 @@ describe('Actor and PolicyService', () => {
         ownerId: 'owner-1',
       }),
     ).toMatchObject({
-      kind: 'agent',
+      kind: 'bot',
       userId: 'bot-1',
-      agentId: 'agent-1',
+      botId: 'agent-1',
       ownerId: 'owner-1',
     })
   })
@@ -245,6 +175,12 @@ describe('Actor and PolicyService', () => {
       getUserChannelIds: vi.fn(),
     }
     const policy = new PolicyService({
+      channelAccessService: new ChannelAccessService({
+        serverDao,
+        channelDao,
+        channelMemberDao,
+        friendshipDao: { isBlocked: async () => false },
+      } as unknown as ConstructorParameters<typeof ChannelAccessService>[0]),
       serverDao,
       channelDao,
       channelMemberDao,
@@ -256,6 +192,7 @@ describe('Actor and PolicyService', () => {
     )
 
     channelDao.findById.mockResolvedValue({
+      kind: 'server',
       id: 'channel-1',
       serverId: 'server-1',
       isPrivate: true,
@@ -277,6 +214,7 @@ describe('Actor and PolicyService', () => {
 describe('EconomyPolicyService', () => {
   function createPolicy(user: { economyStatus: string; isAdmin: boolean }) {
     return new EconomyPolicyService({
+      friendshipDao: { isBlocked: async () => false },
       db: {
         select: () => ({
           from() {
@@ -325,7 +263,7 @@ describe('EconomyPolicyService', () => {
 
     await expect(
       policy.authorize({
-        actor: { kind: 'agent', userId: 'user-1', agentId: 'agent-1', scopes: [] },
+        actor: { kind: 'bot', userId: 'user-1', botId: 'agent-1', scopes: [] },
         action: 'offer.purchase',
         resource: { kind: 'offer', id: 'offer-1' },
         dataClass: 'financial',
@@ -396,57 +334,6 @@ describe('CartService security validation', () => {
   })
 })
 
-describe('ReviewService security validation', () => {
-  const reviewDao = {
-    create: vi.fn(),
-    findByUserAndOrder: vi.fn(),
-    getAverageRating: vi.fn(),
-  }
-  const orderDao = {
-    findById: vi.fn(),
-    getItems: vi.fn(),
-  }
-  const productService = {
-    updateRatingStats: vi.fn(),
-  }
-  let service: ReviewService
-
-  beforeEach(() => {
-    vi.clearAllMocks()
-    service = new ReviewService({
-      reviewDao,
-      orderDao,
-      productService,
-    } as unknown as ConstructorParameters<typeof ReviewService>[0])
-    orderDao.findById.mockResolvedValue({
-      id: 'order-1',
-      buyerId: 'user-1',
-      status: 'completed',
-    })
-    reviewDao.findByUserAndOrder.mockResolvedValue(null)
-  })
-
-  it('rejects reviews for products that were not purchased in the order', async () => {
-    orderDao.getItems.mockResolvedValue([{ productId: 'product-other' }])
-
-    await expect(service.createReview('user-1', 'order-1', 'product-target', 5)).rejects.toThrow(
-      'Product was not purchased in this order',
-    )
-    expect(reviewDao.create).not.toHaveBeenCalled()
-  })
-
-  it('allows reviews only for purchased products', async () => {
-    orderDao.getItems.mockResolvedValue([{ productId: 'product-target' }])
-    reviewDao.create.mockResolvedValue({ id: 'review-1' })
-    reviewDao.getAverageRating.mockResolvedValue({ avgRating: 5, ratingCount: 1 })
-
-    await expect(service.createReview('user-1', 'order-1', 'product-target', 5)).resolves.toEqual({
-      id: 'review-1',
-    })
-    expect(productService.updateRatingStats).toHaveBeenCalledWith('product-target', 5, 1)
-  })
-})
-
 describe('RentalService security validation', () => {
   const agentListingDao = {
     create: vi.fn(),
@@ -478,12 +365,13 @@ describe('RentalService security validation', () => {
     ledgerService.debit.mockResolvedValue(undefined)
     ledgerService.credit.mockResolvedValue(undefined)
     service = new RentalService({
+      db: { transaction: (run: (tx: object) => unknown) => run({}) },
       agentListingDao,
-      rentalContractDao,
+      rentalContractDao: { ...rentalContractDao, lockById: rentalContractDao.findById },
       rentalUsageDao,
       rentalViolationDao,
       ledgerService,
-      agentDao,
+      agentDao: { ...agentDao, lockById: agentDao.findById },
       userDao,
     } as unknown as ConstructorParameters<typeof RentalService>[0])
   })
@@ -493,35 +381,40 @@ describe('RentalService security validation', () => {
 
     await expect(
       service.createListing('owner-1', {
-        agentId: 'agent-1',
+        botId: 'agent-1',
         title: 'Listing',
+        baseDailyRate: 10,
+        messageFee: 0,
       }),
-    ).rejects.toThrow('Agent does not belong to listing owner')
+    ).rejects.toThrow('Bot does not belong to listing owner')
     expect(agentListingDao.create).not.toHaveBeenCalled()
   })
 
-  it('rejects marketplace listings for private Buddy agents', async () => {
+  it('rejects marketplace listings for private Bot agents', async () => {
     agentDao.findById.mockResolvedValue({
       id: 'agent-1',
       ownerId: 'owner-1',
-      config: { buddyMode: 'private' },
+      config: { botMode: 'private' },
     })
 
     await expect(
       service.createListing('owner-1', {
-        agentId: 'agent-1',
-        title: 'Private Buddy listing',
+        botId: 'agent-1',
+        title: 'Private Bot listing',
+        baseDailyRate: 10,
+        messageFee: 0,
       }),
-    ).rejects.toThrow('Private Buddy cannot be listed or rented')
+    ).rejects.toThrow('Private Bot cannot be listed or rented')
     expect(agentListingDao.create).not.toHaveBeenCalled()
   })
 
-  it('requires a bound agent actor before recording rental usage', async () => {
+  it('requires a bound Bot actor before recording rental usage', async () => {
     rentalContractDao.findById.mockResolvedValue({
       id: 'contract-1',
       status: 'active',
       listingId: 'listing-1',
-      hourlyRate: 10,
+      baseDailyRate: 10,
+      messageFee: 0,
       platformFeeRate: 500,
       tenantId: 'tenant-1',
     })
@@ -531,7 +424,7 @@ describe('RentalService security validation', () => {
         startedAt: '2026-05-05T00:00:00.000Z',
         durationMinutes: 60,
       }),
-    ).rejects.toThrow('Usage recording requires an agent actor')
+    ).rejects.toThrow('Usage recording requires a Bot actor')
     expect(rentalUsageDao.create).not.toHaveBeenCalled()
   })
 
@@ -540,11 +433,12 @@ describe('RentalService security validation', () => {
       id: 'contract-1',
       status: 'active',
       listingId: 'listing-1',
-      hourlyRate: 10,
+      baseDailyRate: 10,
+      messageFee: 0,
       platformFeeRate: 500,
       tenantId: 'tenant-1',
     })
-    agentListingDao.findById.mockResolvedValue({ id: 'listing-1', agentId: 'agent-bound' })
+    agentListingDao.findById.mockResolvedValue({ id: 'listing-1', botId: 'agent-bound' })
     agentDao.findByUserId.mockResolvedValue({ id: 'agent-other', userId: 'bot-1' })
 
     await expect(
@@ -554,24 +448,25 @@ describe('RentalService security validation', () => {
           startedAt: '2026-05-05T00:00:00.000Z',
           durationMinutes: 60,
         },
-        { kind: 'agent', userId: 'bot-1', scopes: ['rental:usage:write'] },
+        { kind: 'bot', userId: 'bot-1', scopes: ['rental:usage:write'] },
       ),
-    ).rejects.toThrow('Agent is not bound to this rental contract')
+    ).rejects.toThrow('Bot is not bound to this rental contract')
     expect(rentalUsageDao.create).not.toHaveBeenCalled()
   })
 
-  it('requires rental usage capability for the bound agent actor', async () => {
+  it('requires rental usage capability for the bound Bot actor', async () => {
     rentalContractDao.findById.mockResolvedValue({
       id: 'contract-1',
       contractNo: 'RC-1',
       status: 'active',
       listingId: 'listing-1',
-      hourlyRate: 10,
+      baseDailyRate: 10,
+      messageFee: 0,
       platformFeeRate: 500,
       tenantId: 'tenant-1',
       ownerId: 'owner-1',
     })
-    agentListingDao.findById.mockResolvedValue({ id: 'listing-1', agentId: 'agent-bound' })
+    agentListingDao.findById.mockResolvedValue({ id: 'listing-1', botId: 'agent-bound' })
     agentDao.findByUserId.mockResolvedValue({ id: 'agent-bound', userId: 'bot-1' })
 
     await expect(
@@ -581,9 +476,9 @@ describe('RentalService security validation', () => {
           startedAt: '2026-05-05T00:00:00.000Z',
           durationMinutes: 60,
         },
-        { kind: 'agent', userId: 'bot-1', agentId: 'agent-bound', scopes: [] },
+        { kind: 'bot', userId: 'bot-1', botId: 'agent-bound', scopes: [] },
       ),
-    ).rejects.toThrow('Agent actor is missing rental usage capability')
+    ).rejects.toThrow('Bot actor is missing rental usage capability')
     expect(rentalUsageDao.create).not.toHaveBeenCalled()
   })
 
@@ -594,12 +489,13 @@ describe('RentalService security validation', () => {
       contractNo: 'RC-1',
       status: 'active',
       listingId: 'listing-1',
-      hourlyRate: 10,
+      baseDailyRate: 10,
+      messageFee: 0,
       platformFeeRate: 500,
       tenantId: 'tenant-1',
       ownerId: 'owner-1',
     })
-    agentListingDao.findById.mockResolvedValue({ id: 'listing-1', agentId: 'agent-bound' })
+    agentListingDao.findById.mockResolvedValue({ id: 'listing-1', botId: 'agent-bound' })
     agentDao.findByUserId.mockResolvedValue({ id: 'agent-bound', userId: 'bot-1' })
     rentalUsageDao.findByUsageEventId.mockResolvedValue(existingUsage)
 
@@ -612,9 +508,9 @@ describe('RentalService security validation', () => {
           usageEventId: 'evt-usage-1',
         },
         {
-          kind: 'agent',
+          kind: 'bot',
           userId: 'bot-1',
-          agentId: 'agent-bound',
+          botId: 'agent-bound',
           scopes: ['rental:usage:write'],
         },
       ),

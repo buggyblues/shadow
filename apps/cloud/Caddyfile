@@ -1,0 +1,24 @@
+# Import this snippet inside the one Ninoid site. Worker lease callbacks
+# use the private Hono listener, never the public Studio bot API.
+(shadow_platform) {
+  route {
+    # Anonymous HTML and fingerprinted browser resources only. Keep range, RPC and SSE intact.
+    @webDocument {
+      method GET HEAD
+      path /community/* /assets/*
+      not header Range *
+    }
+    encode @webDocument zstd gzip
+    @identity path_regexp shadowIdentity ^/api/v1/(session|sessions(/[^/]+)?|me(/permissions)?|creators/([^/]+|by-handle/[^/]+))/?$
+    reverse_proxy @identity 127.0.0.1:{$SHADOW_API_PORT:3000}
+    @accounts path /api/avatars/* /api/oauth/* /api/v1/webhooks/stripe /api/v1/business /api/v1/business/* /api/v1/project-services /api/v1/project-services/* /api/v1/notification-center /api/v1/notification-center/* /api/v1/hosted-apps /api/v1/hosted-apps/*
+    reverse_proxy @accounts 127.0.0.1:{$SHADOW_API_PORT:3000}
+    @creative path /api/v1/* /api/docs /api/docs/* /api/openapi.json /studio /studio/* /community /community/* /
+    reverse_proxy @creative 127.0.0.1:{$SHADOW_CREATIVE_PORT:4010} {
+      header_up X-Ninoid-Site mounted
+    }
+    @platform path /api/* /socket.io/* /health
+    reverse_proxy @platform 127.0.0.1:{$SHADOW_API_PORT:3000}
+    reverse_proxy 127.0.0.1:{$SHADOW_CREATIVE_PORT:4010}
+  }
+}

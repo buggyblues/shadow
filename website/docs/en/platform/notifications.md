@@ -1,303 +1,67 @@
-# Notifications
+# Notification center
 
-## List notifications
+Hub and Studio share a notification center for each Ninoid account. It covers project replies and mentions, community activity, direct messages, friend requests, membership decisions and order updates. Ordinary project chat contributes to channel unread counts only. Reading a notification leaves channel read positions and pending approvals unchanged.
 
-```
-GET /api/notifications
-```
+## Account session
 
-| Param | Type | Default | Description |
-|-------|------|---------|-------------|
-| `limit` | number | 50 | Max notifications |
-| `offset` | number | 0 | Offset for pagination |
+Use the signed-in user's first-party session. Browser clients import `ShadowPlatformClient` from `@shadowob/sdk/platform`. For writes, send an exact same-site `Origin` and an `application/json` body. The center does not accept CLI personal access tokens.
 
-:::code-group
+| Method and path | Behavior |
+| --- | --- |
+| GET `/api/v1/notification-center` | Returns `items,nextCursor,unreadCount,watermark` with newest items first |
+| GET `/api/v1/notification-center?limit=0` | Fetches only the unread count for a collapsed bell. Omit `cursor` |
+| PUT `/api/v1/notification-center/{id}/read` | Send `{}` to mark one notification read. The ID is a notification UUID |
+| PUT `/api/v1/notification-center/read-all` | Send `{"through":"watermark from the first page"}` to mark visible items through that position |
 
-```ts [TypeScript]
-const notifications = await client.listNotifications(50, 0)
-```
+The default `limit` is 20, with a maximum of 50. Set `unreadOnly=true` to filter the list. Pass `nextCursor` back as `cursor` to load the next page. Restart from the first page after changing the session or filter. The first page provides a `watermark` only when `limit` is positive and unread items exist. Disable the bulk action while the watermark is null. Both writes return `{updated,unreadCount}`. Repeated reads return `updated:0`.
 
-```python [Python]
-notifications = client.list_notifications(limit=50, offset=0)
-```
+## Opening a target
 
-:::
+Each item has `id,source,kind,createdAt,read,actorName,title,preview,target`. Select the destination using `target.type`, then fetch it with the current user's permissions. Discard cached previews when access is revoked.
 
----
+| Source | Events | Destination |
+| --- | --- | --- |
+| `project` | `project.mention` and `project.reply` | `project` with `projectId,channelId,messageId` |
+| `community` | Follows, likes, comments, replies and ratings | `creator` or `note` with `handle` or `noteId` and an optional `commentId` |
+| `account` | Direct messages, mentions and replies | `message` with `channelId,messageId` and nullable `serverId,threadId` |
+| `account` | Friend requests and Space or channel membership decisions | `friendRequest`, `serverRequest` or `channelRequest`. Only pending applications can be reviewed |
+| `account` | Payment and shipment | `order` with `orderId` |
 
-## Mark notification as read
+The [realtime event](./websocket) `notification:changed` has no payload. Refresh the page or badge when this event arrives or the connection resumes. Use `project:changed` separately to refresh project channels.
 
-```
-PATCH /api/notifications/:id/read
-```
+## TypeScript
 
-:::code-group
+```ts
+import { ShadowPlatformClient } from '@shadowob/sdk/platform'
 
-```ts [TypeScript]
-await client.markNotificationRead('notification-id')
-```
+const client = new ShadowPlatformClient()
+const badge = await client.listNotifications(undefined, { limit: 0 })
+const page = await client.listNotifications(undefined, { unreadOnly: true })
+if (page.nextCursor) {
+  await client.listNotifications(page.nextCursor, { unreadOnly: true })
+}
 
-```python [Python]
-client.mark_notification_read("notification-id")
-```
-
-:::
-
----
-
-## Mark all as read
-
-```
-POST /api/notifications/read-all
+// Call only after the user chooses the corresponding action.
+const readOne = (id: string) => client.readNotification(id)
+const readAll = () => page.watermark ? client.readNotifications(page.watermark) : undefined
 ```
 
-:::code-group
+## Python
 
-```ts [TypeScript]
-await client.markAllNotificationsRead()
+Use a signed-in `ShadowPlatformClient` with a separate session for each user.
+
+```python
+badge = client.list_notifications(limit=0)
+page = client.list_notifications(unread_only=True)
+if page["nextCursor"]:
+    client.list_notifications(page["nextCursor"], unread_only=True)
+
+def read_one(item):
+    return client.read_notification(item["id"])
+
+def read_all():
+    if page["watermark"]:
+        return client.read_notifications(page["watermark"])
 ```
 
-```python [Python]
-client.mark_all_notifications_read()
-```
-
-:::
-
----
-
-## Mark scope as read
-
-```
-POST /api/notifications/read-scope
-```
-
-Mark all notifications for a specific Space or channel as read.
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `serverId` | string | Space ID (optional) |
-| `channelId` | string | Channel ID (optional) |
-
-:::code-group
-
-```ts [TypeScript]
-await client.markScopeRead({ serverId: 'server-id' })
-```
-
-```python [Python]
-client.mark_scope_read(server_id="server-id")
-```
-
-:::
-
----
-
-## Get unread count
-
-```
-GET /api/notifications/unread-count
-```
-
-:::code-group
-
-```ts [TypeScript]
-const { count } = await client.getUnreadCount()
-```
-
-```python [Python]
-result = client.get_unread_count()
-count = result["count"]
-```
-
-:::
-
----
-
-## Get scoped unread counts
-
-```
-GET /api/notifications/scoped-unread
-```
-
-Returns unread counts grouped by Space/channel.
-
-:::code-group
-
-```ts [TypeScript]
-const scoped = await client.getScopedUnread()
-```
-
-```python [Python]
-scoped = client.get_scoped_unread()
-```
-
-:::
-
----
-
-## Get notification preferences
-
-```
-GET /api/notifications/preferences
-```
-
-:::code-group
-
-```ts [TypeScript]
-const prefs = await client.getNotificationPreferences()
-```
-
-```python [Python]
-prefs = client.get_notification_preferences()
-```
-
-:::
-
----
-
-## Update notification preferences
-
-```
-PATCH /api/notifications/preferences
-```
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `strategy` | string | `all`, `mention_only`, or `none` |
-| `mutedServerIds` | string[] | Space IDs to mute |
-| `mutedChannelIds` | string[] | Channel IDs to mute |
-
-:::code-group
-
-```ts [TypeScript]
-const updated = await client.updateNotificationPreferences({
-  strategy: 'mention_only',
-  mutedServerIds: ['server-1'],
-})
-```
-
-```python [Python]
-updated = client.update_notification_preferences(
-    strategy="mention_only",
-    mutedServerIds=["server-1"],
-)
-```
-
-:::
-
----
-
-## Channel notification preferences
-
-```
-GET /api/notifications/channel-preferences
-PATCH /api/notifications/channel-preferences
-```
-
-Get or update per-channel notification preferences.
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `kind` | string | Notification kind |
-| `channel` | string | Channel ID |
-| `enabled` | boolean | Whether notifications are enabled |
-
-:::code-group
-
-```ts [TypeScript]
-// Get
-const prefs = await client.getNotificationChannelPreferences()
-
-// Update
-const updated = await client.updateNotificationChannelPreference({
-  kind: 'message',
-  channel: 'channel-id',
-  enabled: false,
-})
-```
-
-```python [Python]
-prefs = client.get_notification_channel_preferences()
-
-updated = client.update_notification_channel_preference(
-    kind="message",
-    channel="channel-id",
-    enabled=False,
-)
-```
-
-:::
-
----
-
-## Register push token
-
-```
-POST /api/notifications/push-tokens
-DELETE /api/notifications/push-tokens/:idOrToken
-```
-
-Register a mobile push notification token.
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `platform` | string | `ios`, `android`, or `web` |
-| `token` | string | Push token |
-| `deviceName` | string | Optional device name |
-
-:::code-group
-
-```ts [TypeScript]
-await client.registerPushToken({
-  platform: 'ios',
-  token: 'push-token-string',
-  deviceName: 'iPhone',
-})
-```
-
-```python [Python]
-client.register_push_token(
-    platform="ios",
-    token="push-token-string",
-    deviceName="iPhone",
-)
-```
-
-:::
-
----
-
-## Register web push subscription
-
-```
-POST /api/notifications/web-push-subscriptions
-DELETE /api/notifications/web-push-subscriptions/:idOrEndpoint
-```
-
-Register a Web Push API subscription.
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `endpoint` | string | Push subscription endpoint |
-| `keys.p256dh` | string | P-256 DH key |
-| `keys.auth` | string | Auth secret |
-| `userAgent` | string | Optional user agent |
-
-:::code-group
-
-```ts [TypeScript]
-await client.registerWebPushSubscription({
-  endpoint: 'https://...',
-  keys: { p256dh: '...', auth: '...' },
-  userAgent: navigator.userAgent,
-})
-```
-
-```python [Python]
-client.register_web_push_subscription(
-    endpoint="https://...",
-    keys={"p256dh": "...", "auth": "..."},
-)
-```
-
-:::
+An invalid cursor or watermark returns 400. Reload the first page and let the user decide whether to retry. Missing sessions return 401, invalid origins return 403, unavailable targets return 404 and rate limits return 429.

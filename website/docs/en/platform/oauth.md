@@ -374,12 +374,12 @@ These endpoints use an **OAuth access token** (`Authorization: Bearer <access_to
 |--------|----------|-------|-------------|
 | `GET` | `/api/oauth/workspaces/:id` | `workspaces:read` | Get workspace info |
 
-### Buddies
+### Bots
 
 | Method | Endpoint | Scope | Description |
 |--------|----------|-------|-------------|
-| `POST` | `/api/oauth/buddies` | `buddies:create` | Create a Buddy |
-| `POST` | `/api/oauth/buddies/:id/messages` | `buddies:manage` | Buddy sends a message |
+| `POST` | `/api/oauth/bots` | `bots:create` | Create a Bot |
+| `POST` | `/api/oauth/bots/:id/messages` | `bots:manage` | Bot sends a message |
 
 ---
 
@@ -399,8 +399,8 @@ These endpoints use an **OAuth access token** (`Authorization: Bearer <access_to
 | `attachments:write` | Upload attachments |
 | `workspaces:read` | View workspace information |
 | `workspaces:write` | Modify workspace files |
-| `buddies:create` | Create Buddies |
-| `buddies:manage` | Manage Buddies and send messages |
+| `bots:create` | Create Bots |
+| `bots:manage` | Manage Bots and send messages |
 
 :::tip
 See [Platform Apps](/platform/platform-apps) for a complete example of building a real application using the OAuth API.

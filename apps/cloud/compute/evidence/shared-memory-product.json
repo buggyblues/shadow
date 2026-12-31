@@ -1,0 +1,69 @@
+{
+    "allocationMiB": 232,
+    "cleaned": true,
+    "detectedByMs": 1881,
+    "dockerConfirmed": true,
+    "guestMiB": 224,
+    "guestOom": true,
+    "hostCount": 1,
+    "kills": 1,
+    "nameCheck": true,
+    "newGeneration": true,
+    "observedMs": 677,
+    "oomCount": 3,
+    "peer": {
+        "clients": 24,
+        "elapsedMs": 913,
+        "perSecond": 26.29,
+        "phase": "peer",
+        "resources": {
+            "south": {
+                "cpuUs": 66132,
+                "endBytes": 11071488,
+                "peakBytes": 11591680,
+                "startBytes": 10362880,
+                "throttledPeriods": 0
+            }
+        },
+        "results": {
+            "south": {
+                "backpressure": 10,
+                "completionMs": [
+                    138,
+                    223,
+                    234,
+                    246,
+                    258,
+                    271,
+                    286,
+                    299,
+                    321,
+                    339,
+                    352,
+                    360,
+                    377,
+                    405,
+                    735,
+                    800,
+                    811,
+                    822,
+                    837,
+                    853,
+                    867,
+                    881,
+                    896,
+                    912
+                ],
+                "count": 24,
+                "p50": 360,
+                "p95": 896,
+                "p99": 912
+            }
+        }
+    },
+    "peerIntact": true,
+    "recoveredMs": 635,
+    "savedFile": true,
+    "staleGuards": 3,
+    "test": "shared-memory"
+}

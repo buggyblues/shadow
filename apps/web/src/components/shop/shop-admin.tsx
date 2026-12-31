@@ -28,6 +28,15 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import {
+  spaceShopId,
+  spaceProducts,
+  spaceProduct,
+  removeProduct,
+  writeProduct,
+  spaceOrders,
+  updateOrder,
+} from '../../lib/shop-api'
 import { fetchApi } from '../../lib/api'
 import { compressImageForUpload } from '../../lib/image-upload'
 import { showToast } from '../../lib/toast'
@@ -176,12 +185,11 @@ function ProductManager({ serverId }: { serverId: string }) {
   const [search, setSearch] = useState('')
 
   const { data: productsData } = useQuery({
-    queryKey: ['shop-products', serverId],
-    queryFn: () =>
-      fetchApi<{ products: Product[]; total: number }>(`/api/servers/${serverId}/shop/products`),
+    queryKey: ['shop-products', serverId, 'manage'],
+    queryFn: ({ signal }) => spaceProducts(serverId, { status: 'all' }, signal),
   })
 
-  const products = productsData?.products || []
+  const products = productsData || []
 
   const filtered = useMemo(() => {
     if (!search.trim()) return products
@@ -192,8 +200,7 @@ function ProductManager({ serverId }: { serverId: string }) {
   }, [products, search])
 
   const deleteMutation = useMutation({
-    mutationFn: (productId: string) =>
-      fetchApi(`/api/servers/${serverId}/shop/products/${productId}`, { method: 'DELETE' }),
+    mutationFn: async (productId: string) => removeProduct(await spaceShopId(serverId), productId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['shop-products', serverId] })
       showToast(t('shop.productDeleted'), 'success')
@@ -466,7 +473,7 @@ function ProductForm({ serverId, product, onCancel, onSaved }: ProductFormProps)
 
   const { data: editingProductDetail } = useQuery({
     queryKey: ['shop-product-detail', serverId, product?.id],
-    queryFn: () => fetchApi<Product>(`/api/servers/${serverId}/shop/products/${product!.id}`),
+    queryFn: () => spaceProduct(serverId, product!.id),
     enabled: isEditing,
   })
 
@@ -675,18 +682,7 @@ function ProductForm({ serverId, product, onCancel, onSaved }: ProductFormProps)
         }))
       }
 
-      if (isEditing) {
-        return fetchApi<Product>(`/api/servers/${serverId}/shop/products/${product!.id}`, {
-          method: 'PUT',
-          body: JSON.stringify(body),
-          headers: { 'Content-Type': 'application/json' },
-        })
-      }
-      return fetchApi<Product>(`/api/servers/${serverId}/shop/products`, {
-        method: 'POST',
-        body: JSON.stringify(body),
-        headers: { 'Content-Type': 'application/json' },
-      })
+      return writeProduct(await spaceShopId(serverId), body, product?.id)
     },
     onSuccess: async (savedProduct) => {
       if (product?.id) {
@@ -1582,12 +1578,7 @@ function OrderManager({ serverId }: { serverId: string }) {
       status: 'processing' | 'shipped' | 'delivered' | 'completed' | 'cancelled' | 'refunded'
       trackingNo?: string
       sellerNote?: string
-    }) =>
-      fetchApi(`/api/servers/${serverId}/shop/orders/${orderId}/status`, {
-        method: 'PUT',
-        body: JSON.stringify({ status, trackingNo, sellerNote }),
-        headers: { 'Content-Type': 'application/json' },
-      }),
+    }) => updateOrder(serverId, orderId, { status, trackingNo, sellerNote }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-orders', serverId] })
       showToast(t('shop.orderStatusUpdated'), 'success')
@@ -1597,9 +1588,12 @@ function OrderManager({ serverId }: { serverId: string }) {
 
   const { data: orders = [] } = useQuery({
     queryKey: ['admin-orders', serverId, filterMode],
-    queryFn: () =>
-      fetchApi<AdminOrder[]>(
-        `/api/servers/${serverId}/shop/orders/manage${filterMode === 'pending' ? '?status=paid' : ''}`,
+    queryFn: ({ signal }) =>
+      spaceOrders<AdminOrder>(
+        serverId,
+        'merchant',
+        filterMode === 'pending' ? 'paid' : null,
+        signal,
       ),
   })
 
@@ -1755,7 +1749,7 @@ function ShopSettings({ serverId }: { serverId: string }) {
   const [shopDesc, setShopDesc] = useState(shop?.description || '')
   const [logoUrl, setLogoUrl] = useState(shop?.logoUrl || '')
   const [bannerUrl, setBannerUrl] = useState(shop?.bannerUrl || '')
-  const [supportBuddyUserId, setSupportBuddyUserId] = useState('')
+  const [supportBotUserId, setSupportBotUserId] = useState('')
 
   const { data: membersData } = useQuery({
     queryKey: ['server-members', serverId],
@@ -1776,7 +1770,7 @@ function ShopSettings({ serverId }: { serverId: string }) {
       setShopDesc(shop.description || '')
       setLogoUrl(shop.logoUrl || '')
       setBannerUrl(shop.bannerUrl || '')
-      setSupportBuddyUserId((shop.settings?.supportBuddyUserId as string | undefined) || '')
+      setSupportBotUserId((shop.settings?.supportBotUserId as string | undefined) || '')
     }
   }, [shop])
 
@@ -1791,7 +1785,7 @@ function ShopSettings({ serverId }: { serverId: string }) {
           bannerUrl,
           settings: {
             ...(shop?.settings || {}),
-            supportBuddyUserId: supportBuddyUserId || null,
+            supportBotUserId: supportBotUserId || null,
           },
         }),
       }),
@@ -1875,8 +1869,8 @@ function ShopSettings({ serverId }: { serverId: string }) {
           <p className="text-xs text-text-muted  mb-3">{t('shop.adminSupportBuddyDesc')}</p>
           <div className="relative">
             <select
-              value={supportBuddyUserId}
-              onChange={(e) => setSupportBuddyUserId(e.target.value)}
+              value={supportBotUserId}
+              onChange={(e) => setSupportBotUserId(e.target.value)}
               className="w-full p-3 pr-10 bg-bg-secondary text-sm rounded-xl border border-border-subtle appearance-none"
             >
               <option value="">{t('shop.adminSupportBuddyNone')}</option>

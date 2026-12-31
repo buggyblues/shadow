@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { loginSchema, registerSchema } from '../src/validators/auth.schema'
-import { createChannelSchema, updateChannelSchema } from '../src/validators/channel.schema'
+import { loginSchema, registerSchema } from '../src/modules/identity/validation/auth.schema'
+import {
+  createChannelSchema,
+  updateChannelSchema,
+} from '../src/modules/messaging/validation/channel.schema'
 import {
   createPollSchema,
   createThreadSchema,
@@ -8,13 +11,13 @@ import {
   reactionSchema,
   sendMessageSchema,
   updateMessageSchema,
-} from '../src/validators/message.schema'
+} from '../src/modules/messaging/validation/message.schema'
 import {
   createServerSchema,
   joinServerSchema,
   updateServerDesktopLayoutSchema,
   updateServerSchema,
-} from '../src/validators/server.schema'
+} from '../src/modules/community/validation/server.schema'
 
 describe('Channel Validators', () => {
   describe('createChannelSchema', () => {
@@ -68,6 +71,14 @@ describe('Channel Validators', () => {
       })
       expect(result.success).toBe(false)
     })
+  })
+
+  it('rejects the reserved inbox prefix while allowing ordinary topics and clears', () => {
+    const topic = 'shadow:buddy-inbox:private'
+    expect(createChannelSchema.safeParse({ name: 'notes', topic }).success).toBe(false)
+    expect(updateChannelSchema.safeParse({ topic }).success).toBe(false)
+    expect(updateChannelSchema.safeParse({ topic: 'Notes about ' + topic }).success).toBe(true)
+    expect(updateChannelSchema.safeParse({ topic: null }).success).toBe(true)
   })
 
   describe('updateChannelSchema', () => {
@@ -151,7 +162,7 @@ describe('Message Validators', () => {
           collaboration: {
             id: '550e8400-e29b-41d4-a716-446655440000',
             rootMessageId: '550e8400-e29b-41d4-a716-446655440002',
-            buddyId: '550e8400-e29b-41d4-a716-446655440001',
+            botId: '550e8400-e29b-41d4-a716-446655440001',
             turn: 1,
             target: 'thread',
             threadId: '550e8400-e29b-41d4-a716-446655440003',
@@ -222,8 +233,8 @@ describe('Message Validators', () => {
             appName: 'Kanban',
             serverId: 'server-1',
             serverSlug: 'growth',
-            channelId: 'inbox-1',
-            channelKind: 'inbox',
+            channelId: 'channel-1',
+            channelKind: 'server',
           },
         },
       })
@@ -468,9 +479,8 @@ describe('Server Validators', () => {
             widthCells: 10,
             heightCells: 2,
             rotation: -3,
-            defaultAgentId: '550e8400-e29b-41d4-a716-446655440001',
-            inboxViewMode: 'chat',
-            placeholder: 'Ask Buddy anything',
+            defaultBotId: '550e8400-e29b-41d4-a716-446655440001',
+            placeholder: 'Ask Bot anything',
             completionItems: ['Summarize today', 'Draft a reply'],
             updatedAt: '2026-06-24T00:00:00.000Z',
           },

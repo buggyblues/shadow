@@ -1,4 +1,4 @@
-const API_BASE = '/api/admin'
+export const API_BASE = '/api/admin'
 
 export async function apiFetch<T>(path: string, opts?: RequestInit): Promise<T> {
   const token = localStorage.getItem('admin_token') ?? ''
@@ -26,6 +26,7 @@ export interface PaginatedResponse<T> {
   total: number
   limit: number
   offset: number
+  nextOffset: number | null
 }
 
 export interface Stats {
@@ -36,6 +37,16 @@ export interface Stats {
   totalChannels: number
   totalInviteCodes: number
   usedInviteCodes: number
+  trends?: {
+    periodDays: number
+    points: Array<{
+      date: string
+      newUsers: number
+      messages: number
+      activeUsers: number
+      usedInviteCodes: number
+    }>
+  }
 }
 
 export interface InviteCode {
@@ -89,17 +100,19 @@ export interface Message {
 
 export interface MessageListResponse {
   messages: Message[]
-  hasMore: boolean
+  nextCursor: string | null
 }
 
-export interface AdminAgent {
+export interface AdminBot {
   id: string
   userId: string
   kernelType: string
-  config: Record<string, unknown>
   ownerId: string
   status: 'running' | 'stopped' | 'error'
-  containerId: string | null
+  oauthAppId: string | null
+  lastHeartbeat: string | null
+  totalOnlineSeconds: number
+  createdAt: string
   updatedAt: string
   botUser?: {
     id: string
@@ -129,37 +142,6 @@ export interface PasswordChangeLog {
     username: string
     displayName: string | null
   } | null
-}
-
-export interface CloudTemplate {
-  id: string
-  slug: string
-  name: string
-  description: string | null
-  source: 'official' | 'community'
-  reviewStatus: 'draft' | 'pending' | 'approved' | 'rejected'
-  reviewNote: string | null
-  tags: string[]
-  category: string | null
-  baseCost: number | null
-  deployCount: number
-  content: Record<string, unknown>
-  createdAt: string
-  updatedAt: string
-  authorId: string | null
-}
-
-export interface CloudTemplateRefreshResult {
-  ok: true
-  templatesDir: string
-  totalFiles: number
-  created: number
-  updated: number
-  skipped: number
-  pruned: number
-  slugs: string[]
-  skippedFiles: Array<{ file: string; reason: string }>
-  prunedSlugs: string[]
 }
 
 export interface SpaceAppInstallation {

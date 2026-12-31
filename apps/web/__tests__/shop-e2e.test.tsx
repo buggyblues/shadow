@@ -1,5 +1,7 @@
 /** @vitest-environment jsdom */
 
+import { queryClient as sharedClient } from '../src/lib/query-client'
+import { useAuthStore } from '../src/stores/auth.store'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -57,6 +59,19 @@ function renderWithQuery(ui: React.ReactNode) {
 const serverId = '550e8400-e29b-41d4-a716-446655440000'
 
 beforeEach(async () => {
+  sharedClient.clear()
+  sharedClient.setQueryData(['shop', serverId], { id: 's1', serverId })
+  useAuthStore.setState({
+    user: {
+      id: 'u1',
+      email: 'buyer@example.test',
+      username: 'buyer',
+      displayName: null,
+      avatarUrl: null,
+    },
+    isAuthenticated: true,
+  })
+  sessionStorage.clear()
   fetchApiMock.mockReset()
   showToastMock.mockReset()
   localStorage.clear()
@@ -100,7 +115,7 @@ describe('Shop UI E2E (real interaction)', () => {
 
     fetchApiMock.mockImplementation((path: string) => {
       if (path.includes('/shop/cart')) return Promise.resolve(cart)
-      if (path.includes('/shop/orders')) return Promise.resolve({ id: 'o1' })
+      if (path.includes('/api/shops/s1/orders')) return Promise.resolve({ id: 'o1' })
       return Promise.resolve({})
     })
 
@@ -117,13 +132,13 @@ describe('Shop UI E2E (real interaction)', () => {
 
     await waitFor(() => {
       expect(fetchApiMock).toHaveBeenCalledWith(
-        `/api/servers/${serverId}/shop/orders`,
+        '/api/shops/s1/orders',
         expect.objectContaining({ method: 'POST' }),
       )
     })
 
     const orderCall = fetchApiMock.mock.calls.find((c) =>
-      String(c[0]).includes(`/api/servers/${serverId}/shop/orders`),
+      String(c[0]).includes('/api/shops/s1/orders'),
     )
     expect(orderCall).toBeTruthy()
     const payload = JSON.parse(String(orderCall?.[1]?.body)) as {
@@ -149,7 +164,7 @@ describe('Shop UI E2E (real interaction)', () => {
 
     fetchApiMock.mockImplementation((path: string) => {
       if (path.includes('/shop/cart')) return Promise.resolve(cart)
-      if (path.includes('/shop/orders')) return Promise.reject(new Error('库存不足(400)'))
+      if (path.includes('/api/shops/s1/orders')) return Promise.reject(new Error('库存不足(400)'))
       return Promise.resolve({})
     })
 
@@ -168,53 +183,59 @@ describe('Shop UI E2E (real interaction)', () => {
 
   it('订单页应支持状态筛选并按状态请求', async () => {
     fetchApiMock.mockImplementation((path: string) => {
-      if (String(path).endsWith('/shop/orders')) {
-        return Promise.resolve([
-          {
-            id: 'o-init',
-            orderNo: 'NOINIT01',
-            shopId: 's1',
-            buyerId: 'u1',
-            status: 'pending',
-            totalAmount: 10,
-            currency: 'CNY',
-            createdAt: '2026-01-01T00:00:00.000Z',
-            items: [
-              {
-                id: 'oi-init',
-                productId: 'p-init',
-                productName: '初始订单',
-                specValues: [],
-                price: 10,
-                quantity: 1,
-              },
-            ],
-          },
-        ])
+      if (String(path).includes('/api/orders?shopId=s1&limit=')) {
+        return Promise.resolve({
+          items: [
+            {
+              id: 'o-init',
+              orderNo: 'NOINIT01',
+              shopId: 's1',
+              buyerId: 'u1',
+              status: 'pending',
+              totalAmount: 10,
+              currency: 'CNY',
+              createdAt: '2026-01-01T00:00:00.000Z',
+              items: [
+                {
+                  id: 'oi-init',
+                  productId: 'p-init',
+                  productName: '初始订单',
+                  specValues: [],
+                  price: 10,
+                  quantity: 1,
+                },
+              ],
+            },
+          ],
+          nextOffset: null,
+        })
       }
-      if (String(path).includes('/shop/orders?status=paid')) {
-        return Promise.resolve([
-          {
-            id: 'o-paid',
-            orderNo: 'NO0002',
-            shopId: 's1',
-            buyerId: 'u1',
-            status: 'paid',
-            totalAmount: 200,
-            currency: 'CNY',
-            createdAt: '2026-01-01T00:00:00.000Z',
-            items: [
-              {
-                id: 'oi1',
-                productId: 'p1',
-                productName: '已支付商品',
-                specValues: [],
-                price: 200,
-                quantity: 1,
-              },
-            ],
-          },
-        ])
+      if (String(path).includes('/api/orders?shopId=s1&status=paid')) {
+        return Promise.resolve({
+          items: [
+            {
+              id: 'o-paid',
+              orderNo: 'NO0002',
+              shopId: 's1',
+              buyerId: 'u1',
+              status: 'paid',
+              totalAmount: 200,
+              currency: 'CNY',
+              createdAt: '2026-01-01T00:00:00.000Z',
+              items: [
+                {
+                  id: 'oi1',
+                  productId: 'p1',
+                  productName: '已支付商品',
+                  specValues: [],
+                  price: 200,
+                  quantity: 1,
+                },
+              ],
+            },
+          ],
+          nextOffset: null,
+        })
       }
       return Promise.resolve({})
     })
@@ -226,8 +247,8 @@ describe('Shop UI E2E (real interaction)', () => {
 
     await waitFor(() => {
       expect(fetchApiMock).toHaveBeenCalledWith(
-        `/api/servers/${serverId}/shop/orders?status=paid`,
-        undefined,
+        '/api/orders?shopId=s1&status=paid&limit=100&offset=0',
+        expect.objectContaining({ signal: expect.anything() }),
       )
     })
     expect((await screen.findAllByText('已支付商品')).length).toBeGreaterThan(0)
@@ -237,7 +258,7 @@ describe('Shop UI E2E (real interaction)', () => {
     fetchApiMock.mockImplementation((path: string) => {
       if (path === `/api/servers/${serverId}/shop`) {
         return Promise.resolve({
-          id: 'shop-1',
+          id: 's1',
           serverId,
           name: '星港服务站',
           description: '把服务器里的服务、徽章和文件整理成清晰货架',
@@ -251,20 +272,21 @@ describe('Shop UI E2E (real interaction)', () => {
         return Promise.resolve([
           {
             id: 'cat-1',
-            shopId: 'shop-1',
+            shopId: 's1',
             name: '会员服务',
             slug: 'member-service',
             position: 1,
           },
         ])
       }
-      if (String(path).startsWith(`/api/servers/${serverId}/shop/products`)) {
+      if (String(path).startsWith('/api/shops/s1/products')) {
         return Promise.resolve({
           total: 1,
-          products: [
+          nextOffset: null,
+          items: [
             {
               id: 'product-1',
-              shopId: 'shop-1',
+              shopId: 's1',
               categoryId: 'cat-1',
               name: '创作者会员徽章',
               slug: 'creator-badge',
@@ -337,11 +359,12 @@ describe('Shop UI E2E (real interaction)', () => {
     ]
 
     fetchApiMock.mockImplementation((path: string, options?: RequestInit) => {
-      if (String(path).includes('/shop/orders/o1/review') && options?.method === 'POST') {
+      if (String(path).includes('/api/orders/o1/reviews') && options?.method === 'POST') {
         return Promise.resolve({ success: true })
       }
-      if (String(path).includes('/shop/orders/o1/reviews')) return Promise.resolve([])
-      if (String(path).includes('/shop/orders')) return Promise.resolve(orders)
+      if (String(path).includes('/api/orders/o1/reviews')) return Promise.resolve([])
+      if (String(path).includes('/api/orders?shopId=s1'))
+        return Promise.resolve({ items: orders, nextOffset: null })
       return Promise.resolve({})
     })
 
@@ -356,9 +379,7 @@ describe('Shop UI E2E (real interaction)', () => {
 
     await waitFor(() => {
       const reviewCall = fetchApiMock.mock.calls.find(
-        (c) =>
-          String(c[0]).includes(`/api/servers/${serverId}/shop/orders/o1/review`) &&
-          c[1]?.method === 'POST',
+        (c) => String(c[0]).includes('/api/orders/o1/reviews') && c[1]?.method === 'POST',
       )
       expect(reviewCall).toBeTruthy()
       const body = JSON.parse(String(reviewCall?.[1]?.body)) as {
@@ -395,11 +416,12 @@ describe('Shop UI E2E (real interaction)', () => {
     ]
 
     fetchApiMock.mockImplementation((path: string, options?: RequestInit) => {
-      if (String(path).includes('/shop/orders/o2/cancel') && options?.method === 'POST') {
+      if (String(path).includes('/api/orders/o2/cancel') && options?.method === 'POST') {
         return Promise.reject(new Error('shop.cancelNotAllowed(400)'))
       }
-      if (String(path).includes('/shop/orders/o2/reviews')) return Promise.resolve([])
-      if (String(path).includes('/shop/orders')) return Promise.resolve(orders)
+      if (String(path).includes('/api/orders/o2/reviews')) return Promise.resolve([])
+      if (String(path).includes('/api/orders?shopId=s1'))
+        return Promise.resolve({ items: orders, nextOffset: null })
       return Promise.resolve({})
     })
 

@@ -29,15 +29,13 @@ import {
 } from '../components/buddy-dashboard'
 import { UserAvatar } from '../components/common/avatar'
 import { formatDuration, OnlineRank } from '../components/common/online-rank'
-import {
-  normalizeBuddyAgentPresenceStatus,
-  PresenceAvatar,
-} from '../components/common/presence-avatar'
+import { normalizeBotPresence, PresenceAvatar } from '../components/common/presence-avatar'
 import { CommunityEconomySendModal } from '../components/community-economy/community-economy-send-modal'
 import { ProfileCommentSection } from '../components/profile/ProfileCommentSection'
 import type { Product, Shop } from '../components/shop/shop-page'
 import { PriceDisplay } from '../components/shop/ui/currency'
 import { ProductVisual } from '../components/shop/ui/product-visual'
+import { shopProducts } from '../lib/shop-api'
 import { fetchApi } from '../lib/api'
 import { showToast } from '../lib/toast'
 import { useAuthStore } from '../stores/auth.store'
@@ -50,7 +48,7 @@ interface UserProfile {
   isBot: boolean
   status: string
   createdAt: string
-  agent?: {
+  bot?: {
     id: string
     ownerId: string
     status: string
@@ -65,7 +63,7 @@ interface UserProfile {
     displayName: string
     avatarUrl: string | null
   } | null
-  ownedAgents: Array<{
+  ownedBots: Array<{
     id: string
     userId: string
     status: string
@@ -335,9 +333,9 @@ export function UserProfilePage({
   })
 
   const { data: dashboardData, isLoading: dashboardLoading } = useQuery({
-    queryKey: ['buddy-dashboard', profile?.agent?.id],
-    queryFn: () => fetchApi<DashboardData>(`/api/agents/${profile?.agent?.id}/dashboard`),
-    enabled: profile?.isBot === true && !!profile.agent?.id,
+    queryKey: ['buddy-dashboard', profile?.bot?.id],
+    queryFn: () => fetchApi<DashboardData>(`/api/bots/${profile?.bot?.id}/dashboard`),
+    enabled: profile?.isBot === true && !!profile.bot?.id,
     refetchInterval: 30000,
   })
 
@@ -356,7 +354,7 @@ export function UserProfilePage({
 
   const { data: assetProductsData } = useQuery({
     queryKey: ['profile-asset-shop-products', assetShop?.id],
-    queryFn: () => fetchApi<{ products: Product[] }>(`/api/shops/${assetShop!.id}/products`),
+    queryFn: ({ signal }) => shopProducts(assetShop!.id, {}, signal),
     enabled: Boolean(assetShop?.id),
   })
 
@@ -387,8 +385,7 @@ export function UserProfilePage({
       queryClient.invalidateQueries({ queryKey: ['friends'] })
       queryClient.invalidateQueries({ queryKey: ['friends-sent'] })
       queryClient.invalidateQueries({ queryKey: ['friends-pending'] })
-      queryClient.invalidateQueries({ queryKey: ['notifications'] })
-      queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] })
+      queryClient.invalidateQueries({ queryKey: ['notification-center'] })
       showToast(
         result.status === 'accepted' ? t('friends.accepted') : t('friends.requestSent'),
         'success',
@@ -451,11 +448,11 @@ export function UserProfilePage({
     month: 'long',
     day: 'numeric',
   })
-  const hasDashboard = profile.isBot && !!profile.agent?.id
+  const hasDashboard = profile.isBot && !!profile.bot?.id
   const biographyText = profile.isBot
-    ? profile.agent?.config?.description?.trim() || ''
+    ? profile.bot?.config?.description?.trim() || ''
     : t('profile.shortProfile')
-  const currentActivity = profile.agent?.currentActivity
+  const currentActivity = profile.bot?.currentActivity
   const currentActivityLabel =
     currentActivity === 'thinking'
       ? t('member.activityThinking')
@@ -467,7 +464,7 @@ export function UserProfilePage({
             ? t('member.activityPreparing')
             : currentActivity
   const shopSearch = { view: 'buyer' } as const
-  const assetProducts = assetProductsData?.products ?? []
+  const assetProducts = assetProductsData ?? []
 
   return (
     <div className="flex-1 overflow-y-auto relative scrollbar-hidden">
@@ -644,16 +641,16 @@ export function UserProfilePage({
                     </div>
                   </div>
                 </div>
-                {profile.isBot && profile.agent && (
+                {profile.isBot && profile.bot && (
                   <div className="border-t border-border-subtle pt-3">
                     <p className="text-[10px] font-black uppercase tracking-[0.18em] text-text-muted/60 leading-none mb-2">
                       {t('profile.onlineTime')}
                     </p>
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-sm font-bold text-text-primary">
-                        {formatDuration(profile.agent.totalOnlineSeconds, t)}
+                        {formatDuration(profile.bot.totalOnlineSeconds, t)}
                       </span>
-                      <OnlineRank totalSeconds={profile.agent.totalOnlineSeconds} />
+                      <OnlineRank totalSeconds={profile.bot.totalOnlineSeconds} />
                     </div>
                   </div>
                 )}
@@ -690,13 +687,13 @@ export function UserProfilePage({
                 <ProfileCommentSection profileUserId={profile.id} />
               </GlassPanel>
 
-              {!profile.isBot && profile.ownedAgents.length > 0 && (
+              {!profile.isBot && profile.ownedBots.length > 0 && (
                 <GlassPanel className="p-5 space-y-3">
                   <h3 className="text-[11px] font-black uppercase tracking-[0.2em] text-text-muted/50">
-                    {t('profile.buddies')} ({profile.ownedAgents.length})
+                    {t('profile.buddies')} ({profile.ownedBots.length})
                   </h3>
                   <div className="grid gap-2">
-                    {profile.ownedAgents.map((agent) => (
+                    {profile.ownedBots.map((agent) => (
                       <Link
                         key={agent.id}
                         to="/profile/$userId"
@@ -707,8 +704,8 @@ export function UserProfilePage({
                           userId={agent.userId}
                           avatarUrl={agent.botUser?.avatarUrl ?? null}
                           displayName={agent.botUser?.displayName ?? t('common.buddy')}
-                          status={normalizeBuddyAgentPresenceStatus({
-                            agentStatus: agent.status,
+                          status={normalizeBotPresence({
+                            botStatus: agent.status,
                             lastHeartbeat: agent.lastHeartbeat,
                           })}
                           size="sm"
@@ -851,7 +848,7 @@ export function UserProfilePage({
               )}
             </section>
 
-            {profile.isBot && profile.agent && (
+            {profile.isBot && profile.bot && (
               <section className="space-y-5 min-w-0">
                 <GlassPanel className="p-5">
                   <h3 className="text-[11px] font-black uppercase tracking-[0.2em] text-text-muted/50 mb-4">
@@ -859,11 +856,11 @@ export function UserProfilePage({
                   </h3>
                   <Link
                     to="/profile/$userId"
-                    params={{ userId: profile.agent.ownerId }}
+                    params={{ userId: profile.bot.ownerId }}
                     className="flex items-center gap-3 p-3 rounded-2xl bg-bg-tertiary/50 hover:bg-bg-modifier-hover border border-transparent hover:border-primary/20 transition-all group"
                   >
                     <UserAvatar
-                      userId={profile.agent.ownerId}
+                      userId={profile.bot.ownerId}
                       avatarUrl={profile.ownerProfile?.avatarUrl ?? null}
                       displayName={profile.ownerProfile?.displayName ?? t('agents.owner')}
                       size="lg"

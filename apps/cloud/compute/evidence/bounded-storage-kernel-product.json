@@ -1,0 +1,104 @@
+{
+    "imageMiB": 256,
+    "rawDirect": [
+        {
+            "create0444": "ok",
+            "git128Ms": 85.87,
+            "venvExecMs": 96.17,
+            "sqliteWal40Ms": 196.59,
+            "write32SyncMs": 54.79,
+            "read32Ms": 134.23
+        },
+        {
+            "create0444": "ok",
+            "git128Ms": 59.08,
+            "venvExecMs": 89.3,
+            "sqliteWal40Ms": 191.67,
+            "write32SyncMs": 58.63,
+            "read32Ms": 126.97
+        },
+        {
+            "create0444": "ok",
+            "git128Ms": 52.54,
+            "venvExecMs": 87.36,
+            "sqliteWal40Ms": 193.98,
+            "write32SyncMs": 59.02,
+            "read32Ms": 122.46
+        }
+    ],
+    "rawBounded": [
+        {
+            "create0444": "ok",
+            "git128Ms": 408.96,
+            "venvExecMs": 73.3,
+            "sqliteWal40Ms": 293.28,
+            "write32SyncMs": 473.42,
+            "read32Ms": 140.81
+        },
+        {
+            "create0444": "ok",
+            "git128Ms": 402.61,
+            "venvExecMs": 69.82,
+            "sqliteWal40Ms": 322.34,
+            "write32SyncMs": 411.41,
+            "read32Ms": 150.49
+        },
+        {
+            "create0444": "ok",
+            "git128Ms": 412.11,
+            "venvExecMs": 73.41,
+            "sqliteWal40Ms": 337.42,
+            "write32SyncMs": 403.28,
+            "read32Ms": 151.37
+        }
+    ],
+    "medianDirect": {
+        "git128Ms": 59.08,
+        "venvExecMs": 89.3,
+        "sqliteWal40Ms": 193.98,
+        "write32SyncMs": 58.63,
+        "read32Ms": 126.97
+    },
+    "medianBounded": {
+        "git128Ms": 408.96,
+        "venvExecMs": 73.3,
+        "sqliteWal40Ms": 322.34,
+        "write32SyncMs": 411.41,
+        "read32Ms": 150.49
+    },
+    "helperPssKiB": 2746,
+    "bounds": {
+        "capacity": 251637760,
+        "available": 207728640,
+        "filledBytes": 207724544,
+        "limitErrno": "ENOSPC"
+    },
+    "unprivileged": true,
+    "otherUidDenied": true,
+    "readOnlyParent": true,
+    "cleanRemount": true,
+    "fsckClean": true,
+    "helperSigkill": [
+        {
+            "initialFsckCode": 0,
+            "blocked": "ENOTCONN",
+            "checkedFsckCode": 0,
+            "markerAndWal": "survived"
+        },
+        {
+            "initialFsckCode": 0,
+            "blocked": "ENOTCONN",
+            "checkedFsckCode": 0,
+            "markerAndWal": "survived"
+        },
+        {
+            "initialFsckCode": 0,
+            "blocked": "ENOTCONN",
+            "checkedFsckCode": 0,
+            "markerAndWal": "survived"
+        }
+    ],
+    "permissionChecks": "kernel",
+    "modeAndOwnerEnforced": true,
+    "helperVersion": "1.47.0-2.4~exp1ubuntu4.1"
+}

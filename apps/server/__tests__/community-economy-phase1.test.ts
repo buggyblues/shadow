@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ProductService } from '../src/services/product.service'
+import { ProductService } from '../src/modules/commerce/services/product.service'
 
 describe('Community economy phase 1 catalog invariants', () => {
   it('updates existing SKUs, inserts new SKUs, and soft-deactivates omitted SKUs', async () => {
@@ -23,7 +23,7 @@ describe('Community economy phase 1 catalog invariants', () => {
       skuDao: skuDao as any,
     })
 
-    await service.updateProduct('product-1', {
+    await service.updateProductInShop('shop-1', 'product-1', {
       skus: [
         { id: 'sku-1', price: 100, stock: 5, specValues: ['red'] },
         { price: 120, stock: 3, specValues: ['blue'] },
@@ -40,33 +40,42 @@ describe('Community economy phase 1 catalog invariants', () => {
     expect(skuDao.deactivateMissing).toHaveBeenCalledWith('product-1', ['sku-1', 'sku-2'])
   })
 
-  it('archives products instead of physically deleting them', async () => {
+  it('scopes archived products to their shop and retains the original record', async () => {
     const productDao = {
       findById: vi.fn(async () => ({ id: 'product-1', shopId: 'shop-1' })),
-      deleteByShopIdAndId: vi.fn(async () => undefined),
+      updateByShopIdAndId: vi.fn(async () => ({ id: 'product-1', status: 'archived' })),
     }
+    const detail = { findByProductId: vi.fn(async () => []) }
     const service = new ProductService({
       productDao: productDao as any,
-      productMediaDao: {} as any,
-      skuDao: {} as any,
+      productMediaDao: detail as any,
+      skuDao: detail as any,
     })
-
-    await service.deleteProduct('product-1')
-
-    expect(productDao.deleteByShopIdAndId).toHaveBeenCalledWith('shop-1', 'product-1')
+    await expect(
+      service.updateProductInShop('other', 'product-1', { status: 'archived' }),
+    ).rejects.toMatchObject({ code: 'PRODUCT_NOT_FOUND' })
+    expect(productDao.updateByShopIdAndId).not.toHaveBeenCalled()
+    await service.updateProductInShop('shop-1', 'product-1', { status: 'archived' })
+    expect(productDao.updateByShopIdAndId).toHaveBeenCalledWith(
+      'shop-1',
+      'product-1',
+      expect.objectContaining({ status: 'archived' }),
+    )
   })
 })
 
 describe('Community economy phase 1 recharge idempotency', () => {
-  it('uses the client idempotency key for Stripe and stores the completed response', async () => {
+  it('uses the client idempotency key for Stripe and only stores non-secret payment references', async () => {
     vi.resetModules()
+    vi.stubEnv('STRIPE_PUBLISHABLE_KEY', 'pk_test_localonly')
     const createPaymentIntent = vi.fn(async () => ({
       id: 'pi_1',
       client_secret: 'secret_1',
     }))
-    vi.doMock('../src/lib/stripe', () => ({
+    vi.doMock('../src/infrastructure/stripe', () => ({
       stripe: { paymentIntents: { create: createPaymentIntent } },
       STRIPE_WEBHOOK_SECRET: 'whsec_test',
+      stripePublishableKey: () => 'pk_test_localonly',
       RECHARGE_TIERS: {
         '1000': { shrimpCoins: 1000, usdCents: 1000, label: 'Starter' },
         '3000': { shrimpCoins: 3000, usdCents: 2999, label: 'Best Value' },
@@ -75,28 +84,29 @@ describe('Community economy phase 1 recharge idempotency', () => {
       CUSTOM_AMOUNT_MIN: 100,
       CUSTOM_AMOUNT_MAX: 10_000_000,
       shrimpCoinsToUsdCents: (coins: number) => coins,
-      generateOrderNo: () => 'RC-TEST',
     }))
-    const { RechargeService } = await import('../src/services/recharge.service')
+    const { RechargeService } = await import('../src/modules/billing/services/recharge.service')
     const economyIdempotencyService = {
-      getCompleted: vi.fn(async () => null),
-      begin: vi.fn(async () => ({ id: 'idem-row-1' })),
+      claimExternal: vi.fn(async () => ({ cached: null, lease: 'idem-row-1' })),
       complete: vi.fn(async () => undefined),
       fail: vi.fn(async () => undefined),
     }
     const service = new RechargeService({
-      rechargeDao: {
-        createPaymentOrder: vi.fn(async () => ({
-          id: 'payment-order-1',
-          orderNo: 'RC-TEST',
-        })),
+      rechargeDao: {},
+      db: {
+        transaction: (fn: (tx: unknown) => Promise<unknown>) =>
+          fn({
+            insert: () => ({
+              values: (row: object) => ({
+                returning: async () => [{ ...row, id: 'payment-order-1' }],
+              }),
+            }),
+          }),
       },
-      db: {} as any,
       ledgerService: {} as any,
       economyPolicyService: { authorize: vi.fn(async () => ({ ok: true })) },
       economyAuditService: { record: vi.fn(async () => undefined) },
       economyIdempotencyService,
-      notificationTriggerService: {} as any,
     } as any)
 
     const result = await service.createPaymentIntent(
@@ -118,11 +128,19 @@ describe('Community economy phase 1 recharge idempotency', () => {
         key: 'recharge-key-1',
         action: 'recharge.create-intent',
         referenceId: 'payment-order-1',
-        response: result,
+        response: {
+          paymentIntentId: result.paymentIntentId,
+          orderNo: result.orderNo,
+          amount: result.amount,
+          currency: 'usd',
+        },
       }),
+      expect.anything(),
     )
+    expect(result.clientSecret).toBe('secret_1')
 
-    vi.doUnmock('../src/lib/stripe')
+    vi.unstubAllEnvs()
+    vi.doUnmock('../src/infrastructure/stripe')
     vi.resetModules()
   })
 })

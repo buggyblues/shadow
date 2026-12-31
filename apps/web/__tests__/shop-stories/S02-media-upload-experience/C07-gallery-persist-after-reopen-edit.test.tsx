@@ -12,11 +12,12 @@ describe('S02/C07 gallery persist after reopen edit', () => {
     fetchApiMock.mockImplementation((path: string, options?: RequestInit) => {
       if (String(path).includes('/shop/categories')) return Promise.resolve([])
       if (
-        String(path).includes('/shop/products') &&
+        String(path).includes('/api/shops/s1/products') &&
         (!options?.method || options.method === 'GET')
       ) {
         return Promise.resolve({
-          products: [
+          nextOffset: null,
+          items: [
             {
               id: 'p1',
               shopId: 's1',
@@ -38,7 +39,7 @@ describe('S02/C07 gallery persist after reopen edit', () => {
         })
       }
       if (
-        String(path).includes('/shop/products/p1') &&
+        String(path).includes('/api/products/p1') &&
         (!options?.method || options.method === 'GET')
       ) {
         return Promise.resolve({
@@ -68,11 +69,10 @@ describe('S02/C07 gallery persist after reopen edit', () => {
     await userEvent.click(screen.getByTitle('编辑商品'))
 
     await waitFor(() => {
-      expect(
-        fetchApiMock.mock.calls.some((c) =>
-          String(c[0]).includes(`/api/servers/${serverId}/shop/products/p1`),
-        ),
-      ).toBe(true)
+      expect(fetchApiMock.mock.calls.some((c) => String(c[0]).includes('/api/products/p1'))).toBe(
+        true,
+      )
+      expect(document.querySelector('img[src="/persist.png"]')).not.toBeNull()
     })
   })
 })

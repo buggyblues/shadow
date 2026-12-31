@@ -2,15 +2,11 @@ import {
   decodeShadowSpaceAppLaunchTokenHint,
   getShadowSpaceAppChannelMessageDeliveries,
   getShadowSpaceAppChannelMessageErrors,
-  getShadowSpaceAppInboxDeliveries,
-  getShadowSpaceAppInboxErrors,
   readShadowSpaceAppCommandResponse,
   type ShadowSpaceAppChannelMessageDelivery,
   type ShadowSpaceAppChannelMessageDeliveryError,
-  type ShadowSpaceAppInboxDelivery,
-  type ShadowSpaceAppInboxDeliveryError,
+  type ShadowSpaceAppLaunchEnsureBotGrantInput,
 } from './space-app'
-import type { ShadowBuddyInboxSummary } from './types'
 
 export {
   defineShadowSpaceAppAuthorizeElement,
@@ -22,35 +18,17 @@ export type {
   ShadowSpaceAppChannelMessageDeliveryError,
   ShadowSpaceAppChannelMessageOutbox,
   ShadowSpaceAppCommandEventType,
-  ShadowSpaceAppHostInboxTaskRequestInput,
   ShadowSpaceAppHostRef,
-  ShadowSpaceAppInboxDelivery,
-  ShadowSpaceAppInboxDeliveryError,
-  ShadowSpaceAppInboxDeliveryFromMessageInput,
-  ShadowSpaceAppInboxTarget,
-  ShadowSpaceAppInboxTaskOutbox,
-  ShadowSpaceAppResolvedInboxTaskRequest,
   ShadowSpaceAppResultShadow,
 } from './space-app'
 export {
-  buildShadowSpaceAppInboxDelivery,
-  buildShadowSpaceAppInboxTaskRequest,
   getShadowSpaceAppChannelMessageDeliveries,
   getShadowSpaceAppChannelMessageErrors,
-  getShadowSpaceAppInboxDeliveries,
-  getShadowSpaceAppInboxErrors,
-  getShadowSpaceAppTaskCardId,
   readShadowSpaceAppCommandResponse,
   SHADOW_SPACE_APP_COMMAND_COMPLETED_EVENT,
   SHADOW_SPACE_APP_COMMAND_EVENTS,
   SHADOW_SPACE_APP_COMMAND_FAILED_EVENT,
-  shadowSpaceAppInboxTaskEndpoint,
 } from './space-app'
-export type { ShadowBuddyInboxSummary }
-
-export interface ShadowBridgeOpenCopilotInput {
-  delivery: ShadowSpaceAppInboxDelivery
-}
 
 export interface ShadowBridgeOpenChannelInput {
   channelId: string
@@ -67,14 +45,6 @@ export interface ShadowBridgeOpenWorkspaceResourceInput {
     title?: string
     mimeType?: string
     sizeBytes?: number
-  }
-}
-
-export interface ShadowBridgeOpenBuddyCreatorInput {
-  landing?: {
-    title?: string
-    description?: string
-    source?: string
   }
 }
 
@@ -137,10 +107,8 @@ export type ShadowBridgeLaunchUpdateHandler = (
   context: ShadowBridgeLaunchUpdateInput,
 ) => void | Promise<void>
 export const SHADOW_BRIDGE_CAPABILITIES = [
-  'copilot.open',
   'channel.open',
   'workspace.open',
-  'buddy.create.open',
   'oauth.authorize',
   'launch.refresh',
   'route.navigate',
@@ -160,21 +128,13 @@ export interface ShadowBridgeOptions {
 export interface ShadowSpaceAppBrowserClientOptions extends ShadowBridgeOptions {
   commandBasePath?: string
   sessionPath?: string
-  inboxesPath?: string
-  buddyGrantPath?: string
+  botGrantPath?: string
   fetch?: typeof fetch
 }
 
-export interface ShadowSpaceAppEnsureBuddyTaskGrantInput {
-  agentId?: string | null
-  permissions?: string[]
-  reason: string
-  timeoutMs?: number
-}
-
-export interface ShadowSpaceAppListBuddyInboxesOptions {
-  refresh?: boolean
-  emptyOnError?: boolean
+export interface ShadowSpaceAppEnsureBotGrantInput
+  extends Omit<ShadowSpaceAppLaunchEnsureBotGrantInput, 'botId'> {
+  botId?: string | null
   timeoutMs?: number
 }
 
@@ -221,13 +181,11 @@ function withoutUndefined(value: unknown): unknown {
 }
 
 // Bridge is an embedded-host UX enhancement. Independent integrations must keep
-// Space App API + Shadow REST paths for auth, durable data, media snapshots, and Buddy dispatch.
+// Space App API + Shadow REST paths for auth, durable data, media snapshots, and channel messages.
 type BridgeResponseType =
   | 'shadow.space-app.capabilities.response'
-  | 'shadow.space-app.copilot.open.response'
   | 'shadow.space-app.channel.open.response'
   | 'shadow.space-app.workspace.open.response'
-  | 'shadow.space-app.buddy.create.response'
   | 'shadow.space-app.oauth.authorize.response'
   | 'shadow.space-app.share.response'
   | 'shadow.space-app.launch.refresh.response'
@@ -243,8 +201,7 @@ export class ShadowSpaceAppBrowserClient {
   readonly bridge: ShadowBridge
   private readonly commandBasePath: string
   private readonly sessionPath: string
-  private readonly inboxesPath: string
-  private readonly buddyGrantPath: string
+  private readonly botGrantPath: string
   private readonly fetchFn: ShadowSpaceAppBrowserClientOptions['fetch']
   private readonly win: Window | null
   private launchTokenValue: string | null
@@ -267,10 +224,8 @@ export class ShadowSpaceAppBrowserClient {
       options.commandBasePath ?? shadowSpaceAppMountedPath('/api/commands', windowRef)
     this.sessionPath =
       options.sessionPath ?? shadowSpaceAppMountedPath('/api/shadow/session', windowRef)
-    this.inboxesPath = options.inboxesPath ?? shadowSpaceAppMountedPath('/api/inboxes', windowRef)
-    this.buddyGrantPath =
-      options.buddyGrantPath ??
-      shadowSpaceAppMountedPath('/api/shadow/buddy-grants/ensure', windowRef)
+    this.botGrantPath =
+      options.botGrantPath ?? shadowSpaceAppMountedPath('/api/shadow/bot-grants/ensure', windowRef)
     this.fetchFn = options.fetch
     this.win = windowRef
     this.launchTokenValue = this.bridge.launchToken()
@@ -419,36 +374,18 @@ export class ShadowSpaceAppBrowserClient {
     return this.fetch(input, this.withSession(init))
   }
 
-  async listBuddyInboxes<TInbox = ShadowBuddyInboxSummary>(
-    options: ShadowSpaceAppListBuddyInboxesOptions = {},
-  ): Promise<{ inboxes: TInbox[] }> {
-    try {
-      if (options.refresh) await this.refreshLaunch({ reason: 'inboxes_refresh' })
-      await this.ensureSession({ reason: 'inboxes_missing_session' })
-      let response = await this.fetch(this.inboxesPath, this.withSession({ method: 'GET' }))
-      if (response.status === 401 && (await this.recoverSession('inboxes_unauthorized'))) {
-        response = await this.fetch(this.inboxesPath, this.withSession({ method: 'GET' }))
-      }
-      if (!response.ok) throw new Error(`Buddy inboxes failed (${response.status})`)
-      return (await response.json()) as { inboxes: TInbox[] }
-    } catch (error) {
-      if (options.emptyOnError) return { inboxes: [] }
-      throw error
-    }
-  }
-
-  async ensureBuddyTaskGrant(input: ShadowSpaceAppEnsureBuddyTaskGrantInput) {
-    const buddyAgentId = input.agentId?.trim()
-    if (!buddyAgentId) return { granted: false, skipped: true }
-    await this.ensureSession({ reason: 'buddy_grant_missing_session' })
+  async ensureBotGrant(input: ShadowSpaceAppEnsureBotGrantInput) {
+    const botId = input.botId?.trim()
+    if (!botId) return { granted: false, skipped: true }
+    await this.ensureSession({ reason: 'bot_grant_missing_session' })
     const request = () =>
       this.fetch(
-        this.buddyGrantPath,
+        this.botGrantPath,
         this.withSession({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            buddyAgentId,
+            botId,
             permissions: input.permissions,
             reason: input.reason,
           }),
@@ -456,23 +393,11 @@ export class ShadowSpaceAppBrowserClient {
         }),
       )
     let response = await request()
-    if (response.status === 401 && (await this.recoverSession('buddy_grant_unauthorized'))) {
+    if (response.status === 401 && (await this.recoverSession('bot_grant_unauthorized'))) {
       response = await request()
     }
-    if (!response.ok) throw new Error(`Buddy grant failed (${response.status})`)
+    if (!response.ok) throw new Error(`Bot grant failed (${response.status})`)
     return response.json()
-  }
-
-  openBuddyCreator(
-    input: ShadowBridgeOpenBuddyCreatorInput = {},
-    options: { timeoutMs?: number } = {},
-  ) {
-    if (!this.bridge.isAvailable()) return Promise.resolve({ opened: false, agent: null })
-    return this.bridge.openBuddyCreator(input, options)
-  }
-
-  openCopilot(delivery: ShadowSpaceAppInboxDelivery, options: { timeoutMs?: number } = {}) {
-    return this.bridge.openCopilot(delivery, options)
   }
 
   openChannel(input: ShadowBridgeOpenChannelInput, options: { timeoutMs?: number } = {}) {
@@ -524,14 +449,6 @@ export class ShadowSpaceAppBrowserClient {
   shareSpaceApp(input: ShadowBridgeShareSpaceAppInput = {}, options: { timeoutMs?: number } = {}) {
     if (!this.bridge.isAvailable()) return Promise.resolve({ opened: false })
     return this.bridge.shareSpaceApp(input, options)
-  }
-
-  inboxDeliveries(payload: unknown): ShadowSpaceAppInboxDelivery[] {
-    return getShadowSpaceAppInboxDeliveries(payload)
-  }
-
-  inboxErrors(payload: unknown): ShadowSpaceAppInboxDeliveryError[] {
-    return getShadowSpaceAppInboxErrors(payload)
   }
 
   channelMessageDeliveries(payload: unknown): ShadowSpaceAppChannelMessageDelivery[] {
@@ -627,14 +544,10 @@ export const createShadowSpaceAppBrowserClient = createShadowSpaceAppClient
 export class ShadowBridge {
   static readonly capabilitiesRequestType = 'shadow.space-app.capabilities.request'
   static readonly capabilitiesResponseType = 'shadow.space-app.capabilities.response'
-  static readonly openCopilotRequestType = 'shadow.space-app.copilot.open.request'
-  static readonly openCopilotResponseType = 'shadow.space-app.copilot.open.response'
   static readonly openChannelRequestType = 'shadow.space-app.channel.open.request'
   static readonly openChannelResponseType = 'shadow.space-app.channel.open.response'
   static readonly openWorkspaceResourceRequestType = 'shadow.space-app.workspace.open.request'
   static readonly openWorkspaceResourceResponseType = 'shadow.space-app.workspace.open.response'
-  static readonly openBuddyCreatorRequestType = 'shadow.space-app.buddy.create.request'
-  static readonly openBuddyCreatorResponseType = 'shadow.space-app.buddy.create.response'
   static readonly authorizeOAuthRequestType = 'shadow.space-app.oauth.authorize.request'
   static readonly authorizeOAuthResponseType = 'shadow.space-app.oauth.authorize.response'
   static readonly routeNavigateType = 'shadow.space-app.navigate'
@@ -748,19 +661,6 @@ export class ShadowBridge {
     )
   }
 
-  openCopilot(
-    deliveryOrInput: ShadowSpaceAppInboxDelivery | ShadowBridgeOpenCopilotInput,
-    options: { timeoutMs?: number } = {},
-  ) {
-    const input = 'delivery' in deliveryOrInput ? deliveryOrInput : { delivery: deliveryOrInput }
-    return this.request<{ opened: boolean }>(
-      ShadowBridge.openCopilotRequestType,
-      ShadowBridge.openCopilotResponseType,
-      input,
-      options.timeoutMs ?? 15000,
-    )
-  }
-
   openChannel(input: ShadowBridgeOpenChannelInput, options: { timeoutMs?: number } = {}) {
     return this.request<{ opened: boolean }>(
       ShadowBridge.openChannelRequestType,
@@ -779,18 +679,6 @@ export class ShadowBridge {
       ShadowBridge.openWorkspaceResourceResponseType,
       input,
       options.timeoutMs ?? 15000,
-    )
-  }
-
-  openBuddyCreator(
-    input: ShadowBridgeOpenBuddyCreatorInput = {},
-    options: { timeoutMs?: number } = {},
-  ) {
-    return this.request<{ opened: boolean; agent?: unknown }>(
-      ShadowBridge.openBuddyCreatorRequestType,
-      ShadowBridge.openBuddyCreatorResponseType,
-      input,
-      options.timeoutMs ?? 10 * 60 * 1000,
     )
   }
 

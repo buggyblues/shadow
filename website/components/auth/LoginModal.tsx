@@ -1,5 +1,5 @@
+import { useI18n } from '@rspress/core/runtime'
 import { useEffect, useMemo } from 'react'
-import { useI18n } from 'rspress/runtime'
 import { configuredAppBase } from '../../api/app-base'
 
 const AUTH_MODAL_COMPLETED_MESSAGE = 'shadow.auth.completed'

@@ -1,0 +1,59 @@
+{
+    "computerProvisioned": true,
+    "fullComposer": true,
+    "identity": "fixture",
+    "invalidHostHidden": true,
+    "liveCloud": true,
+    "localDraftHint": true,
+    "manualChoicePreserved": true,
+    "multiPurposeLocal": true,
+    "noDraftSent": true,
+    "nonEditorDenied": true,
+    "retriedSameApproval": true,
+    "stableOffer": true,
+    "studioDataHost": true,
+    "test": "studio-picker",
+    "transport": "fastify.inject",
+    "widths": [
+        {
+            "action": "create",
+            "approval": true,
+            "automatic": true,
+            "firstListMs": 467,
+            "fits": true,
+            "hostCommand": true,
+            "readOnlyTask": true,
+            "reopened": true,
+            "requiresExplicitAttachment": true,
+            "unbind": true,
+            "width": 320
+        },
+        {
+            "action": "reuse",
+            "approval": true,
+            "automatic": true,
+            "firstListMs": 353,
+            "fits": true,
+            "hostCommand": true,
+            "readOnlyTask": true,
+            "reopened": true,
+            "requiresExplicitAttachment": true,
+            "unbind": true,
+            "width": 412
+        },
+        {
+            "action": "reuse",
+            "approval": true,
+            "automatic": true,
+            "firstListMs": 370,
+            "fits": true,
+            "hostCommand": true,
+            "readOnlyTask": true,
+            "reopened": true,
+            "requiresExplicitAttachment": true,
+            "unbind": true,
+            "width": 920
+        }
+    ],
+    "writeDenied": true
+}

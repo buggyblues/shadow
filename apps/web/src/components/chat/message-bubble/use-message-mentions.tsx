@@ -120,7 +120,7 @@ export function useMessageMentionRenderer({
         return parts.flatMap((part, partIndex) => {
           if (part.type === 'mention') {
             const structuredMention = part.mention
-            if (structuredMention.kind === 'user' || structuredMention.kind === 'buddy') {
+            if (structuredMention.kind === 'user' || structuredMention.kind === 'bot') {
               return [
                 <MentionSpan
                   key={`${childIndex}-${partIndex}`}

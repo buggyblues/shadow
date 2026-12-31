@@ -1,13 +1,16 @@
 /** @vitest-environment jsdom */
-import { beforeEach, describe, expect, it } from 'vitest'
-import { fetchApiMock, resetMocks } from '../_shared/test-helpers'
+import { beforeEach, expect, it } from 'vitest'
+import { spaceProduct } from '../../../src/lib/shop-api'
+import { fetchApiMock, resetMocks, serverId } from '../_shared/test-helpers'
+beforeEach(resetMocks)
 
-describe('S08/C04 cross user data consistency', () => {
-  beforeEach(() => resetMocks())
-  it('跨角色数据链路应保持同一实体 id', async () => {
-    fetchApiMock.mockResolvedValue({ id: 'p-consistent' })
-    const a = (await fetchApiMock('/api/a')) as { id: string }
-    const b = (await fetchApiMock('/api/b')) as { id: string }
-    expect(a.id).toBe(b.id)
-  })
+it('prevents checkout of a deep-linked product from a different Space', async () => {
+  const product = { id: 'p1', shopId: 's1', skus: [], media: [] }
+  fetchApiMock.mockResolvedValueOnce({ ...product, shopId: 's2' }).mockResolvedValueOnce(product)
+  await expect(spaceProduct(serverId, 'p1')).rejects.toThrow('PRODUCT_NOT_FOUND')
+  expect(await spaceProduct(serverId, 'p1')).toEqual(product)
+  expect(fetchApiMock.mock.calls.map(([path]) => path)).toEqual([
+    '/api/products/p1',
+    '/api/products/p1',
+  ])
 })

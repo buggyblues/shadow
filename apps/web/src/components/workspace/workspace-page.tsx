@@ -1,25 +1,18 @@
 import { cn, GlassPanel, TooltipIconButton } from '@shadowob/ui'
-import { useQueryClient } from '@tanstack/react-query'
 import {
   BarChart3,
   FileText,
   FolderPlus,
   PanelLeftClose,
   PanelLeftOpen,
-  PanelTopOpen,
   RefreshCw,
   Upload,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useDropzone } from 'react-dropzone'
 import { useTranslation } from 'react-i18next'
-import { setServerWallpaperFromWorkspaceFile } from '../../lib/server-wallpaper'
 import { showToast } from '../../lib/toast'
-import {
-  useWorkspaceStore,
-  type WorkspaceNode,
-  WorkspaceStoreProvider,
-} from '../../stores/workspace.store'
+import { useWorkspaceStore, type WorkspaceNode } from '../../stores/workspace.store'
 import { useConfirmStore } from '../common/confirm-dialog'
 import { useOsWindowHeaderTools, useStableHeaderTool } from '../window/window-header-tools'
 import { useOsWindowMenu, useStableWindowMenu } from '../window/window-menu'
@@ -44,7 +37,6 @@ interface WorkspacePageProps {
   initialPath?: string | null
   initialUri?: string | null
   onOpenFile?: (node: WorkspaceNode) => void
-  onPinFileToDesktop?: (node: WorkspaceNode) => void
   collapsibleSidebar?: boolean
   hideFooter?: boolean
 }
@@ -111,12 +103,10 @@ function WorkspacePageContent({
   initialPath,
   initialUri,
   onOpenFile,
-  onPinFileToDesktop,
   collapsibleSidebar = false,
   hideFooter = false,
 }: WorkspacePageProps & { fileSource: WorkspaceFileSource }) {
   const { t } = useTranslation()
-  const queryClient = useQueryClient()
   const {
     workspace,
     selectedNodeId,
@@ -143,7 +133,9 @@ function WorkspacePageContent({
   const lastClickedRef = useRef<string | null>(null)
   const workspaceRootRef = useRef<HTMLElement | null>(null)
   const SidebarToggleIcon = sidebarCollapsed ? PanelLeftOpen : PanelLeftClose
-  const sidebarToggleLabel = t(sidebarCollapsed ? 'os.showSidebar' : 'os.hideSidebar')
+  const sidebarToggleLabel = t(
+    sidebarCollapsed ? 'spaceNavigation.showSidebar' : 'spaceNavigation.hideSidebar',
+  )
   const sidebarToggle = useStableHeaderTool(
     <TooltipIconButton
       label={sidebarToggleLabel}
@@ -166,7 +158,6 @@ function WorkspacePageContent({
     if (!activeFileId) return null
     return findNodeById(tree, activeFileId)
   }, [tree, activeFileId])
-  const selectedNode = selectedNodeId ? findNodeById(tree, selectedNodeId) : null
   const statsText = stats
     ? t('workspace.statsSummary', {
         folders: stats.folderCount,
@@ -538,32 +529,6 @@ function WorkspacePageContent({
     }
   }
 
-  const handleSetWallpaper = useCallback(
-    async (node: WorkspaceNode) => {
-      if (!fileSource.serverId || !fileSource.capabilities.setWallpaper) return
-      try {
-        await setServerWallpaperFromWorkspaceFile(fileSource.serverId, node)
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ['servers'] }),
-          queryClient.invalidateQueries({ queryKey: ['server', fileSource.serverId] }),
-          queryClient.invalidateQueries({ queryKey: fileSource.queryKeys.tree }),
-          queryClient.invalidateQueries({ queryKey: ['os-workspace-root', fileSource.serverId] }),
-        ])
-        showToast(t('os.wallpaperSaved'), 'success')
-      } catch (error) {
-        showToast(
-          error instanceof Error && error.message !== 'UNSUPPORTED_WALLPAPER_FILE'
-            ? error.message
-            : t('os.wallpaperUnsupportedFile'),
-          'error',
-        )
-      } finally {
-        setContextMenu(null)
-      }
-    },
-    [fileSource, queryClient, setContextMenu, t],
-  )
-
   /* Dialog submit */
   function handleDialogSubmit(value: string) {
     if (!dialog) return
@@ -662,34 +627,18 @@ function WorkspacePageContent({
               onMoveNodes={handleMoveNodes}
               onUploadToDir={handleUploadToDir}
             />
-            {!hideFooter &&
-              (statsText || (embedded && selectedNode?.kind === 'file' && onPinFileToDesktop)) && (
-                <div
-                  className={cn(
-                    'mx-3 mb-3 mt-2 flex h-9 shrink-0 items-center gap-2 rounded-xl border border-border-subtle bg-bg-primary/30 px-3 text-[11px] font-bold text-text-muted',
-                    embedded &&
-                      'mx-4 mb-4 h-10 rounded-[16px] border-white/[0.06] bg-black/20 text-xs',
-                  )}
-                >
-                  {statsText && (
-                    <>
-                      <BarChart3 size={13} className="shrink-0" />
-                      <span className="min-w-0 flex-1 truncate">{statsText}</span>
-                    </>
-                  )}
-                  {embedded && selectedNode?.kind === 'file' && onPinFileToDesktop ? (
-                    <TooltipIconButton
-                      label={t('os.pinFileToDesktop')}
-                      className="ml-auto grid h-7 w-7 shrink-0 place-items-center rounded-lg text-text-muted transition hover:bg-white/10 hover:text-text-primary"
-                      onClick={() => onPinFileToDesktop(selectedNode)}
-                      size="icon"
-                      variant="ghost"
-                    >
-                      <PanelTopOpen size={15} />
-                    </TooltipIconButton>
-                  ) : null}
-                </div>
-              )}
+            {!hideFooter && statsText && (
+              <div
+                className={cn(
+                  'mx-3 mb-3 mt-2 flex h-9 shrink-0 items-center gap-2 rounded-xl border border-border-subtle bg-bg-primary/30 px-3 text-[11px] font-bold text-text-muted',
+                  embedded &&
+                    'mx-4 mb-4 h-10 rounded-[16px] border-white/[0.06] bg-black/20 text-xs',
+                )}
+              >
+                <BarChart3 size={13} className="shrink-0" />
+                <span className="min-w-0 flex-1 truncate">{statsText}</span>
+              </div>
+            )}
           </div>
         </aside>
 
@@ -758,7 +707,6 @@ function WorkspacePageContent({
           onDownloadWorkspaceZip={
             fileSource.capabilities.downloadZip ? handleDownloadWorkspaceZip : undefined
           }
-          onSetWallpaper={fileSource.capabilities.setWallpaper ? handleSetWallpaper : undefined}
         />
       )}
 
@@ -804,10 +752,5 @@ export function WorkspacePage(props: WorkspacePageProps) {
     () => props.source ?? createServerWorkspaceSource(props.serverId ?? ''),
     [props.serverId, props.source],
   )
-  const content = <WorkspacePageContent {...props} fileSource={fileSource} />
-  return fileSource.kind === 'cloud-computer' ? (
-    <WorkspaceStoreProvider sourceId={fileSource.id}>{content}</WorkspaceStoreProvider>
-  ) : (
-    content
-  )
+  return <WorkspacePageContent {...props} fileSource={fileSource} />
 }

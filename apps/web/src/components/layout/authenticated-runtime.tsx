@@ -19,6 +19,7 @@ import {
   clearAuthenticatedSession,
   ensureAuthenticatedSession,
 } from '../../lib/auth-session'
+import { notificationKeys } from '../../lib/notification-center'
 import {
   connectSocket,
   disconnectSocket,
@@ -38,8 +39,8 @@ interface SpaceAppApprovalRequest {
   permission: string
   action: string
   dataClass: string
-  subjectKind: 'user' | 'buddy'
-  buddyAgentId?: string | null
+  subjectKind: 'user' | 'bot'
+  botId?: string | null
   approvalMode: string
   reason: string
   channelId?: string | null
@@ -68,7 +69,7 @@ function isSpaceAppApprovalRequest(value: unknown): value is SpaceAppApprovalReq
     typeof item.permission === 'string' &&
     typeof item.action === 'string' &&
     typeof item.dataClass === 'string' &&
-    (item.subjectKind === 'user' || item.subjectKind === 'buddy') &&
+    (item.subjectKind === 'user' || item.subjectKind === 'bot') &&
     typeof item.approvalMode === 'string' &&
     typeof item.reason === 'string'
   )
@@ -146,21 +147,35 @@ export function useAuthenticatedRuntime(): AuthenticatedRuntimeState {
         (value): value is string => typeof value === 'string' && value.length > 0,
       )
       queryClient.invalidateQueries({ queryKey: ['space-apps'] })
-      queryClient.invalidateQueries({ queryKey: ['os-space-apps'] })
       queryClient.invalidateQueries({ queryKey: ['space-app-summaries'] })
       queryClient.invalidateQueries({ queryKey: ['space-app-catalog'] })
       for (const key of keys) {
         queryClient.invalidateQueries({ queryKey: ['space-apps', key] })
-        queryClient.invalidateQueries({ queryKey: ['os-space-apps', key] })
         queryClient.invalidateQueries({ queryKey: ['space-app-summaries', key] })
         queryClient.invalidateQueries({ queryKey: ['space-app-catalog', key] })
       }
     }
+    // A burst of messages signals one invalidation. Hidden tabs revalidate on return.
+    let queued: ReturnType<typeof setTimeout> | undefined
+    const refreshCenter = () => {
+      if (queued !== undefined || document.hidden) return
+      queued = setTimeout(() => {
+        queued = undefined
+        void queryClient.invalidateQueries({ queryKey: notificationKeys.all })
+      }, 1000)
+    }
+    document.addEventListener('visibilitychange', refreshCenter)
+    socket.on('connect', refreshCenter)
+    socket.on('notification:changed', refreshCenter)
     socket.on('auth:session-revoked', handleSessionRevoked)
     socket.on('space-app:approval-required', handleSpaceAppApprovalRequired)
     socket.on('space-app:list-changed', handleSpaceAppListChanged)
     window.addEventListener(SOCKET_AUTH_FAILED_EVENT, handleSessionRevoked)
     return () => {
+      clearTimeout(queued)
+      document.removeEventListener('visibilitychange', refreshCenter)
+      socket.off('connect', refreshCenter)
+      socket.off('notification:changed', refreshCenter)
       socket.off('auth:session-revoked', handleSessionRevoked)
       socket.off('space-app:approval-required', handleSpaceAppApprovalRequired)
       socket.off('space-app:list-changed', handleSpaceAppListChanged)
@@ -183,7 +198,7 @@ export function useAuthenticatedRuntime(): AuthenticatedRuntimeState {
           method: 'POST',
           body: JSON.stringify({
             commandName: pendingSpaceAppApproval.commandName,
-            buddyAgentId: pendingSpaceAppApproval.buddyAgentId ?? undefined,
+            botId: pendingSpaceAppApproval.botId ?? undefined,
             remember: pendingSpaceAppApproval.approvalMode !== 'every_time',
           }),
         },
@@ -247,7 +262,7 @@ export function SpaceAppApprovalModal({ runtime }: { runtime: AuthenticatedRunti
             <div className="rounded-lg bg-bg-tertiary/30 px-3 py-2">
               {t('spaceApps.commandApprovalSubject')}:{' '}
               <span className="text-text-primary">
-                {pendingSpaceAppApproval?.subjectKind === 'buddy'
+                {pendingSpaceAppApproval?.subjectKind === 'bot'
                   ? t('spaceApps.commandApprovalBuddy')
                   : t('spaceApps.commandApprovalPerson')}
               </span>

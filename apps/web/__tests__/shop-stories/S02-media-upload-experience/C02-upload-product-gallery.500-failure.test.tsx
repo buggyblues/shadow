@@ -25,8 +25,11 @@ describe('S02/C02 upload product gallery 500 failure', () => {
         (!options?.method || options.method === 'GET')
       )
         return Promise.resolve([])
-      if (String(path).includes('/shop/products') && (!options?.method || options.method === 'GET'))
-        return Promise.resolve({ products: [], total: 0 })
+      if (
+        String(path).includes('/api/shops/s1/products') &&
+        (!options?.method || options.method === 'GET')
+      )
+        return Promise.resolve({ nextOffset: null, items: [], total: 0 })
       if (String(path).includes('/api/media/upload') && options?.method === 'POST') {
         return Promise.reject(new Error('shop.uploadError(500)'))
       }

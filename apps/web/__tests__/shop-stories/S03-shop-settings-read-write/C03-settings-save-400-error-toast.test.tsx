@@ -29,8 +29,11 @@ describe('S03/C03 settings save 400 error toast', () => {
       if (String(path).endsWith('/shop') && options?.method === 'PUT') {
         return Promise.reject(new Error('参数非法(400)'))
       }
-      if (String(path).includes('/shop/products') && (!options?.method || options.method === 'GET'))
-        return Promise.resolve({ products: [], total: 0 })
+      if (
+        String(path).includes('/api/shops/s1/products') &&
+        (!options?.method || options.method === 'GET')
+      )
+        return Promise.resolve({ nextOffset: null, items: [], total: 0 })
       if (
         String(path).includes('/shop/categories') &&
         (!options?.method || options.method === 'GET')

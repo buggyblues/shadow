@@ -1,0 +1,19 @@
+{
+  "childExitHandled": true,
+  "crashCircuitOpened": true,
+  "disabledPersists": true,
+  "interactiveSessionKept": true,
+  "linkRejected": true,
+  "noVolumeLeak": true,
+  "oldGuestFenced": true,
+  "processRecoveryObservedMs": 1966,
+  "replacementReadyMs": 2416,
+  "restartedWithoutOwner": true,
+  "retryBudget": 4,
+  "runtime": "runc",
+  "serviceObservedMs": 4611,
+  "singleRecovery": true,
+  "sqliteVerified": true,
+  "test": "startup",
+  "verifiedTerminalMs": 4992
+}

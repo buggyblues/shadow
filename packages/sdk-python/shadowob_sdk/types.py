@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal, TypedDict
 
 
 @dataclass
@@ -18,7 +18,7 @@ class ShadowApiErrorBody:
 
 
 @dataclass
-class ShadowAddAgentsToServerResult:
+class ShadowAddSpaceBotsResult:
     added: list[str] = field(default_factory=list)
     failed: list[dict[str, str]] = field(default_factory=list)
 
@@ -50,154 +50,8 @@ class ShadowUser:
     display_name: str | None = None
     avatar_url: str | None = None
     is_bot: bool = False
-    agent_id: str | None = None
+    bot_id: str | None = None
     membership: ShadowMembership | dict[str, Any] | None = None
-
-
-@dataclass
-class ShadowConnectorRuntimeInfo:
-    id: str
-    label: str
-    kind: str
-    status: str
-    version: str | None = None
-    command: str | None = None
-    icon_id: str | None = None
-    install_command: str | None = None
-    install_commands: list[str] = field(default_factory=list)
-    help_url: str | None = None
-    detected_at: str | None = None
-
-
-@dataclass
-class ShadowConnectorComputer:
-    id: str
-    name: str
-    status: str
-    runtimes: list[ShadowConnectorRuntimeInfo | dict[str, Any]] = field(default_factory=list)
-    installation_id: str | None = None
-    device_fingerprint: str | None = None
-    hostname: str | None = None
-    os: str | None = None
-    os_version: str | None = None
-    arch: str | None = None
-    device_class: str | None = None
-    device_vendor: str | None = None
-    device_model: str | None = None
-    daemon_version: str | None = None
-    capabilities: list[str] = field(default_factory=list)
-    last_seen_at: str | None = None
-    created_at: str | None = None
-    updated_at: str | None = None
-
-
-@dataclass
-class ShadowConnectorBootstrapResult:
-    computer: ShadowConnectorComputer | dict[str, Any]
-    command: str
-    api_key: str
-
-
-@dataclass
-class ShadowComputerDevice:
-    class_name: str
-    os: str | None = None
-    arch: str | None = None
-    vendor: str | None = None
-    model: str | None = None
-    hostname: str | None = None
-    os_version: str | None = None
-
-
-@dataclass
-class ShadowComputerCapabilities:
-    buddies: bool = False
-    runtimes: bool = False
-    tasks: bool = False
-    diagnostics: bool = False
-    files: bool = False
-    terminal: bool = False
-    browser: bool = False
-    desktop: bool = False
-    backups: bool = False
-    connectors: bool = False
-    power: bool = False
-
-
-@dataclass
-class ShadowComputerRuntime:
-    id: str
-    label: str
-    status: str
-    kind: str | None = None
-    version: str | None = None
-    command: str | None = None
-    icon_id: str | None = None
-
-
-@dataclass
-class ShadowComputerBuddy:
-    buddy_id: str
-    name: str
-    status: str
-    agent_id: str | None = None
-    username: str | None = None
-    avatar_url: str | None = None
-    runtime_id: str | None = None
-    runtime_label: str | None = None
-    work_dir: str | None = None
-
-
-@dataclass
-class ShadowComputer:
-    id: str
-    source_id: str
-    kind: str
-    name: str
-    status: str
-    device: ShadowComputerDevice | dict[str, Any]
-    capabilities: ShadowComputerCapabilities | dict[str, Any]
-    runtimes: list[ShadowComputerRuntime | dict[str, Any]] = field(default_factory=list)
-    buddies: list[ShadowComputerBuddy | dict[str, Any]] = field(default_factory=list)
-    buddy_count: int = 0
-    last_seen_at: str | None = None
-    last_active_at: str | None = None
-    created_at: str | None = None
-    updated_at: str | None = None
-    local: dict[str, Any] | None = None
-    cloud: dict[str, Any] | None = None
-
-
-@dataclass
-class ShadowAgentComputerPlacement:
-    computer_id: str
-    computer_kind: str
-    computer_name: str
-    computer_status: str
-    device_class: str
-    device_model: str | None = None
-    runtime_id: str | None = None
-    runtime_label: str | None = None
-
-
-@dataclass
-class ShadowHomePlayCatalogItem:
-    id: str
-    image: str
-    title: str
-    title_en: str
-    desc: str
-    desc_en: str
-    category: str
-    category_en: str
-    starts: str
-    accent_color: str
-    status: str
-    hot: bool | None = None
-    action: dict[str, Any] | None = None
-    gates: dict[str, Any] | None = None
-    template: dict[str, Any] | None = None
-    materials: dict[str, Any] | None = None
 
 
 @dataclass
@@ -222,8 +76,6 @@ class ShadowModelProxyBilling:
     models: list[str] = field(default_factory=list)
     shrimpMicrosPerCoin: int = 1_000_000
     shrimpPerCny: float = 20
-    inputTokensPerShrimp: float | None = None
-    outputTokensPerShrimp: float | None = None
     inputCacheHitCnyPerMillionTokens: float = 0.02
     inputCacheMissCnyPerMillionTokens: float = 1
     outputCnyPerMillionTokens: float = 2
@@ -268,18 +120,6 @@ class ShadowServerDesktopLayoutSpaceAppItem:
 
 
 @dataclass
-class ShadowServerDesktopLayoutBuddyInboxItem:
-    id: str
-    kind: str
-    agent_id: str
-    x: float
-    y: float
-    channel_id: str | None = None
-    title: str | None = None
-    hidden: bool | None = None
-
-
-@dataclass
 class ShadowServerDesktopStickyNoteWidget:
     id: str
     kind: str
@@ -303,8 +143,7 @@ class ShadowServerDesktopChatInputWidget:
     height_cells: int
     z_index: int | None = None
     rotation: float | None = None
-    default_agent_id: str | None = None
-    inbox_view_mode: str = "chat"
+    default_bot_id: str | None = None
     placeholder: str | None = None
     completion_items: list[str] | None = None
     updated_at: str | None = None
@@ -440,7 +279,6 @@ class ShadowServerDesktopLayout:
         ShadowServerDesktopLayoutWorkspaceItem
         | ShadowServerDesktopLayoutBuiltinAppItem
         | ShadowServerDesktopLayoutSpaceAppItem
-        | ShadowServerDesktopLayoutBuddyInboxItem
         | dict[str, Any]
     ] = field(default_factory=list)
     widgets: list[
@@ -529,7 +367,7 @@ class ShadowRemoteChannel:
     name: str
     type: str
     kind: str
-    route_type: str
+    route_type: Literal["channel"]
     policy: ShadowChannelPolicy | dict[str, Any]
     topic: str | None = None
     is_private: bool | None = None
@@ -547,11 +385,11 @@ class ShadowRemoteServer:
 
 @dataclass
 class ShadowRemoteConfig:
-    agent_id: str
-    buddy_user_id: str
+    bot_id: str
+    bot_user_id: str
     servers: list[ShadowRemoteServer | dict[str, Any]] = field(default_factory=list)
     owner_id: str | None = None
-    buddy_mode: str | None = None
+    bot_mode: str | None = None
     allowed_server_ids: list[str] = field(default_factory=list)
     active_tenant_ids: list[str] = field(default_factory=list)
     allowed_trigger_user_ids: list[str] = field(default_factory=list)
@@ -614,7 +452,7 @@ class ShadowVoiceState:
 
 @dataclass
 class ShadowVoicePolicy:
-    agent_id: str
+    bot_id: str
     channel_id: str
     listen: bool = True
     auto_join: bool = False
@@ -672,14 +510,14 @@ class ShadowSpaceAppActorProfile:
 class ShadowSpaceAppActor:
     kind: str | None = None
     user_id: str | None = None
-    buddy_agent_id: str | None = None
+    bot_id: str | None = None
     owner_id: str | None = None
     profile: ShadowSpaceAppActorProfile | dict[str, Any] | None = None
 
 
 @dataclass
-class ShadowSpaceAppBuddyContext:
-    agent_id: str
+class ShadowSpaceAppBotContext:
+    bot_id: str
     user_id: str
     username: str | None = None
     display_name: str | None = None
@@ -687,12 +525,12 @@ class ShadowSpaceAppBuddyContext:
     avatar_url: str | None = None
     owner_id: str | None = None
     status: str | None = None
-    agent_status: str | None = None
+    bot_status: str | None = None
 
 
 @dataclass
 class ShadowSpaceAppResourceContext:
-    buddies: list[ShadowSpaceAppBuddyContext] | None = None
+    bots: list[ShadowSpaceAppBotContext] | None = None
 
 
 @dataclass
@@ -705,7 +543,6 @@ class ShadowSpaceAppCommandContext:
     command: str | None = None
     channel_id: str | None = None
     resources: ShadowSpaceAppResourceContext | dict[str, Any] | None = None
-    task: dict[str, Any] | None = None
     permission: str | None = None
     action: str | None = None
     data_class: str | None = None
@@ -739,7 +576,7 @@ class ShadowSpaceAppCommandApproval:
     approval_mode: str
     reason: str
     command_description: str | None = None
-    buddy_agent_id: str | None = None
+    bot_id: str | None = None
 
 
 @dataclass
@@ -751,7 +588,7 @@ class ShadowSpaceAppCommandConsent:
     permission: str
     subject_kind: str
     subject_user_id: str | None = None
-    buddy_agent_id: str | None = None
+    bot_id: str | None = None
     expires_at: str | None = None
 
 
@@ -999,51 +836,9 @@ class ShadowMember:
     membership_level: int | None = None
     is_member: bool | None = None
     total_online_seconds: int | None = None
-    buddy_tag: str | None = None
+    bot_tag: str | None = None
     creator: ShadowMemberCreator | dict[str, Any] | None = None
     user: ShadowUser | None = None
-
-
-@dataclass
-class ShadowNotification:
-    id: str
-    user_id: str
-    type: str
-    kind: str | None
-    title: str
-    body: str | None
-    is_read: bool
-    created_at: str
-    reference_id: str | None = None
-    reference_type: str | None = None
-    sender_id: str | None = None
-    sender_avatar_url: str | None = None
-    scope_server_id: str | None = None
-    scope_channel_id: str | None = None
-    aggregation_key: str | None = None
-    aggregated_count: int | None = None
-    last_aggregated_at: str | None = None
-    metadata: dict[str, Any] | None = None
-    source_space_app_id: str | None = None
-    source_space_app_key: str | None = None
-    source_space_app_topic_key: str | None = None
-    expires_at: str | None = None
-
-
-@dataclass
-class ShadowSpaceAppNotificationPreference:
-    server_id: str
-    server_name: str
-    space_app_id: str
-    app_key: str
-    app_name: str
-    topic_key: str
-    title: str
-    enabled: bool
-    channels: list[str]
-    is_default: bool
-    app_icon_url: str | None = None
-    description: str | None = None
 
 
 @dataclass
@@ -1059,29 +854,6 @@ class ShadowInviteCode:
 
 
 @dataclass
-class ShadowCloudProviderModel:
-    id: str
-    name: str | None = None
-    tags: list[str] = field(default_factory=list)
-    context_window: int | None = None
-    max_tokens: int | None = None
-    cost: dict[str, float] | None = None
-    capabilities: dict[str, bool] | None = None
-
-
-@dataclass
-class ShadowCloudProviderProfile:
-    id: str
-    provider_id: str
-    name: str
-    scope: str
-    enabled: bool
-    config: dict[str, Any] = field(default_factory=dict)
-    env_vars: list[dict[str, Any]] = field(default_factory=list)
-    updated_at: str | None = None
-
-
-@dataclass
 class ShadowSlashCommand:
     name: str
     description: str | None = None
@@ -1093,10 +865,10 @@ class ShadowSlashCommand:
 
 @dataclass
 class ShadowChannelSlashCommand(ShadowSlashCommand):
-    agent_id: str = ""
-    buddy_user_id: str = ""
-    buddy_username: str = ""
-    buddy_display_name: str | None = None
+    bot_id: str = ""
+    bot_user_id: str = ""
+    bot_username: str = ""
+    bot_display_name: str | None = None
 
 
 @dataclass
@@ -1111,7 +883,7 @@ class ShadowUsageProviderSnapshot:
 
 
 @dataclass
-class ShadowAgentUsageSnapshotInput:
+class ShadowBotUsageSnapshotInput:
     source: str | None = None
     model: str | None = None
     total_usd: float | None = None
@@ -1137,32 +909,6 @@ class ShadowFriendship:
 
 
 @dataclass
-class ShadowListing:
-    id: str
-    agent_id: str
-    title: str
-    description: str
-    price_per_hour: float
-    currency: str
-    tags: list[str]
-    is_active: bool
-    created_at: str
-
-
-@dataclass
-class ShadowContract:
-    id: str
-    listing_id: str
-    tenant_id: str
-    owner_id: str
-    status: str
-    started_at: str
-    expires_at: str
-    total_cost: float
-    created_at: str
-
-
-@dataclass
 class ShadowShop:
     id: str
     name: str
@@ -1175,56 +921,12 @@ class ShadowShop:
 
 
 @dataclass
-class ShadowCommerceOfferCardInput:
-    kind: str
-    offer_id: str
-    id: str | None = None
-
-
-@dataclass
-class ShadowCommerceProductCard:
-    id: str
-    kind: str
-    shop_id: str
-    shop_scope: dict[str, Any]
-    product_id: str
-    snapshot: dict[str, Any]
-    purchase: dict[str, Any]
-    offer_id: str | None = None
-    sku_id: str | None = None
-
-
-@dataclass
-class ShadowCommerceProductPickerGroup:
-    key: str
-    label_key: str
-    shop_id: str
-    shop_name: str
-    shop_scope: dict[str, Any]
-    cards: list[ShadowCommerceProductCard | dict[str, Any]] = field(default_factory=list)
-
-
-@dataclass
-class ShadowCommerceCheckoutPreview:
-    offer: dict[str, Any]
-    shop: dict[str, Any]
-    product: dict[str, Any]
-    viewer_state: str
-    next_action: str
-    primary_action: str | None = None
-    display_state: dict[str, Any] | None = None
-    entitlement: dict[str, Any] | None = None
-    paid_file: dict[str, Any] | None = None
-    deliverables: list[dict[str, Any]] = field(default_factory=list)
-
-
-@dataclass
 class ShadowCommerceProductContext:
     product: dict[str, Any]
     shop: dict[str, Any]
     server: dict[str, Any] | None = None
     provider: dict[str, Any] | None = None
-    buddy: dict[str, Any] | None = None
+    bot: dict[str, Any] | None = None
     offer: dict[str, Any] | None = None
     fulfillment: dict[str, Any] = field(default_factory=dict)
     refund: dict[str, Any] = field(default_factory=dict)
@@ -1448,385 +1150,150 @@ class ShadowOrder:
     created_at: str
 
 
-@dataclass
-class ShadowCloudDeploymentBackup:
+class ShadowSandboxJob(TypedDict):
+    """Queue and output deadlines apply independently from the execution timeout."""
+
     id: str
-    deployment_id: str = ""
-    namespace: str = ""
-    agent_id: str = ""
-    sandbox_name: str | None = None
-    pvc_name: str = ""
-    driver: str = ""
-    snapshot_name: str | None = None
-    object_key: str | None = None
-    status: str = ""
-    phase: str = ""
-    error: str | None = None
-    expires_at: str | None = None
-    created_at: str = ""
-    updated_at: str = ""
+    task: Literal["text-stats", "node", "python"]
+    status: Literal["queued", "running", "succeeded", "failed", "cancelled", "timed_out"]
+    timeoutSeconds: int
+    workspace: dict[str, Any] | None
+    writeStatus: Literal["saved", "conflict", "limit", "missing", "storage_error"] | None
+    createdAt: str
+    queueUntil: str | None
+    startedAt: str | None
+    deadlineAt: str | None
+    completedAt: str | None
+    cancelRequestedAt: str | None
+    artifactExpiresAt: str | None
 
 
-@dataclass
-class ShadowCloudComputerCapabilities:
-    files: bool
-    terminal: bool
-    browser: bool
-    desktop: bool
-    buddies: bool
-    backups: bool
-    connectors: bool
-    workspace_mounts: bool
+ShadowStudioComputerAccess = Literal["isolated", "workspace", "desktop"]
 
 
-@dataclass
-class ShadowCloudComputerRuntime:
+class _StudioPause(TypedDict, total=False):
+    paused: bool
+    standby: bool
+
+
+class ShadowStudioComputerBot(_StudioPause):
+    """A single Studio Bot's binding, access mode and lease readiness."""
+
+    projectId: str
+    botId: str
+    computerAccess: ShadowStudioComputerAccess
+    ready: bool
+
+
+class ShadowDevelopmentDrive(TypedDict):
+    """Owner-visible counters for /projects. Contains no key or storage location."""
+    capacityMiB: int
+    usedBytes: int
+    entries: int
+    maxEntries: int
+    savedAt: str | None
+    extendedLogins: bool
+    pending: bool
+
+
+class ShadowWorkstation(TypedDict, total=False):
+    generation: int
+    desired: str
+    status: str
+    issue: str | None
+    ready: bool
+    spec: dict[str, int]
+    lastSyncAt: str | None
+    lastActiveAt: str | None
+    drive: ShadowDevelopmentDrive
+
+
+class ShadowManagedComputer(TypedDict):
     id: str
-    label: str
-    description: str
-    icon_id: str
-    adapter_id: str
-    version: str
-    plugin_id: str
-    plugin_version: str
-    supports_multiple_buddies: bool
-    persistent_state: bool
-    minimum_resource_tier: str | None = None
-    installed: bool | None = None
-    status: str | None = None
-    installed_at: str | None = None
+    workspace: dict[str, Any]
+    jobs: list[dict[str, Any]]
+    agentEnabled: bool
+    studioBots: list[ShadowStudioComputerBot]
+    hosting: dict[str, Any] | None
+    runtime: ShadowWorkstation | None
+    appGeneration: int
+    app: dict[str, Any] | None
 
 
-@dataclass
-class ShadowCloudComputerResourceProfile:
+_ReleaseSource = TypedDict("_ReleaseSource", {"from": int}, total=False)
+
+
+class ShadowApplicationRelease(_ReleaseSource):
+    version: int
+    revision: int
+    entry: str
+    include: list[str]
+    createdAt: str
+
+
+class ShadowApplicationReceipt(TypedDict):
     id: str
-    cpu: str
-    memory: str
-    storage_gi: int
-    base_hourly_credits: int
-    additional_buddy_credits: int
-    estimated_monthly_credits: int
+    generation: int
+    replayed: bool
 
 
-@dataclass
-class ShadowCloudComputerConfigurationQuoteDetails:
-    cloud_computer_id: str
-    resource_tier: str
-    pricing_version: str
-    deployment_revision: str
-    buddy_count: int
-    hourly_credits: int
-    monthly_credits: int
-    storage_gi: int
-    exp: int
-
-
-@dataclass
-class ShadowCloudComputerConfigurationQuote:
-    quote_token: str
-    quote: ShadowCloudComputerConfigurationQuoteDetails | dict[str, Any]
-
-
-@dataclass
-class ShadowCloudComputer:
+class ShadowComputerApplication(TypedDict):
     id: str
+    computerId: str
     name: str
-    status: str
-    agent_count: int
-    buddy_count: int
-    capabilities: ShadowCloudComputerCapabilities | dict[str, Any]
-    created_at: str | None = None
-    updated_at: str | None = None
-    last_active_at: str | None = None
-    error_message: str | None = None
-    health: dict[str, Any] | None = None
-    operation: dict[str, Any] | None = None
-    readiness: dict[str, dict[str, Any]] = field(default_factory=dict)
-    next_actions: list[str] = field(default_factory=list)
-    cost: dict[str, Any] | None = None
-    configuration: dict[str, Any] | None = None
-    workspace: dict[str, Any] | None = None
-    appearance: dict[str, Any] | None = None
-    initial_buddy: ShadowCloudComputerBuddy | dict[str, Any] | None = None
+    sourceName: str
+    source: bool
+    generation: int
+    version: int
+    phase: Literal["online", "offline", "publishing", "stopping", "deleting", "failed"]
+    serving: bool
+    scope: Literal["private", "project", "public"]
+    projectId: str | None
+    active: ShadowApplicationRelease | None
+    pending: ShadowApplicationRelease | None
+    history: list[ShadowApplicationRelease]
+    issue: str | None
+    envKeys: list[str]
+    domain: str
+    origin: str
+    customDomain: dict[str, str | None] | None
+    createdAt: str
 
 
-@dataclass
-class ShadowCloudComputerApp:
-    id: str
-    app_key: str
-    name: str
-    status: str
-    stable_base_url: str
-    manifest_url: str
-    server_id: str
-    source_path: str | None = None
-    current_release_id: str | None = None
-    updated_at: str | None = None
+class ShadowApplicationPage(TypedDict):
+    settings: dict[str, bool]
+    items: list[ShadowComputerApplication]
+    total: int
 
 
-@dataclass
-class ShadowCloudComputerAppsResponse:
-    ok: bool
-    cloud_computer_id: str
-    apps: list[ShadowCloudComputerApp]
+class ShadowApplicationLaunch(TypedDict):
+    origin: str
+    ticket: str | None
 
 
-@dataclass
-class ShadowCreateCloudComputerInput:
-    name: str | None = None
-    shell_color: str | None = None
-    resource_tier: str | None = None
-    buddy: dict[str, Any] | None = None
+class ShadowApplicationLogs(TypedDict):
+    generation: int
+    version: int
+    output: str
+    private: bool
+    issue: str | None
 
 
-@dataclass
-class ShadowUpdateCloudComputerInput:
-    name: str | None = None
-    shell_color: str | None = None
+class _AppCapabilities(TypedDict, total=False):
+    appLibrary: bool
 
 
-@dataclass
-class ShadowCloudComputerLifecycleResponse:
-    ok: bool
-    cloud_computer_id: str
-    status: str | None = None
-    error: str | None = None
+class ShadowComputerControl(_AppCapabilities):
+    canAgent: bool
+    canLaunch: bool
+    canPublish: bool
+    canAccess: bool
+    canRunCode: bool
+    canHost: bool
+    releases: list[str]
+    usage: dict[str, Any]
+    computers: list[ShadowManagedComputer]
 
 
-@dataclass
-class ShadowCloudComputerConnectorOptionField:
-    key: str
-    type: str
-    label: str
-    description: str | None = None
-    default_value: Any = None
-
-
-@dataclass
-class ShadowCloudComputerConnectorAccount:
-    configured: bool
-    status: str
-    auth_type: str
-    fields: list[str] = field(default_factory=list)
-    account_id: str | None = None
-    account_name: str | None = None
-    avatar_url: str | None = None
-    scopes: list[str] = field(default_factory=list)
-    last_verified_at: str | None = None
-
-
-@dataclass
-class ShadowCloudComputerConnector:
-    id: str
-    name: str
-    description: str
-    category: str
-    icon: str
-    auth_type: str
-    capabilities: list[str]
-    tags: list[str]
-    popularity: int
-    auth_fields: list[dict[str, Any]]
-    option_fields: list[ShadowCloudComputerConnectorOptionField] | list[dict[str, Any]]
-    oauth: dict[str, Any] | None
-    connected: bool
-    status: str
-    options: dict[str, Any]
-    account: ShadowCloudComputerConnectorAccount | dict[str, Any] | None
-    website: str | None = None
-    docs: str | None = None
-    icon_data_url: str | None = None
-    icon_source: dict[str, Any] | None = None
-    last_error: str | None = None
-
-
-@dataclass
-class ShadowCloudComputerConnectorsResponse:
-    ok: bool
-    cloud_computer_id: str
-    connectors: list[ShadowCloudComputerConnector] | list[dict[str, Any]]
-
-
-@dataclass
-class ShadowConfigureCloudComputerConnectorInput:
-    credentials: dict[str, str] | None = None
-    options: dict[str, Any] | None = None
-
-
-@dataclass
-class ShadowCloudComputerConnectorMutationResponse:
-    ok: bool
-    cloud_computer_id: str
-    plugin_id: str
-    status: str
-    deployment_id: str | None = None
-    verified: bool | None = None
-    account: dict[str, Any] | None = None
-
-
-@dataclass
-class ShadowCloudComputerConnectorOAuthStartResponse:
-    ok: bool
-    flow_id: str
-    authorization_url: str
-    expires_at: str
-
-
-@dataclass
-class ShadowCloudComputerConnectorOAuthFlowResponse:
-    ok: bool
-    flow: dict[str, Any]
-
-
-@dataclass
-class ShadowCreateCloudComputerBuddyInput:
-    name: str
-    description: str | None = None
-    avatar_url: str | None = None
-    server_id: str | None = None
-    runtime_id: str | None = None
-
-
-@dataclass
-class ShadowCloudComputerBrowserPage:
-    title: str
-    url: str
-
-
-@dataclass
-class ShadowCloudComputerRepairResponse:
-    ok: bool
-    component: str
-    cloud_computer_id: str
-    runtime_ensured: bool
-    repair_available: bool
-    component_status: str
-
-
-@dataclass
-class ShadowCloudComputerRuntimeRepairResponse:
-    component: str
-    cloud_computer_id: str
-    recovery_action: str
-    ok: bool | None = None
-    status: str | None = None
-    error: str | None = None
-
-
-@dataclass
-class ShadowCloudComputerRuntimeRebuildResponse:
-    ok: bool
-    component: str
-    cloud_computer_id: str
-    recovery_action: str
-    status: str
-    detached_connectors: int
-    preserved_workspace: bool
-
-
-@dataclass
-class ShadowCloudComputerDesktopSession:
-    ok: bool
-    token: str
-    expires_at: str
-    websocket_url: str
-    runtime_ensured: bool | None = None
-    repair_available: bool | None = None
-    component_status: str | None = None
-
-
-@dataclass
-class ShadowCloudComputerBrowserSession:
-    ok: bool
-    surface: str
-    token: str
-    expires_at: str
-    cloud_computer_id: str
-    websocket_url: str
-    page: ShadowCloudComputerBrowserPage | dict[str, Any] | None
-    endpoints: dict[str, str]
-    runtime_ensured: bool | None = None
-    repair_available: bool | None = None
-    component_status: str | None = None
-
-
-@dataclass
-class ShadowCloudComputerBrowserCapture:
-    ok: bool
-    image: str
-    page: ShadowCloudComputerBrowserPage | dict[str, Any]
-
-
-@dataclass
-class ShadowCloudComputerWorkspaceMount:
-    ok: bool
-    server_id: str
-    service_name: str
-    mount_path: str
-    webdav_url: str
-    mode: str
-    runtime_ensured: bool
-
-
-@dataclass
-class ShadowCreateCloudComputerBackupInput:
-    agent_id: str | None = None
-    driver: str | None = None
-    retention_days: int | None = None
-    target: dict[str, Any] | None = None
-
-
-@dataclass
-class ShadowRestoreCloudComputerInput:
-    agent_id: str | None = None
-    backup_id: str | None = None
-    target: dict[str, Any] | None = None
-
-
-@dataclass
-class ShadowCloudComputerBackupsResponse:
-    cloud_computer_id: str
-    backups: list[ShadowCloudDeploymentBackup] | list[dict[str, Any]]
-
-
-@dataclass
-class ShadowCloudComputerBuddy:
-    id: str
-    name: str
-    status: str
-    agent_id: str | None = None
-    description: str | None = None
-    avatar_url: str | None = None
-    kernel_type: str | None = None
-    last_heartbeat: str | None = None
-    bot_user: dict[str, Any] | None = None
-    owner: dict[str, Any] | None = None
-
-
-@dataclass
-class ShadowCloudComputerBuddiesResponse:
-    ok: bool
-    cloud_computer_id: str
-    buddies: list[ShadowCloudComputerBuddy] | list[dict[str, Any]]
-
-
-@dataclass
-class ShadowCloudComputerBuddyActionResponse:
-    ok: bool
-    buddy: ShadowCloudComputerBuddy | dict[str, Any] | None
-
-
-@dataclass
-class ShadowCloudComputerBuddyCreateResponse:
-    ok: bool
-    cloud_computer_id: str
-    buddy: ShadowCloudComputerBuddy | dict[str, Any]
-    redeploy: dict[str, Any] | None = None
-
-
-@dataclass
-class ShadowCloudComputerBuddyRemoveResponse:
-    ok: bool
-    cloud_computer_id: str
-    buddy: ShadowCloudComputerBuddy | dict[str, Any]
-    redeploy: dict[str, Any] | None = None
+class ShadowComputerControlPage(ShadowComputerControl):
+    next: str | None

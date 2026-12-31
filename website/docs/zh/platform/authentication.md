@@ -1,6 +1,6 @@
 # 认证
 
-Shadow API 使用 **JWT Bearer 令牌** 进行认证。在每个请求的 `Authorization` 头中包含令牌。
+本页介绍虾豆完整服务的 **JWT Bearer 令牌**。仅向接受该凭据的接口发送令牌。Ninoid 项目频道和[统一通知中心](./notifications)使用同源账号会话，调用时不要附加 `Authorization` 请求头。
 
 ## 获取令牌
 
@@ -41,10 +41,10 @@ POST /api/auth/register
 }
 ```
 
-注册不再需要邀请码。之后可通过 `POST /api/membership/redeem-invite` 兑换邀请码，解锁 Cloud 部署和创建 Space 等能力。
+注册不再需要邀请码。之后可通过 `POST /api/membership/redeem-invite` 兑换邀请码。计算权限单独授权。
 会员状态采用等级模型，后续可新增更多 tier 和能力，不需要改变认证响应结构。
 
-普通游客仍然可以加入公开 Space 并探索基础产品界面。只有需要长期 Cloud 资源、创建新 Space、创建邀请码或创建 OAuth 应用时，才会检查会员能力。
+普通游客仍然可以加入公开 Space 并探索基础产品界面。创建邀请码、创建 OAuth 应用等操作会检查会员能力。
 
 ### 邮箱验证码登录
 
@@ -137,10 +137,10 @@ Shadow 支持通过第三方 OAuth 提供商登录。将用户重定向到：
 GET /api/auth/oauth/:provider
 ```
 
-传入 `redirect=/app/...` 可在认证后继续原始 App 动作。需要 Cloud 邀请码的网站动作也可以传入 `inviteCode=...`；OAuth 回调会带回该邀请码，App 会先尝试兑换再继续跳转。
+传入 `redirect=/app/...` 可在认证后继续原始 App 动作。需要会员身份的操作也可以传入 `inviteCode=...`；OAuth 回调会带回该邀请码，App 会先尝试兑换再继续跳转。
 
 认证成功后，回调 URL 将返回 JWT 令牌。
 
 ## 官方模型代理令牌
 
-Cloud 运行时可以获得受限的 `smp_...` 官方模型代理令牌。这类令牌不是通用用户会话，只能代表目标用户和运行时/模板上下文调用 `/api/ai/v1` 模型代理。计费和安全边界见 [官方模型代理](/zh/platform/model-proxy)。
+Cloud 运行时可以获得受限的 `smp_...` 官方模型代理令牌。这类令牌不是通用用户会话，只能代表目标用户和运行时上下文调用 `/api/ai/v1` 模型代理。计费和安全边界见 [官方模型代理](/zh/platform/model-proxy)。

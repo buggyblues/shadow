@@ -5,7 +5,7 @@ import type { Play } from './types'
 export const WEBSITE_LOGIN_EVENT = 'shadow:website-login'
 
 export const serverDesktopUrl = (play: Play, _isZh?: boolean) =>
-  `/app/spaces/${encodeURIComponent(play.server || play.id)}`
+  `/app/servers/${encodeURIComponent(play.server || play.id)}`
 
 function hasStoredAuthSession() {
   return hasKnownAuthSession()

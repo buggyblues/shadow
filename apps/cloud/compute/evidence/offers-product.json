@@ -1,0 +1,1 @@
+{"adminOnly": true, "freeOfChargeNotAssumed": true, "plans": 3, "priceMatches": true, "readOnlyQuote": true, "regionGuard": true, "scopedCreate": true, "staleOfferDenied": true, "test": "cluster-offer", "unknownOSDenied": true, "unsupportedFiltered": true}

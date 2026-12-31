@@ -1,4 +1,6 @@
-# 生产 CD 与迁移 Runbook
+# 虾豆完整服务部署与数据迁移
+
+本文适用于仓库根目录的 `docker-compose.prod.yml`。该部署包含 [Ninoid 云端服务](../decisions/infrastructure-and-creative-runtime.md)的 IM、好友、商城、会员和管理后台。Ninoid 的账号、创作服务、Hub、Studio 与网关使用[单独的容器部署流程](../../apps/cloud/deployment.md)，备份与恢复见[运维说明](../../apps/cloud/ops/README.md)。
 
 ## 发布与部署链路
 
@@ -6,12 +8,10 @@
 
 1. `post-merge-validation` 跑完整测试和构建验证。
 2. `publish-prod-images` 在上一步成功后发布主应用镜像。
-3. `Publish runner images` 为同一个 commit 发布 Cloud runner 镜像。
-4. `deploy-production` 在主应用镜像发布成功后等待同 tag 的 runner 镜像可用，然后自动部署主应用到生产服务器。
+3. `Publish runner images` 为同一个 commit 发布沙盒探针镜像。
+4. `deploy-production` 在 `Publish runner images` 成功后核对同一提交的服务端、Web、管理后台和沙盒四个镜像，全部就绪后部署到生产服务器。
 
-自动部署使用不可变镜像 tag：`sha-<12 位 commit sha>`。生产部署会把同一个 tag 写入 `SHADOWOB_IMAGE_TAG` 和 `SHADOWOB_RUNNER_IMAGE_TAG`，让 Cloud Buddy 新建或重建时自动使用同版本 runner。手动部署从 GitHub Actions 的 `deploy-production` workflow 触发，`image_tag` 默认是 `latest`。当前生产服务器只部署 `server`、`web`、`admin` 主应用栈，不部署 integrations。
-
-轻量 integrations 的中期形态是单独的 `shadow-integrations` 聚合 runtime；`flash` 和 `space` 因数据库/状态依赖保留独立镜像。`publish-integrations-runtime` 成功后会触发 `publish-integration-images` 自动发布 `flash`/`space`，随后触发 `deploy-integrations-production` 一次性部署 `integrations-runtime`、`flash`、`space`。这条链路独立于主应用 `deploy-production`，避免 integrations 故障阻塞主站 CD。需要手动部署时，触发 `deploy-integrations-production` 并选择 `image_tag`。
+自动部署使用不可变镜像标签 `sha-<12 位 commit sha>`。部署脚本把标签写入 `SHADOWOB_IMAGE_TAG` 和 `SHADOWOB_RUNNER_IMAGE_TAG`。手动触发 `deploy-production` 时，`image_tag` 默认为 `latest`。主应用栈包含 `server`、`web` 和 `admin`。计算层需单独配置[隔离执行环境](../../apps/cloud/README.md)。
 
 ## GitHub Environment 配置
 
@@ -41,13 +41,7 @@ SHADOWOB_RUNNER_IMAGE_NAMESPACE=buggyblues
 SHADOWOB_RUNNER_IMAGE_TAG=sha-0123456789ab
 ```
 
-`SHADOWOB_RUNNER_IMAGE_TAG` 默认跟随 `SHADOWOB_IMAGE_TAG`。只有在 runner 需要单独回滚或测试时才单独覆盖；单个 runtime 仍可通过 `SHADOWOB_HERMES_RUNNER_IMAGE`、`SHADOWOB_CODEX_RUNNER_IMAGE` 等完整镜像地址覆盖。
-
-如果 GHCR package 是 private，先在服务器登录一次：
-
-```bash
-docker login ghcr.io
-```
+`SHADOWOB_RUNNER_IMAGE_TAG` 默认跟随 `SHADOWOB_IMAGE_TAG`。探针测试如需指定完整镜像地址，可设置 `SHADOWOB_SANDBOX_RUNNER_IMAGE`。
 
 ## 服务器前置条件
 
@@ -94,7 +88,6 @@ scripts/ops/migrate-prod-data.sh sync \
 - 拉取旧服务器 `/workspace/shadow/.env` 到本地备份目录。
 - 用 `pg_dump -Fc` 备份主 Postgres。
 - 自动识别并打包源服务器 `minio` 容器挂载的 MinIO volume。
-- 备份并恢复 `.env` 中引用的 cloud runtime host 文件，例如 `KUBECONFIG_HOST_PATH`、`CLOUD_SAAS_CLUSTER_CONFIG_HOST_PATH` 和 `CLOUD_SAAS_CLUSTER_KUBECONFIG_HOST_PATH`。
 - 上传备份到新服务器 `/workspace/shadow/.migration-backups/<timestamp>`。
 - 覆盖新服务器 `.env`、Postgres 数据和 MinIO 数据。
 - 重新启动目标服务器的生产 compose。
@@ -134,63 +127,6 @@ scripts/ops/migrate-prod-data.sh restore \
 ```
 
 迁移可以重复执行。每次恢复都会覆盖目标服务器的主 Postgres 和 MinIO 数据；最终切流前，先停止旧服务器写入或进入维护窗口，再执行最后一次 `sync`。
-
-## Integrations Runtime
-
-聚合 runtime 包含：
-
-- `kanban`
-- `qna`
-- `quiz`
-- `trainer`
-- `skills`
-- `warbuddy`
-
-`flash` 和 `space` 仍保留为单独服务，不打进聚合 runtime；生产部署会和 runtime 使用同一个 `sha-<12 位 commit sha>` tag 一起拉取并启动。生产 compose 只包含聚合 runtime、`flash`、`space` 三类服务。
-
-手动发布 runtime 镜像：
-
-```bash
-gh workflow run publish-integrations-runtime.yml -f tag=latest
-```
-
-手动发布独立 integration 镜像（例如 `flash` 或 `space`）。需要部署时建议发布 `all`，确保 flash 和 space 都有同一个 tag：
-
-```bash
-gh workflow run publish-integration-images.yml -f image=all -f tag=latest
-```
-
-手动部署已发布 runtime、flash、space 镜像：
-
-```bash
-gh workflow run deploy-integrations-production.yml -f image_tag=latest
-```
-
-部署前在目标机器的 integrations 环境文件中配置每个 app 的域名和 base URL：
-
-```dotenv
-SHADOWOB_INTEGRATIONS_RUNTIME_IMAGE_TAG=latest
-INTEGRATIONS_RUNTIME_PORT=4200
-SHADOWOB_INTEGRATIONS_SERVER_URL=https://shadowob.com
-SHADOWOB_INTEGRATIONS_WEB_BASE_URL=https://shadowob.com
-# 可选：只有明确维护同站内网入口时才配置；默认走上面的公网 HTTPS。
-# SHADOWOB_INTEGRATIONS_INTERNAL_SERVER_URL=http://shadow-internal:3002
-
-KANBAN_HOSTS=kanban.example.com
-KANBAN_PUBLIC_BASE_URL=https://kanban.example.com
-KANBAN_API_BASE_URL=https://kanban.example.com
-```
-
-每个轻量 app 都使用同样的 `*_HOSTS`、`*_PUBLIC_BASE_URL`、`*_API_BASE_URL` 配置形态。`SHADOWOB_INTEGRATIONS_RUNTIME_IMAGE_TAG` 只控制合并后的 runtime 镜像。`SHADOWOB_INTEGRATIONS_SERVER_URL` 和 `SHADOWOB_INTEGRATIONS_WEB_BASE_URL` 是 integrations runtime 专用覆盖项，生产默认配置成 Shadow 公网 HTTPS 主域名，避免把容器内部地址泄漏进 App 代码或 manifest。如果需要同机内网优化，只能显式配置 `SHADOWOB_INTEGRATIONS_INTERNAL_SERVER_URL`，不能在代码里根据 hostname 猜测或改写。真实 IP、密钥、Token 和机器地址只放在 GitHub Secrets、目标机器 `.env` 或本地 shell env，不能提交到仓库。
-
-Nginx 配置要点：
-
-- WebSocket：转发 `Upgrade` 和 `Connection` 头，`warbuddy` 的 `/api/live/rooms/*` 需要长连接。
-- 上传限制：Q&A 图片和 Skills package 上传需要设置合理的 `client_max_body_size`。
-- SPA cache：`/shadow/server` 和 HTML shell 不缓存，hashed `/assets/*` 可以长缓存。
-- 路由：生产推荐按 Host 分发到同一个 runtime 端口；runtime 的 `/<slug>/...` 前缀转发只作为调试兜底。
-
-生产服务器仍禁止构建镜像。只允许拉取 GitHub Actions 已发布的 `shadow-integrations:<tag>`、`shadow-integration-flash:<tag>`、`shadow-integration-space:<tag>`，再用 `docker compose up -d --no-build` 启动。
 
 ## 回滚
 

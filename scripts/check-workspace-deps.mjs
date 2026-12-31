@@ -6,52 +6,7 @@
  * actually exist in the workspace and use "workspace:*" protocol.
  */
 
-import fs from 'node:fs'
-import path from 'node:path'
-
-const ROOT = path.resolve(import.meta.dirname, '..')
-
-const WORKSPACE_DIRS = [
-  'apps/admin',
-  'apps/cloud',
-  'apps/cloud/packages/ui',
-  'apps/desktop',
-  'apps/mobile',
-  'apps/server',
-  'apps/web',
-  'integrations/flash',
-  'integrations/flash/packages/cards',
-  'integrations/flash/packages/types',
-  'integrations/kanban',
-  'integrations/qna',
-  'integrations/quiz',
-  'integrations/runtime',
-  'integrations/skills',
-  'integrations/space',
-  'integrations/trainer',
-  'integrations/warbuddy',
-  'packages/cli',
-  'packages/connector',
-  'packages/oauth',
-  'packages/openclaw-shadowob',
-  'packages/sdk',
-  'packages/sdk-python',
-  'packages/shared',
-  'packages/ui',
-  'packages/views',
-  'website',
-]
-
-function getWorkspacePackages() {
-  const packages = new Map()
-  for (const dir of WORKSPACE_DIRS) {
-    const pkgPath = path.join(ROOT, dir, 'package.json')
-    if (!fs.existsSync(pkgPath)) continue
-    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
-    packages.set(pkg.name, { dir, pkg })
-  }
-  return packages
-}
+import { getWorkspacePackages } from './lib/workspace-packages.mjs'
 
 function main() {
   const workspacePackages = getWorkspacePackages()

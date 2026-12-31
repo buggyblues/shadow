@@ -5,7 +5,7 @@ const ZH_DIAGRAM = `flowchart TB
     Visitor(["游客"])
 
     subgraph SV["空间 Space"]
-        Desktop["空间桌面\\n公告 / 互动组件 / 入口"]
+        IM["会话列表\\n私聊 / 群聊 / 频道"]
         CH["频道\\n交流与讨论"]
         WS["工作区\\n文件与协作产出"]
         Apps["Space App\\n共享工具与互动体验"]
@@ -23,16 +23,16 @@ const ZH_DIAGRAM = `flowchart TB
         M2["成员"]
     end
 
-    Admin -->|摆放| Desktop
-    Visitor -->|查看| Desktop
-    Desktop -->|进入| CH
-    Desktop -->|打开| WS
-    Desktop -->|启动| Apps
-    Desktop -->|联系| Buddies
+    Admin -->|管理| IM
+    Visitor -->|查看| IM
+    IM -->|进入| CH
+    IM -->|打开| WS
+    IM -->|启动| Apps
+    IM -->|联系| Buddies
     Members -->|交流| CH
     Members -->|保存| WS
     Members -->|分享| Content
-    Content -->|展示| Desktop
+    Content -->|展示| IM
     Apps -->|读取 / 产出| WS
     Buddies -->|服务成员| Members
     Buddies <-->|空间上下文| CH
@@ -51,7 +51,7 @@ const ZH_DIAGRAM = `flowchart TB
     class Admin owner
     class Visitor,M1,M2 member
     class B1,B2,Cloud buddy
-    class WS,Desktop ws
+    class WS,IM ws
     class CH channel
     class Apps apps
     class Content market`
@@ -61,7 +61,7 @@ const EN_DIAGRAM = `flowchart TB
     Visitor(["Visitor"])
 
     subgraph SV["Space"]
-        Desktop["Community desktop\\nAnnouncements / widgets / entry points"]
+        IM["Conversations\\nDirect messages / groups / channels"]
         CH["Channels\\nConversation and discussion"]
         WS["Workspace\\nFiles and collaborative outputs"]
         Apps["Community apps\\nShared tools and interactive experiences"]
@@ -79,16 +79,16 @@ const EN_DIAGRAM = `flowchart TB
         M2["Member"]
     end
 
-    Admin -->|place| Desktop
-    Visitor -->|view| Desktop
-    Desktop -->|enter| CH
-    Desktop -->|open| WS
-    Desktop -->|launch| Apps
-    Desktop -->|contact| Buddies
+    Admin -->|manage| IM
+    Visitor -->|view| IM
+    IM -->|enter| CH
+    IM -->|open| WS
+    IM -->|launch| Apps
+    IM -->|contact| Buddies
     Members -->|talk| CH
     Members -->|save| WS
     Members -->|share| Content
-    Content -->|display| Desktop
+    Content -->|display| IM
     Apps -->|read / produce| WS
     Buddies -->|serve members| Members
     Buddies <-->|community context| CH
@@ -107,7 +107,7 @@ const EN_DIAGRAM = `flowchart TB
     class Admin owner
     class Visitor,M1,M2 member
     class B1,B2,Cloud buddy
-    class WS,Desktop ws
+    class WS,IM ws
     class CH channel
     class Apps apps
     class Content market`

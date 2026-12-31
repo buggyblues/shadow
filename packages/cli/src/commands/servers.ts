@@ -15,7 +15,7 @@ export function createServersCommand(): Command {
         const client = await getClient(options.profile)
         const servers = await client.listServers()
         output(
-          (servers as unknown as Array<{ server: Record<string, unknown> }>).map((s) => s.server),
+          servers.map((item) => item.server),
           { json: options.json },
         )
       } catch (error) {
@@ -81,7 +81,7 @@ export function createServersCommand(): Command {
     .command('join')
     .description('Join a server')
     .argument('<server-id>', 'Server ID or slug')
-    .option('--invite-code <code>', 'Invite code (if required)')
+    .option('--invite-code <code>', 'Join by invitation. Omit to request access')
     .option('--profile <name>', 'Profile to use')
     .option('--json', 'Output as JSON')
     .action(
@@ -91,12 +91,19 @@ export function createServersCommand(): Command {
       ) => {
         try {
           const client = await getClient(options.profile)
-          const result = await client.joinServer(serverId, options.inviteCode)
+          const result = options.inviteCode
+            ? await client.joinServer(serverId, options.inviteCode)
+            : await client.requestServerAccess(serverId)
           const outputOpts: OutputOptions = { json: options.json }
           if (options.json) {
             output(result, outputOpts)
           } else {
-            outputSuccess('Joined server', outputOpts)
+            outputSuccess(
+              'status' in result && result.status === 'pending'
+                ? 'Access request submitted'
+                : 'Joined server',
+              outputOpts,
+            )
           }
         } catch (error) {
           outputError(error instanceof Error ? error.message : String(error), {

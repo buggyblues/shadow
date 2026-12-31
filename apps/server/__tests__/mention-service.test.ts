@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { MentionService } from '../src/services/mention.service'
+import { MentionService } from '../src/modules/messaging/services/mention.service'
 
 const servers = {
   alpha: {
@@ -165,22 +165,12 @@ function createMentionService() {
       return Object.values(spaceApps).find((app) => app.id === id) ?? null
     }),
   }
-  const notificationTriggerService = {
-    triggerMention: vi.fn(async (input: { userId: string }) => ({
-      id: `n-${input.userId}`,
-      kind: 'message.mention',
-      type: 'mention',
-      ...input,
-    })),
-  }
-
   return new MentionService({
     channelDao: channelDao as never,
     channelMemberDao: channelMemberDao as never,
     spaceAppDao: spaceAppDao as never,
     serverDao: serverDao as never,
     userDao: userDao as never,
-    notificationTriggerService: notificationTriggerService as never,
   })
 }
 
@@ -271,26 +261,6 @@ describe('MentionService', () => {
         token: `<@${users.admin.id}>`,
         sourceToken: '@admin',
         label: '@Admin',
-      }),
-    ])
-  })
-
-  it('creates mention notifications from raw content when stored metadata is missing', async () => {
-    const service = createMentionService()
-
-    const notifications = await service.createMentionNotifications({
-      messageId: '12121212-1212-4121-8121-121212121212',
-      channelId: channels.general.id,
-      authorId: users.alice.id,
-      authorName: users.alice.displayName,
-      content: '@admin 在吗',
-      mentions: [],
-    })
-
-    expect(notifications).toEqual([
-      expect.objectContaining({
-        userId: users.admin.id,
-        kind: 'message.mention',
       }),
     ])
   })

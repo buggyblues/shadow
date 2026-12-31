@@ -13,14 +13,11 @@ const INVITE_CODE = process.env.SHADOWOB_TEST_INVITE_CODE || ''
 
 describe.skipIf(!SHOULD_RUN_INTEGRATION)('CLI Integration Tests', () => {
   let tempDir: string
-  let _configDir: string
-  let testToken: string
   let testUser: { id: string; username: string }
 
   beforeAll(async () => {
     await ensureCliBuilt()
     tempDir = mkdtempSync(join(tmpdir(), 'shadowob-cli-integration-'))
-    _configDir = join(tempDir, 'config')
 
     // Create test user and get token via SDK
     const client = new ShadowClient(SERVER_URL, '')
@@ -30,7 +27,7 @@ describe.skipIf(!SHOULD_RUN_INTEGRATION)('CLI Integration Tests', () => {
       username: `testuser${Date.now()}`,
       inviteCode: INVITE_CODE,
     })
-    testToken = result.token
+    expect(result.accessToken).toBeTruthy()
     testUser = result.user
 
     // Set up CLI config
@@ -43,7 +40,7 @@ describe.skipIf(!SHOULD_RUN_INTEGRATION)('CLI Integration Tests', () => {
         '--server-url',
         SERVER_URL,
         '--token',
-        testToken,
+        result.accessToken,
         '--profile',
         'test',
         '--json',
@@ -55,7 +52,7 @@ describe.skipIf(!SHOULD_RUN_INTEGRATION)('CLI Integration Tests', () => {
   })
 
   afterAll(() => {
-    rmSync(tempDir, { recursive: true, force: true })
+    if (tempDir) rmSync(tempDir, { recursive: true, force: true })
   })
 
   describe('auth flow', () => {
@@ -81,6 +78,7 @@ describe.skipIf(!SHOULD_RUN_INTEGRATION)('CLI Integration Tests', () => {
   })
 
   describe('servers flow', () => {
+    let createdServerId: string
     it('should create a server', async () => {
       const { stdout } = await execa(
         'node',
@@ -102,7 +100,8 @@ describe.skipIf(!SHOULD_RUN_INTEGRATION)('CLI Integration Tests', () => {
       )
       const result = JSON.parse(stdout)
       expect(result.name).toBe('Test Server')
-      expect(result.id).toBeDefined()
+      expect(result.id).toBeTruthy()
+      createdServerId = result.id
     })
 
     it('should list servers', async () => {
@@ -114,7 +113,9 @@ describe.skipIf(!SHOULD_RUN_INTEGRATION)('CLI Integration Tests', () => {
         },
       )
       const result = JSON.parse(stdout)
-      expect(Array.isArray(result)).toBe(true)
+      expect(result).toContainEqual(
+        expect.objectContaining({ name: 'Test Server', id: createdServerId }),
+      )
     })
   })
 
@@ -228,11 +229,11 @@ describe.skipIf(!SHOULD_RUN_INTEGRATION)('CLI Integration Tests', () => {
     })
   })
 
-  describe('buddies flow', () => {
-    it('should list buddies', async () => {
+  describe('bots flow', () => {
+    it('should list bots', async () => {
       const { stdout } = await execa(
         'node',
-        [CLI_PATH, 'buddies', 'list', '--profile', 'test', '--json'],
+        [CLI_PATH, 'bots', 'list', '--profile', 'test', '--json'],
         {
           env: { ...process.env, HOME: tempDir },
         },
@@ -241,15 +242,17 @@ describe.skipIf(!SHOULD_RUN_INTEGRATION)('CLI Integration Tests', () => {
       expect(Array.isArray(result)).toBe(true)
     })
 
-    it('should create a buddy', async () => {
+    it('creates a bot profile and issues credentials only on explicit request', async () => {
       const { stdout } = await execa(
         'node',
         [
           CLI_PATH,
-          'buddies',
+          'bots',
           'create',
           '--name',
-          `test-buddy-${Date.now()}`,
+          `test-bot-${Date.now()}`,
+          '--username',
+          `cli_bot_${Date.now()}`,
           '--profile',
           'test',
           '--json',
@@ -259,8 +262,17 @@ describe.skipIf(!SHOULD_RUN_INTEGRATION)('CLI Integration Tests', () => {
         },
       )
       const result = JSON.parse(stdout)
-      expect(result.name).toContain('test-buddy')
-      expect(result.token).toBeDefined()
+      expect(result.name).toContain('test-bot')
+      expect(result.id).toBeTruthy()
+      expect(result).not.toHaveProperty('token')
+      const issued = await execa(
+        'node',
+        [CLI_PATH, 'bots', 'token', result.id, '--profile', 'test', '--json'],
+        {
+          env: { ...process.env, HOME: tempDir },
+        },
+      )
+      expect(JSON.parse(issued.stdout).token).toBeTruthy()
     })
   })
 })

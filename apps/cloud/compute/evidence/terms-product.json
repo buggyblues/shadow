@@ -1,0 +1,101 @@
+{
+    "cases": [
+        {
+            "fault": "exit",
+            "fenced": true,
+            "oldProcessGone": true,
+            "roles": [
+                "controller"
+            ],
+            "sameReceipt": true,
+            "statusMs": 133,
+            "writeMs": 574
+        },
+        {
+            "fault": "exit",
+            "fenced": true,
+            "oldProcessGone": true,
+            "roles": [
+                "scheduler"
+            ],
+            "sameReceipt": true,
+            "statusMs": 137,
+            "writeMs": 253
+        },
+        {
+            "fault": "pause",
+            "fenced": true,
+            "oldProcessGone": true,
+            "roles": [
+                "controller"
+            ],
+            "sameReceipt": true,
+            "statusMs": 4140,
+            "writeMs": 4552
+        },
+        {
+            "fault": "pause",
+            "fenced": true,
+            "oldProcessGone": true,
+            "roles": [
+                "scheduler"
+            ],
+            "sameReceipt": true,
+            "statusMs": 3835,
+            "writeMs": 3928
+        },
+        {
+            "fault": "pause",
+            "fenced": true,
+            "oldProcessGone": true,
+            "roles": [
+                "controller",
+                "scheduler"
+            ],
+            "sameReceipt": true,
+            "statusMs": 3718,
+            "writeMs": 4131
+        },
+        {
+            "fault": "exit",
+            "fenced": true,
+            "oldProcessGone": true,
+            "roles": [
+                "controller",
+                "scheduler"
+            ],
+            "sameReceipt": true,
+            "statusMs": 248,
+            "writeMs": 574
+        }
+    ],
+    "controllerKiB": {
+        "active": {
+            "Pss": 3243,
+            "Rss": 10112
+        },
+        "waiting": {
+            "Pss": 2193,
+            "Rss": 8044
+        }
+    },
+    "controllerProcesses": 2,
+    "filesAfterFailover": 7,
+    "hostCount": 1,
+    "oldTermsRejected": true,
+    "sameNodeProcess": true,
+    "schedulerKiB": {
+        "active": {
+            "Pss": 2282,
+            "Rss": 8324
+        },
+        "waiting": {
+            "Pss": 2166,
+            "Rss": 7904
+        }
+    },
+    "schedulerProcesses": 2,
+    "stableEndpoint": true,
+    "test": "service-terms",
+    "uniqueReceipts": 7
+}

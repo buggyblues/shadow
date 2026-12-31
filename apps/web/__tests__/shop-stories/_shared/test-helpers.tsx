@@ -1,5 +1,7 @@
 /** @vitest-environment jsdom */
 
+import { queryClient as sharedClient } from '../../../src/lib/query-client'
+import { useAuthStore } from '../../../src/stores/auth.store'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   createMemoryHistory,
@@ -63,6 +65,19 @@ export function renderWithQuery(ui: React.ReactNode) {
 export const serverId = '550e8400-e29b-41d4-a716-446655440000'
 
 export function resetMocks() {
+  sharedClient.clear()
+  sharedClient.setQueryData(['shop', serverId], { id: 's1', serverId })
+  useAuthStore.setState({
+    user: {
+      id: 'u1',
+      email: 'buyer@example.test',
+      username: 'buyer',
+      displayName: null,
+      avatarUrl: null,
+    },
+    isAuthenticated: true,
+  })
+  sessionStorage.clear()
   fetchApiMock.mockReset()
   showToastMock.mockReset()
 }

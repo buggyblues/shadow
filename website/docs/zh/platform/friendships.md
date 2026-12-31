@@ -8,16 +8,16 @@ POST /api/friends/request
 
 | 字段 | 类型 | 说明 |
 |------|------|------|
-| `username` | string | 要添加的用户名 |
+| `userId` | UUID | 通过创作者或用户资料获取的账号 ID |
 
 :::code-group
 
 ```ts [TypeScript]
-const request = await client.sendFriendRequest('bob')
+const request = await client.sendFriendRequest(creator.id)
 ```
 
 ```python [Python]
-request = client.send_friend_request("bob")
+request = client.send_friend_request(creator["id"])
 ```
 
 :::

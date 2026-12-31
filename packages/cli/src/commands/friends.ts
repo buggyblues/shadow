@@ -62,14 +62,14 @@ export function createFriendsCommand(): Command {
 
   friends
     .command('add')
-    .description('Send friend request by username')
-    .argument('<username>', 'Username to add as friend')
+    .description('Send friend request by account UUID')
+    .argument('<user-id>', 'Account UUID to add as friend')
     .option('--profile <name>', 'Profile to use')
     .option('--json', 'Output as JSON')
-    .action(async (username: string, options: { profile?: string; json?: boolean }) => {
+    .action(async (userId: string, options: { profile?: string; json?: boolean }) => {
       try {
         const client = await getClient(options.profile)
-        const result = await client.sendFriendRequest(username)
+        const result = await client.sendFriendRequest(userId)
         output(result, { json: options.json })
       } catch (error) {
         outputError(error instanceof Error ? error.message : String(error), {

@@ -1,0 +1,92 @@
+{
+  "test": "source-latency",
+  "allVerified": true,
+  "noVolumeLeak": true,
+  "hostCount": 1,
+  "samples": [
+    {
+      "allVerified": true,
+      "bytes": 11050,
+      "granted": {
+        "cpuMilli": 1,
+        "memoryBytes": 3137536,
+        "processes": 8
+      },
+      "httpsMs": [
+        13,
+        11,
+        11,
+        10,
+        10,
+        9,
+        11,
+        15
+      ],
+      "mode": "poll",
+      "noVolumeLeak": true,
+      "revoked": {
+        "cpuMilli": 0,
+        "memoryBytes": 3387392,
+        "processes": 8
+      },
+      "terminalMs": [
+        3086,
+        4231,
+        4232,
+        4230,
+        4233,
+        4255,
+        4235,
+        4227
+      ],
+      "test": "source-latency",
+      "unconfigured": {
+        "cpuMilli": 0,
+        "memoryBytes": 3133440,
+        "processes": 8
+      }
+    },
+    {
+      "allVerified": true,
+      "bytes": 11050,
+      "granted": {
+        "cpuMilli": 1,
+        "memoryBytes": 3530752,
+        "processes": 10
+      },
+      "httpsMs": [
+        11,
+        14,
+        9,
+        8,
+        9,
+        8,
+        9,
+        11
+      ],
+      "mode": "channel",
+      "noVolumeLeak": true,
+      "revoked": {
+        "cpuMilli": 0,
+        "memoryBytes": 3219456,
+        "processes": 7
+      },
+      "terminalMs": [
+        67,
+        101,
+        94,
+        98,
+        99,
+        99,
+        99,
+        109
+      ],
+      "test": "source-latency",
+      "unconfigured": {
+        "cpuMilli": 0,
+        "memoryBytes": 3067904,
+        "processes": 7
+      }
+    }
+  ]
+}

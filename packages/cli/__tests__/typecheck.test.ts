@@ -19,15 +19,12 @@ describe('SDK Method Signatures', () => {
     expectTypeOf<ShadowClient['sendMessage']>().toEqualTypeOf<
       (channelId: string, content: string) => Promise<unknown>
     >()
-    expectTypeOf<ShadowClient['markScopeRead']>().toEqualTypeOf<
-      (scope: { serverId?: string; channelId?: string }) => Promise<unknown>
-    >()
   })
 
   it('should have correct friends method signatures', () => {
     expectTypeOf<ShadowClient['listFriends']>().toEqualTypeOf<() => Promise<unknown>>()
     expectTypeOf<ShadowClient['sendFriendRequest']>().toEqualTypeOf<
-      (username: string) => Promise<unknown>
+      (userId: string) => Promise<unknown>
     >()
     expectTypeOf<ShadowClient['acceptFriendRequest']>().toEqualTypeOf<
       (requestId: string) => Promise<unknown>
@@ -45,49 +42,30 @@ describe('SDK Method Signatures', () => {
   })
 
   it('should have correct marketplace method signatures', () => {
-    expectTypeOf<ShadowClient['browseListings']>().toEqualTypeOf<
-      (params?: {
-        search?: string
-        tags?: string[]
-        minPrice?: number
-        maxPrice?: number
-        limit?: number
-        offset?: number
-      }) => Promise<unknown>
-    >()
-    expectTypeOf<ShadowClient['getListing']>().toEqualTypeOf<
-      (listingId: string) => Promise<unknown>
-    >()
-    expectTypeOf<ShadowClient['createListing']>().toEqualTypeOf<
-      (data: {
-        agentId: string
-        pricePerHour: number
-        title: string
-        description?: string
-        tags?: string[]
-      }) => Promise<unknown>
-    >()
-    expectTypeOf<ShadowClient['updateListing']>().toEqualTypeOf<
-      (
-        listingId: string,
-        data: Partial<{ title: string; description: string; pricePerHour: number; tags: string[] }>,
-      ) => Promise<unknown>
-    >()
-    expectTypeOf<ShadowClient['deleteListing']>().toEqualTypeOf<
-      (listingId: string) => Promise<unknown>
-    >()
-    expectTypeOf<ShadowClient['signContract']>().toEqualTypeOf<
-      (data: { listingId: string; hours: number }) => Promise<unknown>
-    >()
-    expectTypeOf<ShadowClient['listContracts']>().toEqualTypeOf<
-      (params?: { role?: 'tenant' | 'owner'; status?: string }) => Promise<unknown>
-    >()
-    expectTypeOf<ShadowClient['getContract']>().toEqualTypeOf<
-      (contractId: string) => Promise<unknown>
-    >()
-    expectTypeOf<ShadowClient['terminateContract']>().toEqualTypeOf<
-      (contractId: string) => Promise<unknown>
-    >()
+    type Sign = Parameters<ShadowClient['signContract']>[0]
+    expectTypeOf<Sign>().toEqualTypeOf<{
+      listingId: string
+      durationHours: number
+      agreedToTerms: boolean
+      quoteId: string
+      idempotencyKey: string
+    }>()
+    expectTypeOf<Parameters<ShadowClient['createListing']>[0]>().toMatchTypeOf<{
+      title: string
+      messageFee: number
+      baseDailyRate: number
+    }>()
+    expectTypeOf<Parameters<ShadowClient['terminateContract']>[1]>().toMatchTypeOf<{
+      idempotencyKey: string
+    }>()
+    expectTypeOf<Awaited<ReturnType<ShadowClient['listContracts']>>>().toMatchTypeOf<{
+      items: unknown[]
+      nextOffset?: number | null
+    }>()
+    expectTypeOf<Awaited<ReturnType<ShadowClient['getContract']>>>().toMatchTypeOf<{
+      contract: { id: string }
+      reports: unknown[]
+    }>()
   })
 
   it('should have correct media method signatures', () => {
@@ -96,19 +74,6 @@ describe('SDK Method Signatures', () => {
     >()
     expectTypeOf<ShadowClient['downloadFile']>().toEqualTypeOf<
       (contentRef: string) => Promise<Response>
-    >()
-  })
-
-  it('should have correct notifications method signatures', () => {
-    expectTypeOf<ShadowClient['listNotifications']>().toEqualTypeOf<
-      (limit?: number, offset?: number) => Promise<unknown>
-    >()
-    expectTypeOf<ShadowClient['markNotificationRead']>().toEqualTypeOf<
-      (notificationId: string) => Promise<unknown>
-    >()
-    expectTypeOf<ShadowClient['markAllNotificationsRead']>().toEqualTypeOf<() => Promise<unknown>>()
-    expectTypeOf<ShadowClient['getNotificationPreferences']>().toEqualTypeOf<
-      () => Promise<unknown>
     >()
   })
 })

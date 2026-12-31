@@ -1,0 +1,35 @@
+[
+  {
+    "raceMs": 215,
+    "requests": 128,
+    "accepted": 1,
+    "replays": 1,
+    "full": 126,
+    "createAndExitMs": 354,
+    "twoRecoveriesMs": 446,
+    "removeAndReadmitMs": 209,
+    "totalMs": 1804
+  },
+  {
+    "raceMs": 214,
+    "requests": 128,
+    "accepted": 1,
+    "replays": 1,
+    "full": 126,
+    "createAndExitMs": 352,
+    "twoRecoveriesMs": 451,
+    "removeAndReadmitMs": 210,
+    "totalMs": 1788
+  },
+  {
+    "raceMs": 211,
+    "requests": 128,
+    "accepted": 1,
+    "replays": 1,
+    "full": 126,
+    "createAndExitMs": 359,
+    "twoRecoveriesMs": 455,
+    "removeAndReadmitMs": 219,
+    "totalMs": 1837
+  }
+]

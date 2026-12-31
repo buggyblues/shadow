@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
-import { OAuthService, VALID_OAUTH_SCOPES } from '../src/services/oauth.service'
+import { OAuthService } from '../src/modules/integrations/services/oauth.service'
+import {
+  OAuthGrantService,
+  VALID_OAUTH_SCOPES,
+} from '../src/modules/integrations/services/oauth-grant.service'
 
 /* ─── Mock factories ─────────────────────────────────── */
 
@@ -13,6 +17,9 @@ function createMockOAuthAppDao(overrides = {}) {
     update: vi.fn(),
     updateSecret: vi.fn(),
     delete: vi.fn(),
+    async withGrant(_appId: string, _userId: string, run: Function, verified?: unknown) {
+      return run(this, verified)
+    },
     createAuthorizationCode: vi.fn(),
     findAuthorizationCode: vi.fn(),
     markAuthorizationCodeUsed: vi.fn(),
@@ -22,14 +29,11 @@ function createMockOAuthAppDao(overrides = {}) {
     createRefreshToken: vi.fn(),
     findRefreshTokenByHash: vi.fn(),
     revokeRefreshToken: vi.fn(),
-    revokeRefreshTokensByAppAndUser: vi.fn(),
-    findConsent: vi.fn(),
+    clearAuthorizationCodes: vi.fn(),
+    findConsent: vi.fn().mockResolvedValue({ scope: 'user:read' }),
     upsertConsent: vi.fn(),
     findConsentsByUserId: vi.fn(),
     deleteConsent: vi.fn(),
-    updateBuddyUser: vi.fn(),
-    updateBuddyAgent: vi.fn(),
-    getBuddyUserId: vi.fn(),
     ...overrides,
   }
 }
@@ -76,7 +80,7 @@ function createMockWorkspaceService(overrides = {}) {
   }
 }
 
-function createMockAgentService(overrides = {}) {
+function createMockBotService(overrides = {}) {
   return {
     create: vi.fn(),
     getById: vi.fn(),
@@ -123,7 +127,7 @@ function createService(overrides: Record<string, unknown> = {}) {
     workspaceService: createMockWorkspaceService(
       overrides.workspaceService as Record<string, unknown>,
     ),
-    agentService: createMockAgentService(overrides.agentService as Record<string, unknown>),
+    botService: createMockBotService(overrides.botService as Record<string, unknown>),
     policyService: createMockPolicyService(overrides.policyService as Record<string, unknown>),
     mediaService: createMockMediaService(overrides.mediaService as Record<string, unknown>),
   }
@@ -265,9 +269,13 @@ describe('OAuthService — App Management', () => {
    Authorization Flow
    ═══════════════════════════════════════════════════════ */
 
-describe('OAuthService — Authorization Flow', () => {
+function grants(overrides: Record<string, unknown> = {}) {
+  const { service: _, ...deps } = createService(overrides)
+  return { service: new OAuthGrantService(deps as never), ...deps }
+}
+describe('OAuthGrantService — Authorization Flow', () => {
   it('validateAuthorizeRequest succeeds with valid params', async () => {
-    const { service } = createService({
+    const { service } = grants({
       oauthAppDao: {
         findByClientId: vi.fn().mockResolvedValue({
           id: 'app-1',
@@ -291,7 +299,7 @@ describe('OAuthService — Authorization Flow', () => {
   })
 
   it('validateAuthorizeRequest rejects inactive app', async () => {
-    const { service } = createService({
+    const { service } = grants({
       oauthAppDao: {
         findByClientId: vi.fn().mockResolvedValue({ id: 'app-1', isActive: false }),
       },
@@ -302,7 +310,7 @@ describe('OAuthService — Authorization Flow', () => {
   })
 
   it('validateAuthorizeRequest rejects non-matching redirect_uri', async () => {
-    const { service } = createService({
+    const { service } = grants({
       oauthAppDao: {
         findByClientId: vi.fn().mockResolvedValue({
           id: 'app-1',
@@ -317,7 +325,7 @@ describe('OAuthService — Authorization Flow', () => {
   })
 
   it('accepts a Chrome Identity callback for the built-in Shadow Clipper client', async () => {
-    const { service } = createService({
+    const { service } = grants({
       oauthAppDao: {
         findByClientId: vi.fn().mockResolvedValue({
           id: 'shadow-clipper-app',
@@ -336,7 +344,7 @@ describe('OAuthService — Authorization Flow', () => {
       'shadow-clipper',
       'https://cmahgcaekljaidfdcnagmonhmllihkdm.chromiumapp.org/shadow',
       'user:read',
-      'pkce-challenge',
+      'a'.repeat(43),
       'S256',
     )
 
@@ -345,7 +353,7 @@ describe('OAuthService — Authorization Flow', () => {
   })
 
   it('rejects a non-extension callback for the built-in Shadow Clipper client', async () => {
-    const { service } = createService({
+    const { service } = grants({
       oauthAppDao: {
         findByClientId: vi.fn().mockResolvedValue({
           id: 'shadow-clipper-app',
@@ -362,14 +370,14 @@ describe('OAuthService — Authorization Flow', () => {
         'shadow-clipper',
         'https://example.com/shadow',
         'user:read',
-        'pkce-challenge',
+        'a'.repeat(43),
         'S256',
       ),
     ).rejects.toThrow('Invalid redirect_uri')
   })
 
   it('validateAuthorizeRequest rejects invalid scope', async () => {
-    const { service } = createService({
+    const { service } = grants({
       oauthAppDao: {
         findByClientId: vi.fn().mockResolvedValue({
           id: 'app-1',
@@ -384,7 +392,7 @@ describe('OAuthService — Authorization Flow', () => {
   })
 
   it('approveAuthorization creates code and consent', async () => {
-    const { service, oauthAppDao } = createService({
+    const { service, oauthAppDao } = grants({
       oauthAppDao: {
         findByClientId: vi.fn().mockResolvedValue({
           id: 'app-1',
@@ -410,7 +418,7 @@ describe('OAuthService — Authorization Flow', () => {
   })
 
   it('approveAuthorizationFromExistingConsent creates code without updating consent', async () => {
-    const { service, oauthAppDao } = createService({
+    const { service, oauthAppDao } = grants({
       oauthAppDao: {
         findByClientId: vi.fn().mockResolvedValue({
           id: 'app-1',
@@ -441,7 +449,7 @@ describe('OAuthService — Authorization Flow', () => {
   })
 
   it('approveAuthorizationFromExistingConsent rejects missing scope coverage', async () => {
-    const { service, oauthAppDao } = createService({
+    const { service, oauthAppDao } = grants({
       oauthAppDao: {
         findByClientId: vi.fn().mockResolvedValue({
           id: 'app-1',
@@ -467,7 +475,7 @@ describe('OAuthService — Authorization Flow', () => {
   })
 
   it('approveAuthorization rejects invalid client', async () => {
-    const { service } = createService({
+    const { service } = grants({
       oauthAppDao: { findByClientId: vi.fn().mockResolvedValue(null) },
     })
     await expect(
@@ -484,9 +492,9 @@ describe('OAuthService — Authorization Flow', () => {
    Token Exchange
    ═══════════════════════════════════════════════════════ */
 
-describe('OAuthService — Token Exchange', () => {
+describe('OAuthGrantService — Token Exchange', () => {
   it('exchangeAuthorizationCode rejects invalid client', async () => {
-    const { service } = createService({
+    const { service } = grants({
       oauthAppDao: { findByClientId: vi.fn().mockResolvedValue(null) },
     })
     await expect(
@@ -496,7 +504,7 @@ describe('OAuthService — Token Exchange', () => {
 
   it('exchangeAuthorizationCode rejects wrong secret', async () => {
     const bcryptjs = await import('bcryptjs')
-    const { service } = createService({
+    const { service } = grants({
       oauthAppDao: {
         findByClientId: vi.fn().mockResolvedValue({
           id: 'app-1',
@@ -513,7 +521,7 @@ describe('OAuthService — Token Exchange', () => {
   it('exchangeAuthorizationCode rejects missing code', async () => {
     const bcryptjs = await import('bcryptjs')
     const secret = 'shsec_correct'
-    const { service } = createService({
+    const { service } = grants({
       oauthAppDao: {
         findByClientId: vi.fn().mockResolvedValue({
           id: 'app-1',
@@ -531,7 +539,7 @@ describe('OAuthService — Token Exchange', () => {
   it('exchangeAuthorizationCode rejects used code', async () => {
     const bcryptjs = await import('bcryptjs')
     const secret = 'shsec_correct'
-    const { service } = createService({
+    const { service } = grants({
       oauthAppDao: {
         findByClientId: vi.fn().mockResolvedValue({
           id: 'app-1',
@@ -555,7 +563,7 @@ describe('OAuthService — Token Exchange', () => {
   it('exchangeAuthorizationCode rejects expired code', async () => {
     const bcryptjs = await import('bcryptjs')
     const secret = 'shsec_correct'
-    const { service } = createService({
+    const { service } = grants({
       oauthAppDao: {
         findByClientId: vi.fn().mockResolvedValue({
           id: 'app-1',
@@ -579,7 +587,7 @@ describe('OAuthService — Token Exchange', () => {
   it('exchangeAuthorizationCode issues tokens on success', async () => {
     const bcryptjs = await import('bcryptjs')
     const secret = 'shsec_correct'
-    const { service } = createService({
+    const { service } = grants({
       oauthAppDao: {
         findByClientId: vi.fn().mockResolvedValue({
           id: 'app-1',
@@ -617,7 +625,7 @@ describe('OAuthService — Token Exchange', () => {
   it('exchanges a public-client code with an S256 PKCE verifier', async () => {
     const verifier = 'shadow-clipper-public-client-verifier-1234567890'
     const challenge = createHash('sha256').update(verifier).digest('base64url')
-    const { service, oauthAppDao } = createService({
+    const { service, oauthAppDao } = grants({
       oauthAppDao: {
         findByClientId: vi.fn().mockResolvedValue({
           id: 'app-public',
@@ -654,7 +662,7 @@ describe('OAuthService — Token Exchange', () => {
   })
 
   it('rejects a public-client code when the PKCE verifier is wrong', async () => {
-    const { service } = createService({
+    const { service } = grants({
       oauthAppDao: {
         findByClientId: vi.fn().mockResolvedValue({
           id: 'app-public',
@@ -692,9 +700,9 @@ describe('OAuthService — Token Exchange', () => {
    getUserInfo
    ═══════════════════════════════════════════════════════ */
 
-describe('OAuthService — getUserInfo', () => {
+describe('OAuthGrantService — getUserInfo', () => {
   it('returns user info without email when scope lacks user:email', async () => {
-    const { service } = createService({
+    const { service } = grants({
       oauthAppDao: {
         findAccessTokenByHash: vi.fn().mockResolvedValue({
           userId: 'u1',
@@ -720,7 +728,7 @@ describe('OAuthService — getUserInfo', () => {
   })
 
   it('returns public avatar URLs for private media refs', async () => {
-    const { service, mediaService } = createService({
+    const { service, mediaService } = grants({
       oauthAppDao: {
         findAccessTokenByHash: vi.fn().mockResolvedValue({
           userId: 'u1',
@@ -738,19 +746,21 @@ describe('OAuthService — getUserInfo', () => {
         }),
       },
       mediaService: {
-        resolveAvatarUrl: vi.fn().mockReturnValue('/api/media/avatar/shadow/uploads/avatar.png'),
+        resolveAvatarUrl: vi
+          .fn()
+          .mockReturnValue('/api/avatars/01115712-6e39-4790-a2dc-6ca50e310465'),
       },
     })
 
     const result = await service.getUserInfo('oat_test')
     expect(result.avatarUrl).toBe(
-      'http://localhost:3000/api/media/avatar/shadow/uploads/avatar.png',
+      'http://localhost:3000/api/avatars/01115712-6e39-4790-a2dc-6ca50e310465',
     )
     expect(mediaService.resolveAvatarUrl).toHaveBeenCalledWith('/shadow/uploads/avatar.png')
   })
 
   it('returns user info with email when scope includes user:email', async () => {
-    const { service } = createService({
+    const { service } = grants({
       oauthAppDao: {
         findAccessTokenByHash: vi.fn().mockResolvedValue({
           userId: 'u1',
@@ -774,14 +784,14 @@ describe('OAuthService — getUserInfo', () => {
   })
 
   it('rejects invalid token', async () => {
-    const { service } = createService({
+    const { service } = grants({
       oauthAppDao: { findAccessTokenByHash: vi.fn().mockResolvedValue(null) },
     })
     await expect(service.getUserInfo('oat_bad')).rejects.toThrow('Invalid access token')
   })
 
   it('rejects expired token', async () => {
-    const { service } = createService({
+    const { service } = grants({
       oauthAppDao: {
         findAccessTokenByHash: vi.fn().mockResolvedValue({
           userId: 'u1',
@@ -798,9 +808,9 @@ describe('OAuthService — getUserInfo', () => {
    Consent Management
    ═══════════════════════════════════════════════════════ */
 
-describe('OAuthService — Consent Management', () => {
+describe('OAuthGrantService — Consent Management', () => {
   it('listUserConsents returns enriched consent list', async () => {
-    const { service } = createService({
+    const { service } = grants({
       oauthAppDao: {
         findConsentsByUserId: vi
           .fn()
@@ -820,16 +830,16 @@ describe('OAuthService — Consent Management', () => {
   })
 
   it('revokeConsent revokes tokens and deletes consent', async () => {
-    const { service, oauthAppDao } = createService({
+    const { service, oauthAppDao } = grants({
       oauthAppDao: {
-        revokeRefreshTokensByAppAndUser: vi.fn(),
+        clearAuthorizationCodes: vi.fn(),
         deleteAccessTokensByAppAndUser: vi.fn(),
         deleteConsent: vi.fn(),
       },
     })
 
     await service.revokeConsent('user-1', 'app-1')
-    expect(oauthAppDao.revokeRefreshTokensByAppAndUser).toHaveBeenCalledWith('app-1', 'user-1')
+    expect(oauthAppDao.clearAuthorizationCodes).toHaveBeenCalledWith('app-1', 'user-1')
     expect(oauthAppDao.deleteAccessTokensByAppAndUser).toHaveBeenCalledWith('app-1', 'user-1')
     expect(oauthAppDao.deleteConsent).toHaveBeenCalledWith('user-1', 'app-1')
   })
@@ -856,7 +866,9 @@ describe('OAuthService — Resource API', () => {
         ]),
       },
       mediaService: {
-        resolveAvatarUrl: vi.fn().mockReturnValue('/api/media/avatar/shadow/uploads/server.png'),
+        resolveAvatarUrl: vi
+          .fn()
+          .mockReturnValue('/api/avatars/01115712-6e39-4790-a2dc-6ca50e310465'),
       },
     })
 
@@ -864,7 +876,7 @@ describe('OAuthService — Resource API', () => {
     expect(result).toHaveLength(1)
     expect(result[0].name).toBe('Server 1')
     expect(result[0].iconUrl).toBe(
-      'http://localhost:3000/api/media/avatar/shadow/uploads/server.png',
+      'http://localhost:3000/api/avatars/01115712-6e39-4790-a2dc-6ca50e310465',
     )
     expect(mediaService.resolveAvatarUrl).toHaveBeenCalledWith('/shadow/uploads/server.png')
   })
@@ -881,14 +893,18 @@ describe('OAuthService — Resource API', () => {
         }),
       },
       mediaService: {
-        resolveAvatarUrl: vi.fn().mockReturnValue('/api/media/avatar/shadow/uploads/server.png'),
+        resolveAvatarUrl: vi
+          .fn()
+          .mockReturnValue('/api/avatars/01115712-6e39-4790-a2dc-6ca50e310465'),
       },
     })
 
     const result = await service.createServer('user-1', { name: 'New Server' })
     expect(result.id).toBe('s2')
     expect(result.name).toBe('New Server')
-    expect(result.iconUrl).toBe('http://localhost:3000/api/media/avatar/shadow/uploads/server.png')
+    expect(result.iconUrl).toBe(
+      'http://localhost:3000/api/avatars/01115712-6e39-4790-a2dc-6ca50e310465',
+    )
     expect(mediaService.resolveAvatarUrl).toHaveBeenCalledWith('/shadow/uploads/server.png')
   })
 
@@ -1216,7 +1232,7 @@ describe('OAuthService — Resource API', () => {
 
     const result = await service.inviteToServer('user-1', 's1', 'target-user')
     expect(result.ok).toBe(true)
-    expect(serverService.join).toHaveBeenCalledWith('abc12345', 'target-user')
+    expect(serverService.join).toHaveBeenCalledWith('abc12345', 'target-user', 's1')
   })
 
   it('inviteToServer throws 404 for missing server', async () => {
@@ -1230,53 +1246,39 @@ describe('OAuthService — Resource API', () => {
 })
 
 /* ═══════════════════════════════════════════════════════
-   Buddies
+   Bots
    ═══════════════════════════════════════════════════════ */
 
-describe('OAuthService — Buddies', () => {
-  it('createBuddy creates user + agent', async () => {
-    const { service, userDao, agentService, oauthAppDao } = createService({
-      userDao: {
-        create: vi.fn().mockResolvedValue({ id: 'bot-user-1' }),
-      },
-      agentService: {
-        create: vi.fn().mockResolvedValue({ id: 'agent-1' }),
-      },
-      oauthAppDao: {
-        updateBuddyUser: vi.fn(),
-        updateBuddyAgent: vi.fn(),
-      },
+describe('OAuthService — Bots', () => {
+  it('creates a single bot through the agent service with app and owner bindings', async () => {
+    const { service, userDao, botService } = createService({
+      botService: { create: vi.fn().mockResolvedValue({ id: 'agent-1', userId: 'bot-user-1' }) },
     })
-
-    const result = await service.createBuddy(oauthActor(), { name: 'My Buddy' })
-    expect(result.userId).toBe('bot-user-1')
-    expect(result.agentId).toBe('agent-1')
-    expect(userDao.create).toHaveBeenCalledOnce()
-    expect(agentService.create).toHaveBeenCalledOnce()
-    expect(oauthAppDao.updateBuddyUser).toHaveBeenCalledWith('bot-user-1', {
-      isBot: true,
-      oauthAppId: 'app-1',
-      parentUserId: 'user-1',
-    })
-    expect(oauthAppDao.updateBuddyAgent).toHaveBeenCalledWith('agent-1', {
-      oauthAppId: 'app-1',
-      buddyUserId: 'bot-user-1',
-    })
+    const result = await service.createBot(oauthActor(), { name: 'My Bot' })
+    expect(result).toEqual({ id: 'agent-1', userId: 'bot-user-1' })
+    expect(userDao.create).not.toHaveBeenCalled()
+    expect(botService.create).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ ownerId: 'user-1', oauthAppId: 'app-1' }),
+    )
   })
 
-  it('sendBuddyMessage sends as the buddy user', async () => {
+  it('sendBotMessage sends as the bot user', async () => {
     const now = new Date()
     const { service } = createService({
-      agentService: {
-        getById: vi.fn().mockResolvedValue({ id: 'agent-1', oauthAppId: 'app-1' }),
-      },
-      oauthAppDao: {
-        getBuddyUserId: vi.fn().mockResolvedValue('bot-user-1'),
+      botService: {
+        getById: vi.fn().mockResolvedValue({
+          id: 'agent-1',
+          oauthAppId: 'app-1',
+          ownerId: 'user-1',
+          userId: 'bot-user-1',
+          enabled: true,
+          botUser: { id: 'bot-user-1', isBot: true },
+        }),
       },
       messageService: {
         send: vi.fn().mockResolvedValue({
           id: 'm10',
-          content: 'Hi from buddy',
+          content: 'Hi from bot',
           channelId: 'ch1',
           authorId: 'bot-user-1',
           createdAt: now,
@@ -1284,43 +1286,49 @@ describe('OAuthService — Buddies', () => {
       },
     })
 
-    const result = await service.sendBuddyMessage(oauthActor(), 'agent-1', {
+    const result = await service.sendBotMessage(oauthActor(), 'agent-1', {
       channelId: 'ch1',
-      content: 'Hi from buddy',
+      content: 'Hi from bot',
     })
     expect(result.id).toBe('m10')
     expect(result.authorId).toBe('bot-user-1')
   })
 
-  it('sendBuddyMessage throws 404 if agent not found', async () => {
+  it('sendBotMessage throws 404 if agent not found', async () => {
     const { service } = createService({
-      agentService: { getById: vi.fn().mockResolvedValue(null) },
+      botService: { getById: vi.fn().mockResolvedValue(null) },
     })
     await expect(
-      service.sendBuddyMessage(oauthActor(), 'missing', { channelId: 'ch1', content: 'hi' }),
-    ).rejects.toThrow('Buddy not found')
+      service.sendBotMessage(oauthActor(), 'missing', { channelId: 'ch1', content: 'hi' }),
+    ).rejects.toThrow('Bot not found')
   })
 
-  it('sendBuddyMessage throws 404 if buddy user not found', async () => {
+  it('sendBotMessage throws 404 if bot user not found', async () => {
     const { service } = createService({
-      agentService: { getById: vi.fn().mockResolvedValue({ id: 'agent-1', oauthAppId: 'app-1' }) },
-      oauthAppDao: { getBuddyUserId: vi.fn().mockResolvedValue(null) },
+      botService: {
+        getById: vi.fn().mockResolvedValue({
+          id: 'agent-1',
+          oauthAppId: 'app-1',
+          ownerId: 'user-1',
+          botUser: null,
+        }),
+      },
     })
     await expect(
-      service.sendBuddyMessage(oauthActor(), 'agent-1', { channelId: 'ch1', content: 'hi' }),
-    ).rejects.toThrow('Buddy user not found')
+      service.sendBotMessage(oauthActor(), 'agent-1', { channelId: 'ch1', content: 'hi' }),
+    ).rejects.toThrow('Bot user not found')
   })
 
-  it('sendBuddyMessage hides buddies owned by a different OAuth app', async () => {
+  it('sendBotMessage hides bots owned by a different OAuth app', async () => {
     const { oauthAppDao, service } = createService({
-      agentService: {
+      botService: {
         getById: vi.fn().mockResolvedValue({ id: 'agent-1', oauthAppId: 'other-app' }),
       },
     })
     await expect(
-      service.sendBuddyMessage(oauthActor(), 'agent-1', { channelId: 'ch1', content: 'hi' }),
-    ).rejects.toThrow('Buddy not found')
-    expect(oauthAppDao.getBuddyUserId).not.toHaveBeenCalled()
+      service.sendBotMessage(oauthActor(), 'agent-1', { channelId: 'ch1', content: 'hi' }),
+    ).rejects.toThrow('Bot not found')
+    expect(oauthAppDao.findById).not.toHaveBeenCalled()
   })
 })
 
@@ -1332,7 +1340,7 @@ describe('OAuthService — Scopes', () => {
   it('exports 16 valid scopes', () => {
     expect(VALID_OAUTH_SCOPES).toHaveLength(16)
     expect(VALID_OAUTH_SCOPES).toContain('user:read')
-    expect(VALID_OAUTH_SCOPES).toContain('buddies:manage')
+    expect(VALID_OAUTH_SCOPES).toContain('bots:manage')
     expect(VALID_OAUTH_SCOPES).toContain('commerce:read')
     expect(VALID_OAUTH_SCOPES).toContain('commerce:write')
   })

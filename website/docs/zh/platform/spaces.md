@@ -87,7 +87,7 @@ result = client.request_server_access("server-id")
 GET /api/servers
 ```
 
-返回当前用户所属的所有 Space。
+返回当前用户所属的所有 Space。每个 HTTP 项包含 `server` 和当前账号的 `member`。两套 SDK 均读取 `server.id` 和 `server.name`。查询列表不会加入任何空间。成员身份使用 `member.userId`，不要将 `member.id` 当作用户 ID。
 
 :::code-group
 
@@ -227,7 +227,7 @@ POST /api/servers/:id/join
 
 | 字段 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `inviteCode` | string | 否 | 私有 Space 需要邀请码 |
+| `inviteCode` | string | 是 | 邀请码必须与目标 Space 匹配。没有邀请码时使用 `POST /api/servers/:id/join-requests` |
 
 :::code-group
 
@@ -278,10 +278,10 @@ GET /api/servers/:id/members
 | `membershipTier` | string | 账户会员等级（`visitor` / `member`） |
 | `membershipLevel` | number | 会员等级数值 |
 | `isMember` | boolean | 是否会员 |
-| `totalOnlineSeconds` | number | 在线累计时长（Buddy） |
-| `buddyTag` | string? | Buddy Tag，来自 Buddy 配置 |
-| `creator` | object? | Buddy 创建者信息（仅 Buddy 成员） |
-| `isBot` | boolean | 是否 Buddy |
+| `totalOnlineSeconds` | number | 在线累计时长（Bot） |
+| `botTag` | string? | Bot Tag，来自 Bot 配置 |
+| `creator` | object? | Bot 创建者信息（仅 Bot 成员） |
+| `isBot` | boolean | 是否 Bot |
 
 :::code-group
 
@@ -361,33 +361,33 @@ result = client.regenerate_invite_code("server-id")
 
 ---
 
-## 添加 Agent 到 Space
+## 添加 Bot 到 Space
 
 ```
-POST /api/servers/:id/agents
+POST /api/servers/:id/bots
 ```
 
-任何 Space 成员都可以添加自己拥有或正在租用的 Buddy，前提是该 Buddy 的共享策略允许加入此 Space；不要求 Space 管理员权限。
+任何 Space 成员都可以添加自己拥有或正在租用的 Bot，前提是该 Bot 的共享策略允许加入此 Space；不要求 Space 管理员权限。
 
 | 字段 | 类型 | 说明 |
 |------|------|------|
-| `agentIds` | string[] | 要添加的 Agent ID 数组 |
+| `botIds` | string[] | 要添加的 Bot ID 数组 |
 
 :::code-group
 
 ```ts [TypeScript]
-const { added, failed } = await client.addAgentsToServer('server-id', ['agent-1', 'agent-2'])
+const { added, failed } = await client.addSpaceBots('server-id', ['bot-1', 'bot-2'])
 ```
 
 ```python [Python]
-result = client.add_agents_to_server("server-id", ["agent-1", "agent-2"])
+result = client.add_space_bots("server-id", ["bot-1", "bot-2"])
 ```
 
 ```json
 {
-  "added": ["agent-1"],
+  "added": ["bot-1"],
   "failed": [
-    { "agentId": "agent-2", "error": "Not the owner" }
+    { "botId": "bot-2", "error": "Not the Bot owner or active tenant" }
   ]
 }
 ```

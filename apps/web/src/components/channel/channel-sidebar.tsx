@@ -28,7 +28,6 @@ import {
   Hash,
   HeadphoneOff,
   Headphones,
-  Loader2,
   Lock,
   Megaphone,
   Menu,
@@ -40,7 +39,6 @@ import {
   Plus,
   Rss,
   Settings,
-  ShieldCheck,
   ShoppingBag,
   Trash2,
   UserPlus,
@@ -60,7 +58,6 @@ import {
   patchServerChannel,
   removeServerChannel,
   serverChannelCacheKeys,
-  upsertBuddyInboxChannel,
   upsertServerChannel,
 } from '../../lib/channel-cache'
 import { copyToClipboard } from '../../lib/clipboard'
@@ -79,7 +76,6 @@ import { UserAvatar } from '../common/avatar'
 import { useConfirmStore } from '../common/confirm-dialog'
 import { ContextMenu } from '../common/context-menu'
 import { InvitePanel } from '../common/invite-panel'
-import { normalizeBuddyAgentPresenceStatus, PresenceAvatar } from '../common/presence-avatar'
 import { ServerSettingsModal } from '../server/server-settings-modal'
 import { NetworkQualityIcon } from '../voice/network-quality-icon'
 import { useVoiceSession } from '../voice/voice-session-context'
@@ -118,55 +114,10 @@ interface Server {
   ownerId: string
 }
 
-interface NotificationPreference {
-  strategy: 'all' | 'mention_only' | 'none'
-  mutedServerIds: string[]
-  mutedChannelIds: string[]
-}
-
-interface ScopedUnread {
-  channelUnread: Record<string, number>
-  serverUnread: Record<string, number>
-}
-
-interface NotificationEvent {
-  referenceId?: string | null
-  referenceType?: string | null
-  scopeChannelId?: string | null
-  metadata?: Record<string, unknown> | null
-}
-
 interface VoicePresenceEvent {
   channelId?: string
   state?: VoiceState
   participant?: VoiceParticipant | null
-}
-
-function getMetaString(event: NotificationEvent, key: string) {
-  const value = event.metadata?.[key]
-  return typeof value === 'string' && value.trim() ? value.trim() : null
-}
-
-function getNotificationChannelId(event: NotificationEvent) {
-  return (
-    event.scopeChannelId ??
-    getMetaString(event, 'channelId') ??
-    (event.referenceType === 'channel' || event.referenceType === 'channel_invite'
-      ? event.referenceId
-      : null)
-  )
-}
-
-interface ServerMember {
-  userId: string
-  role: string
-  user?: {
-    id: string
-    username: string
-    displayName: string | null
-    avatarUrl: string | null
-    isBot: boolean
-  } | null
 }
 
 export interface SpaceAppSummary {
@@ -201,67 +152,6 @@ function SpaceAppIcon({ iconUrl }: { iconUrl?: string | null }) {
   )
 }
 
-export interface BuddyInboxEntry {
-  agent: {
-    id: string
-    ownerId: string
-    status: string
-    lastHeartbeat?: string | null
-    user: {
-      id: string
-      username: string
-      displayName: string | null
-      avatarUrl: string | null
-      status?: string | null
-      isBot?: boolean | null
-    }
-  }
-  channel: Channel | null
-  canManage: boolean
-}
-
-type AdmissionMode = 'allow' | 'deny' | 'first_time' | 'every_time'
-type AdmissionSubjectKind = 'user' | 'agent' | 'space_app' | 'system'
-
-interface AdmissionRule {
-  subjectKind: AdmissionSubjectKind
-  subjectId?: string
-  appKey?: string
-  mode: AdmissionMode
-  approved?: boolean
-}
-
-interface AdmissionPolicy {
-  defaultMode: AdmissionMode
-  rules: AdmissionRule[]
-}
-
-interface AdmissionPendingDelivery {
-  id: string
-  mode: Exclude<AdmissionMode, 'allow' | 'deny'>
-  subject: {
-    kind: AdmissionSubjectKind
-    id?: string
-    appKey?: string
-    label?: string
-  }
-  task: {
-    title: string
-    body?: string
-  }
-  requestedAt: string
-}
-
-interface AdmissionPolicyResponse {
-  channel: Channel | null
-  policy: AdmissionPolicy
-}
-
-interface AdmissionPendingResponse {
-  channel: Channel | null
-  pending: AdmissionPendingDelivery[]
-}
-
 const channelIcons = {
   text: Hash,
   voice: Volume2,
@@ -271,7 +161,6 @@ const channelIcons = {
 const CHANNEL_NAVIGATION_STALE_MS = 5 * 60 * 1000
 const CHANNEL_NAVIGATION_GC_MS = 30 * 60 * 1000
 const SPACE_APPS_VISIBLE_LIMIT = 3
-const BUDDY_INBOX_VISIBLE_LIMIT = 3
 
 function spaceAppLastUsedStorageKey(serverSlug: string) {
   return `shadow:space-app-last-used:${serverSlug}`
@@ -293,30 +182,6 @@ function readStoredSpaceAppLastUsed(serverSlug: string): Record<string, number> 
   } catch {
     return {}
   }
-}
-
-function buddyInboxPresenceStatus(entry: BuddyInboxEntry) {
-  return normalizeBuddyAgentPresenceStatus({
-    userStatus: entry.agent.user.status,
-    agentStatus: entry.agent.status,
-    lastHeartbeat: entry.agent.lastHeartbeat,
-  })
-}
-
-function buddyInboxPresenceRank(entry: BuddyInboxEntry) {
-  const status = buddyInboxPresenceStatus(entry)
-  if (status === 'online' || status === 'busy') return 3
-  if (status === 'idle') return 2
-  if (status === 'dnd') return 1
-  return 0
-}
-
-function buddyInboxActivityTime(entry: BuddyInboxEntry) {
-  const value =
-    entry.channel?.lastMessageAt ?? entry.channel?.updatedAt ?? entry.agent.lastHeartbeat
-  if (!value) return 0
-  const time = new Date(value).getTime()
-  return Number.isFinite(time) ? time : 0
 }
 
 export function ChannelSidebar({
@@ -354,19 +219,11 @@ export function ChannelSidebar({
   const [newName, setNewName] = useState('')
   const [newType, setNewType] = useState<'text' | 'voice' | 'announcement'>('text')
   const [newIsPrivate, setNewIsPrivate] = useState(false)
-  const [inboxSettingsEntry, setInboxSettingsEntry] = useState<BuddyInboxEntry | null>(null)
   const [showAllSpaceApps, setShowAllSpaceApps] = useState(false)
   const [spaceAppLastUsed, setSpaceAppLastUsed] = useState<Record<string, number>>(() =>
     readStoredSpaceAppLastUsed(serverSlug),
   )
-  const [showAllBuddyInboxes, setShowAllBuddyInboxes] = useState(false)
   const [serverHeaderExpanded, setServerHeaderExpanded] = useState(false)
-  const [draftAdmissionPolicy, setDraftAdmissionPolicy] = useState<AdmissionPolicy | null>(null)
-  const [draftAdmissionRule, setDraftAdmissionRule] = useState<AdmissionRule>({
-    subjectKind: 'space_app',
-    appKey: '',
-    mode: 'first_time',
-  })
   const createChannelNameInputRef = useRef<HTMLInputElement>(null)
 
   // Listen for 'create-channel' pending action from task center
@@ -389,7 +246,6 @@ export function ChannelSidebar({
 
   useEffect(() => {
     setShowAllSpaceApps(false)
-    setShowAllBuddyInboxes(false)
     setSpaceAppLastUsed(readStoredSpaceAppLastUsed(serverSlug))
   }, [serverSlug])
 
@@ -404,9 +260,6 @@ export function ChannelSidebar({
   const [editingChannel, setEditingChannel] = useState<Channel | null>(null)
   const [editChannelName, setEditChannelName] = useState('')
   const [blankContextMenu, setBlankContextMenu] = useState<{ x: number; y: number } | null>(null)
-  const [openingBuddyInboxAgentId, setOpeningBuddyInboxAgentId] = useState<string | null>(null)
-  const scopeReadCooldownRef = useRef<Map<string, number>>(new Map())
-  const scopeReadInFlightRef = useRef<Set<string>>(new Set())
   const localUnreadEventIdsRef = useRef<Set<string>>(new Set())
   const canLoadInitialQueries = Boolean(serverSlug) && !deferInitialQueries
   const loadApplications = useDeferredQueryEnabled({
@@ -415,7 +268,7 @@ export function ChannelSidebar({
     priority: 'high',
     resetKey: serverSlug,
   })
-  const loadNotifications = useDeferredQueryEnabled({
+  const loadContentSubscriptions = useDeferredQueryEnabled({
     enabled: canLoadInitialQueries,
     stage: 'background',
     priority: 'low',
@@ -450,43 +303,6 @@ export function ChannelSidebar({
     staleTime: CHANNEL_NAVIGATION_STALE_MS,
     gcTime: CHANNEL_NAVIGATION_GC_MS,
   })
-
-  const { data: buddyInboxes = [] } = useQuery<BuddyInboxEntry[]>({
-    queryKey: ['buddy-inboxes', serverSlug],
-    queryFn: () => fetchApi<BuddyInboxEntry[]>(`/api/servers/${serverSlug}/inboxes`),
-    enabled: canLoadInitialQueries,
-    staleTime: CHANNEL_NAVIGATION_STALE_MS,
-    gcTime: CHANNEL_NAVIGATION_GC_MS,
-  })
-  const inboxSettingsAgentId = inboxSettingsEntry?.agent.id
-
-  const { data: admissionPolicyData } = useQuery<AdmissionPolicyResponse>({
-    queryKey: ['buddy-inbox-admission-policy', serverSlug, inboxSettingsAgentId],
-    queryFn: () =>
-      fetchApi<AdmissionPolicyResponse>(
-        `/api/servers/${serverSlug}/inboxes/${inboxSettingsAgentId}/admission-policy`,
-      ),
-    enabled: Boolean(serverSlug && inboxSettingsAgentId),
-  })
-
-  const { data: admissionPendingData } = useQuery<AdmissionPendingResponse>({
-    queryKey: ['buddy-inbox-admission-pending', serverSlug, inboxSettingsAgentId],
-    queryFn: () =>
-      fetchApi<AdmissionPendingResponse>(
-        `/api/servers/${serverSlug}/inboxes/${inboxSettingsAgentId}/admission-pending`,
-      ),
-    enabled: Boolean(serverSlug && inboxSettingsAgentId),
-    refetchInterval: inboxSettingsEntry ? 10_000 : false,
-  })
-
-  useEffect(() => {
-    if (admissionPolicyData?.policy) {
-      setDraftAdmissionPolicy({
-        defaultMode: admissionPolicyData.policy.defaultMode,
-        rules: admissionPolicyData.policy.rules ?? [],
-      })
-    }
-  }, [admissionPolicyData?.policy])
 
   // Channel sorting and filter
   const [showArchived, setShowArchived] = useState(false)
@@ -571,54 +387,9 @@ export function ChannelSidebar({
   }, [activeSpaceApp, showAllSpaceApps, sortedSpaceApps])
   const overflowSpaceAppCount = Math.max(0, sortedSpaceApps.length - SPACE_APPS_VISIBLE_LIMIT)
   const hiddenSpaceAppCount = Math.max(0, sortedSpaceApps.length - visibleSpaceApps.length)
-  const buddyInboxChannelIds = useMemo(
-    () => new Set(buddyInboxes.flatMap((entry) => (entry.channel ? [entry.channel.id] : []))),
-    [buddyInboxes],
-  )
-  const sortedBuddyInboxes = useMemo(
-    () =>
-      [...buddyInboxes].sort((a, b) => {
-        const presenceDelta = buddyInboxPresenceRank(b) - buddyInboxPresenceRank(a)
-        if (presenceDelta !== 0) return presenceDelta
-
-        const activityDelta = buddyInboxActivityTime(b) - buddyInboxActivityTime(a)
-        if (activityDelta !== 0) return activityDelta
-
-        const left = (a.agent.user.displayName ?? a.agent.user.username ?? a.agent.id).toLowerCase()
-        const right = (
-          b.agent.user.displayName ??
-          b.agent.user.username ??
-          b.agent.id
-        ).toLowerCase()
-        return left.localeCompare(right)
-      }),
-    [buddyInboxes],
-  )
-  const activeBuddyInbox = useMemo(
-    () => sortedBuddyInboxes.find((entry) => entry.channel?.id === activeChannelId),
-    [activeChannelId, sortedBuddyInboxes],
-  )
-  const visibleBuddyInboxes = useMemo(() => {
-    if (showAllBuddyInboxes || sortedBuddyInboxes.length <= BUDDY_INBOX_VISIBLE_LIMIT) {
-      return sortedBuddyInboxes
-    }
-    const visible = sortedBuddyInboxes.slice(0, BUDDY_INBOX_VISIBLE_LIMIT)
-    if (
-      !activeBuddyInbox ||
-      visible.some((entry) => entry.agent.id === activeBuddyInbox.agent.id)
-    ) {
-      return visible
-    }
-    return [...visible.slice(0, BUDDY_INBOX_VISIBLE_LIMIT - 1), activeBuddyInbox]
-  }, [activeBuddyInbox, showAllBuddyInboxes, sortedBuddyInboxes])
-  const overflowBuddyInboxCount = Math.max(0, sortedBuddyInboxes.length - BUDDY_INBOX_VISIBLE_LIMIT)
-  const hiddenBuddyInboxCount = Math.max(0, sortedBuddyInboxes.length - visibleBuddyInboxes.length)
   const textChannels = useMemo(
-    () =>
-      visibleChannels.filter(
-        (channel) => channel.type !== 'voice' && !buddyInboxChannelIds.has(channel.id),
-      ),
-    [buddyInboxChannelIds, visibleChannels],
+    () => visibleChannels.filter((channel) => channel.type !== 'voice'),
+    [visibleChannels],
   )
   const voiceChannels = useMemo(
     () => visibleChannels.filter((channel) => channel.type === 'voice'),
@@ -705,21 +476,7 @@ export function ChannelSidebar({
     [queryClient],
   )
 
-  const { data: scopedUnread } = useQuery({
-    queryKey: ['notification-scoped-unread'],
-    queryFn: () => fetchApi<ScopedUnread>('/api/notifications/scoped-unread'),
-    enabled: loadNotifications,
-    staleTime: 5_000,
-    refetchInterval: 15_000,
-  })
   const [localMessageUnread, setLocalMessageUnread] = useState<Record<string, number>>({})
-
-  const { data: notificationPreference } = useQuery({
-    queryKey: ['notification-preferences'],
-    queryFn: () => fetchApi<NotificationPreference>('/api/notifications/preferences'),
-    enabled: loadNotifications,
-    staleTime: 60_000,
-  })
 
   const { data: contentSubscriptions = [] } = useQuery({
     queryKey: ['content-subscriptions', server?.id],
@@ -727,7 +484,7 @@ export function ChannelSidebar({
       fetchApi<ContentSubscription[]>(
         `/api/content-subscriptions?serverId=${encodeURIComponent(server!.id)}`,
       ),
-    enabled: loadNotifications && !!server?.id,
+    enabled: loadContentSubscriptions && !!server?.id,
     staleTime: 30_000,
   })
 
@@ -738,20 +495,6 @@ export function ChannelSidebar({
     }
     return map
   }, [contentSubscriptions])
-
-  const updateNotificationPreference = useMutation({
-    mutationFn: (payload: Partial<NotificationPreference>) =>
-      fetchApi<NotificationPreference>('/api/notifications/preferences', {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notification-preferences'] })
-      queryClient.invalidateQueries({ queryKey: ['notification-scoped-unread'] })
-      queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] })
-      queryClient.invalidateQueries({ queryKey: ['notifications'] })
-    },
-  })
 
   const toggleContentSubscription = useMutation<
     unknown,
@@ -809,113 +552,6 @@ export function ChannelSidebar({
       handleSelectChannel(data)
     },
   })
-
-  const ensureBuddyInbox = useMutation({
-    mutationFn: (agentId: string) =>
-      fetchApi<{ channel: Channel; created: boolean }>(
-        `/api/servers/${serverSlug}/inboxes/${agentId}`,
-        {
-          method: 'POST',
-        },
-      ),
-    onMutate: (agentId) => {
-      setOpeningBuddyInboxAgentId(agentId)
-    },
-    onSuccess: (data, agentId) => {
-      upsertBuddyInboxChannel(queryClient, serverChannelKeys, agentId, data.channel)
-      invalidateServerChannelState(queryClient, serverChannelKeys, {
-        includeChannelLists: false,
-        includeBuddyInboxes: true,
-      })
-      handleSelectChannel(data.channel)
-    },
-    onSettled: (_data, _error, agentId) => {
-      setOpeningBuddyInboxAgentId((current) => (current === agentId ? null : current))
-    },
-  })
-
-  const saveAdmissionPolicy = useMutation({
-    mutationFn: (data: { agentId: string; policy: AdmissionPolicy }) =>
-      fetchApi<AdmissionPolicyResponse>(
-        `/api/servers/${serverSlug}/inboxes/${data.agentId}/admission-policy`,
-        {
-          method: 'PUT',
-          body: JSON.stringify(data.policy),
-        },
-      ),
-    onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: ['buddy-inbox-admission-policy', serverSlug, variables.agentId],
-      })
-      queryClient.invalidateQueries({ queryKey: ['buddy-inboxes', serverSlug] })
-    },
-  })
-
-  const approveAdmissionPending = useMutation({
-    mutationFn: (data: { agentId: string; pendingId: string }) =>
-      fetchApi(
-        `/api/servers/${serverSlug}/inboxes/${data.agentId}/admission-pending/${data.pendingId}/approve`,
-        {
-          method: 'POST',
-        },
-      ),
-    onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: ['buddy-inbox-admission-pending', serverSlug, variables.agentId],
-      })
-      queryClient.invalidateQueries({
-        queryKey: ['buddy-inbox-admission-policy', serverSlug, variables.agentId],
-      })
-      queryClient.invalidateQueries({ queryKey: ['buddy-inboxes', serverSlug] })
-    },
-  })
-
-  const rejectAdmissionPending = useMutation({
-    mutationFn: (data: { agentId: string; pendingId: string }) =>
-      fetchApi(
-        `/api/servers/${serverSlug}/inboxes/${data.agentId}/admission-pending/${data.pendingId}/reject`,
-        {
-          method: 'POST',
-        },
-      ),
-    onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: ['buddy-inbox-admission-pending', serverSlug, variables.agentId],
-      })
-      queryClient.invalidateQueries({ queryKey: ['buddy-inboxes', serverSlug] })
-    },
-  })
-
-  const requestMarkScopeRead = useCallback(
-    async (payload: { serverId?: string; channelId?: string; force?: boolean }) => {
-      const key = payload.channelId
-        ? `channel:${payload.channelId}`
-        : payload.serverId
-          ? `server:${payload.serverId}`
-          : ''
-      if (!key) return
-
-      const now = Date.now()
-      const last = scopeReadCooldownRef.current.get(key) ?? 0
-      if (!payload.force && now - last < 1200) return
-      if (!payload.force && scopeReadInFlightRef.current.has(key)) return
-
-      scopeReadCooldownRef.current.set(key, now)
-      scopeReadInFlightRef.current.add(key)
-      try {
-        await fetchApi('/api/notifications/read-scope', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        })
-        queryClient.invalidateQueries({ queryKey: ['notification-scoped-unread'] })
-        queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] })
-        queryClient.invalidateQueries({ queryKey: ['notifications'] })
-      } finally {
-        scopeReadInFlightRef.current.delete(key)
-      }
-    },
-    [queryClient],
-  )
 
   const openServerEdit = () => {
     setServerSettingsInitialTab('basic')
@@ -1118,8 +754,6 @@ export function ChannelSidebar({
         })
         invalidateServerChannelState(queryClient, serverChannelKeys)
         await queryClient.invalidateQueries({ queryKey: ['channel-access', channel.id] })
-        queryClient.invalidateQueries({ queryKey: ['notifications'] })
-        queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] })
         if (result.status !== 'approved') {
           handleSelectChannel(channel)
           return
@@ -1163,9 +797,8 @@ export function ChannelSidebar({
       setActiveChannel(null)
       setMobileView('chat')
       navigate({
-        to: '/spaces/$serverIdOrSlug',
-        params: { serverIdOrSlug: server?.slug ?? serverSlug },
-        search: { app: selectedAppKey },
+        to: '/servers/$serverSlug/space-apps/$appKey',
+        params: { serverSlug: server?.slug ?? serverSlug, appKey: selectedAppKey },
       })
     },
     [markSpaceAppUsed, navigate, server?.slug, serverSlug, setActiveChannel, setMobileView],
@@ -1193,7 +826,6 @@ export function ChannelSidebar({
     if (currentChannel) {
       joinChannel(currentChannel)
     }
-    queryClient.invalidateQueries({ queryKey: ['buddy-inboxes', serverSlug] })
   })
 
   useEffect(() => {
@@ -1248,58 +880,17 @@ export function ChannelSidebar({
   useSocketEvent<VoicePresenceEvent>('voice:participant-left', applyVoicePresenceEvent)
   useSocketEvent<VoicePresenceEvent>('voice:participant-updated', applyVoicePresenceEvent)
 
-  useSocketEvent<NotificationEvent>('notification:new', (event) => {
-    queryClient.invalidateQueries({ queryKey: ['notification-scoped-unread'] })
-    queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] })
-    queryClient.invalidateQueries({ queryKey: ['notifications'] })
-
-    const notificationChannelId = getNotificationChannelId(event)
-    const currentChannelId = useChatStore.getState().activeChannelId
-    if (notificationChannelId && notificationChannelId === currentChannelId) {
-      void requestMarkScopeRead({ channelId: notificationChannelId, force: true })
-    }
-  })
-
-  useSocketEvent<{ channel?: { id?: string }; channelId?: string }>(
-    'buddy-inbox:admission-policy-updated',
-    () => {
-      queryClient.invalidateQueries({ queryKey: ['buddy-inboxes', serverSlug] })
-      if (inboxSettingsAgentId) {
-        queryClient.invalidateQueries({
-          queryKey: ['buddy-inbox-admission-policy', serverSlug, inboxSettingsAgentId],
-        })
-      }
-    },
-  )
-
-  useSocketEvent<{ channel?: { id?: string }; channelId?: string }>(
-    'buddy-inbox:admission-pending-updated',
-    () => {
-      queryClient.invalidateQueries({ queryKey: ['buddy-inboxes', serverSlug] })
-      if (inboxSettingsAgentId) {
-        queryClient.invalidateQueries({
-          queryKey: ['buddy-inbox-admission-pending', serverSlug, inboxSettingsAgentId],
-        })
-      }
-    },
-  )
-
   const recordChannelMessageActivity = useCallback(
     (event: { id?: string; channelId?: string }) => {
       if (!event.channelId) {
         return
       }
-      const isServerChannel = rawChannels.some((channel) => channel.id === event.channelId)
-      const isBuddyInboxChannel = buddyInboxChannelIds.has(event.channelId)
-      if (!isServerChannel && !isBuddyInboxChannel) return
+      if (!rawChannels.some((channel) => channel.id === event.channelId)) return
       invalidateServerChannelState(queryClient, serverChannelKeys, {
-        includeChannelLists: isServerChannel,
-        includeBuddyInboxes: isBuddyInboxChannel,
         includeBootstrap: false,
       })
       const currentChannelId = useChatStore.getState().activeChannelId
       if (event.channelId === currentChannelId) {
-        void requestMarkScopeRead({ channelId: event.channelId, force: true })
         return
       }
       if (event.id) {
@@ -1314,7 +905,7 @@ export function ChannelSidebar({
         [event.channelId!]: (prev[event.channelId!] ?? 0) + 1,
       }))
     },
-    [buddyInboxChannelIds, queryClient, rawChannels, requestMarkScopeRead, serverChannelKeys],
+    [queryClient, rawChannels, serverChannelKeys],
   )
 
   useSocketEvent<{ id?: string; channelId?: string }>('message:new', recordChannelMessageActivity)
@@ -1507,8 +1098,7 @@ export function ChannelSidebar({
     const Icon = channelIcons[ch.type] ?? Hash
     const isActive = activeChannelId === ch.id
     const isEditing = editingChannel?.id === ch.id
-    const unreadCount =
-      (scopedUnread?.channelUnread?.[ch.id] ?? 0) + (localMessageUnread[ch.id] ?? 0)
+    const unreadCount = localMessageUnread[ch.id] ?? 0
     const isUnread = !isActive && unreadCount > 0
 
     return (
@@ -1574,8 +1164,6 @@ export function ChannelSidebar({
                 })
                 invalidateServerChannelState(queryClient, serverChannelKeys)
                 await queryClient.invalidateQueries({ queryKey: ['channel-access', ch.id] })
-                queryClient.invalidateQueries({ queryKey: ['notifications'] })
-                queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] })
                 if (result.status !== 'approved') {
                   handleSelectChannel(ch)
                   return
@@ -1621,110 +1209,6 @@ export function ChannelSidebar({
         )}
       </div>
     )
-  }
-
-  const renderBuddyInboxItem = (entry: BuddyInboxEntry) => {
-    const channel = entry.channel
-    const isActive = Boolean(channel && activeChannelId === channel.id)
-    const unreadCount = channel
-      ? (scopedUnread?.channelUnread?.[channel.id] ?? 0) + (localMessageUnread[channel.id] ?? 0)
-      : 0
-    const isUnread = !isActive && unreadCount > 0
-    const displayName = entry.agent.user.displayName ?? entry.agent.user.username
-    const isOpening = openingBuddyInboxAgentId === entry.agent.id
-    const presenceStatus = buddyInboxPresenceStatus(entry)
-
-    return (
-      <div key={entry.agent.id} className="group/inbox flex items-center gap-1">
-        <button
-          type="button"
-          data-app-item
-          disabled={isOpening}
-          aria-busy={isOpening}
-          onClick={() => {
-            if (channel) {
-              handleSelectChannel(channel)
-              return
-            }
-            if (isOpening) return
-            ensureBuddyInbox.mutate(entry.agent.id)
-          }}
-          className={cn(
-            'group flex min-w-0 flex-1 items-center gap-2 rounded-xl px-2 py-[6px] text-left text-sm font-medium transition-all duration-300',
-            isActive
-              ? 'channel-pill-active text-primary ring-1 ring-primary/20'
-              : 'text-text-secondary hover:bg-bg-modifier-hover hover:text-text-primary',
-            isUnread && 'font-bold text-text-primary',
-          )}
-        >
-          <PresenceAvatar
-            userId={entry.agent.user.id}
-            avatarUrl={entry.agent.user.avatarUrl}
-            displayName={displayName}
-            status={presenceStatus}
-            busy={isOpening}
-            size="xs"
-          />
-          <span className="min-w-0 flex-1 truncate">{displayName}</span>
-          <span className="grid h-3 w-3 shrink-0 place-items-center">
-            {isOpening && <Loader2 size={12} className="animate-spin text-text-muted" />}
-          </span>
-          {isUnread && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-danger" />}
-        </button>
-        {entry.canManage && (
-          <TooltipIconButton
-            label={t('inbox.admissionSettings')}
-            onClick={() => setInboxSettingsEntry(entry)}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-text-muted opacity-0 transition hover:bg-primary/10 hover:text-primary group-hover/inbox:opacity-100"
-            size="xs"
-          >
-            <ShieldCheck size={15} />
-          </TooltipIconButton>
-        )}
-      </div>
-    )
-  }
-
-  const activeAdmissionPolicy = draftAdmissionPolicy ?? {
-    defaultMode: 'allow' as AdmissionMode,
-    rules: [] as AdmissionRule[],
-  }
-  const admissionPending = admissionPendingData?.pending ?? []
-  const admissionSettingsTitle = inboxSettingsEntry
-    ? (inboxSettingsEntry.agent.user.displayName ?? inboxSettingsEntry.agent.user.username)
-    : ''
-
-  const setAdmissionDefaultMode = (mode: AdmissionMode) => {
-    setDraftAdmissionPolicy((current) => ({
-      ...(current ?? activeAdmissionPolicy),
-      defaultMode: mode,
-    }))
-  }
-
-  const addAdmissionRule = () => {
-    const subjectId = draftAdmissionRule.subjectId?.trim()
-    const appKey = draftAdmissionRule.appKey?.trim()
-    if (!subjectId && !appKey && draftAdmissionRule.subjectKind !== 'system') return
-    setDraftAdmissionPolicy((current) => ({
-      ...(current ?? activeAdmissionPolicy),
-      rules: [
-        {
-          subjectKind: draftAdmissionRule.subjectKind,
-          ...(subjectId ? { subjectId } : {}),
-          ...(appKey ? { appKey } : {}),
-          mode: draftAdmissionRule.mode,
-        },
-        ...(current ?? activeAdmissionPolicy).rules,
-      ].slice(0, 100),
-    }))
-    setDraftAdmissionRule({ subjectKind: 'space_app', appKey: '', mode: 'first_time' })
-  }
-
-  const removeAdmissionRule = (index: number) => {
-    setDraftAdmissionPolicy((current) => ({
-      ...(current ?? activeAdmissionPolicy),
-      rules: (current ?? activeAdmissionPolicy).rules.filter((_, itemIndex) => itemIndex !== index),
-    }))
   }
 
   const contextContentSubscription = contextMenu
@@ -1921,57 +1405,6 @@ export function ChannelSidebar({
                 </button>
               )}
             </div>
-          </div>
-        )}
-
-        {server?.id && (
-          <div className="mb-3">
-            <div className="flex items-center justify-between px-3 py-1.5">
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="truncate text-[11px] font-black uppercase tracking-[0.15em] text-text-muted/60">
-                  {t('inbox.queueTitle')}
-                </span>
-              </span>
-              <TooltipIconButton
-                label={t('inbox.addBuddy')}
-                onClick={() => {
-                  setInviteTargetChannel(null)
-                  setInviteInitialTab('buddies')
-                  setShowInvitePanel(true)
-                }}
-                className={cn(
-                  sortedBuddyInboxes.length > 0
-                    ? 'grid h-6 w-6 shrink-0 place-items-center rounded-full text-text-muted transition hover:bg-primary/10 hover:text-primary'
-                    : 'h-7 shrink-0 rounded-lg bg-primary/10 px-2.5 text-xs font-bold text-primary transition hover:bg-primary/15',
-                )}
-                variant="ghost"
-                size="icon"
-              >
-                {sortedBuddyInboxes.length > 0 ? (
-                  <Plus size={14} strokeWidth={3} />
-                ) : (
-                  t('inbox.addBuddy')
-                )}
-              </TooltipIconButton>
-            </div>
-            {visibleBuddyInboxes.length > 0 ? (
-              <div className="space-y-0.5 px-2">
-                {visibleBuddyInboxes.map(renderBuddyInboxItem)}
-                {overflowBuddyInboxCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowAllBuddyInboxes((value) => !value)}
-                    className="mt-1 flex h-8 w-full items-center rounded-lg px-2 text-left text-xs font-bold text-text-muted transition hover:bg-bg-modifier-hover hover:text-text-primary"
-                  >
-                    <span>
-                      {showAllBuddyInboxes
-                        ? t('inbox.showFewer')
-                        : t('inbox.showMore', { count: hiddenBuddyInboxCount })}
-                    </span>
-                  </button>
-                )}
-              </div>
-            ) : null}
           </div>
         )}
 
@@ -2310,252 +1743,6 @@ export function ChannelSidebar({
         </ModalContent>
       </Modal>
 
-      <Modal
-        open={Boolean(inboxSettingsEntry)}
-        onClose={() => {
-          setInboxSettingsEntry(null)
-          setDraftAdmissionPolicy(null)
-        }}
-      >
-        <ModalContent maxWidth="max-w-2xl">
-          <ModalHeader
-            overline={t('inbox.queueTitle')}
-            icon={<ShieldCheck size={18} strokeWidth={2.6} />}
-            title={t('inbox.admissionSettings')}
-            subtitle={admissionSettingsTitle}
-            closeLabel={t('common.close')}
-          />
-          <ModalBody className="space-y-5 py-5">
-            <section className="rounded-2xl border border-border-subtle bg-bg-tertiary/35 p-4">
-              <div className="mb-3 text-[11px] font-black uppercase tracking-[0.14em] text-text-muted">
-                {t('inbox.admissionDefaultMode')}
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                {(['allow', 'first_time', 'every_time', 'deny'] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => setAdmissionDefaultMode(mode)}
-                    className={cn(
-                      'rounded-xl border px-3 py-2 text-left text-xs font-black transition',
-                      activeAdmissionPolicy.defaultMode === mode
-                        ? 'border-primary/40 bg-primary/15 text-primary'
-                        : 'border-border-subtle bg-bg-secondary/55 text-text-secondary hover:bg-bg-modifier-hover hover:text-text-primary',
-                    )}
-                  >
-                    {t(`inbox.admissionMode.${mode}`)}
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            <section className="rounded-2xl border border-border-subtle bg-bg-tertiary/35 p-4">
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <div className="text-[11px] font-black uppercase tracking-[0.14em] text-text-muted">
-                  {t('inbox.admissionPending')}
-                </div>
-                <Badge variant="primary" size="xs">
-                  {admissionPending.length}
-                </Badge>
-              </div>
-              {admissionPending.length === 0 ? (
-                <p className="text-sm font-bold text-text-muted">{t('inbox.admissionNoPending')}</p>
-              ) : (
-                <div className="space-y-2">
-                  {admissionPending.map((item) => (
-                    <div
-                      key={item.id}
-                      className="rounded-xl border border-border-subtle bg-bg-secondary/70 p-3"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-black text-text-primary">
-                            {item.task.title}
-                          </div>
-                          <div className="mt-1 truncate text-xs font-bold text-text-muted">
-                            {item.subject.label ||
-                              item.subject.appKey ||
-                              item.subject.id ||
-                              item.subject.kind}
-                          </div>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (!inboxSettingsAgentId) return
-                              approveAdmissionPending.mutate({
-                                agentId: inboxSettingsAgentId,
-                                pendingId: item.id,
-                              })
-                            }}
-                            className="h-8 rounded-lg bg-success/15 px-3 text-xs font-black text-success transition hover:bg-success/25"
-                          >
-                            {t('inbox.admissionApprove')}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (!inboxSettingsAgentId) return
-                              rejectAdmissionPending.mutate({
-                                agentId: inboxSettingsAgentId,
-                                pendingId: item.id,
-                              })
-                            }}
-                            className="h-8 rounded-lg bg-danger/15 px-3 text-xs font-black text-danger transition hover:bg-danger/25"
-                          >
-                            {t('inbox.admissionReject')}
-                          </button>
-                        </div>
-                      </div>
-                      {item.task.body && (
-                        <p className="mt-2 line-clamp-2 text-xs font-bold leading-relaxed text-text-muted">
-                          {item.task.body}
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section className="rounded-2xl border border-border-subtle bg-bg-tertiary/35 p-4">
-              <div className="mb-3 text-[11px] font-black uppercase tracking-[0.14em] text-text-muted">
-                {t('inbox.admissionRules')}
-              </div>
-              <div className="grid gap-2 md:grid-cols-[150px_1fr_1fr_150px_auto]">
-                <select
-                  value={draftAdmissionRule.subjectKind}
-                  onChange={(event) =>
-                    setDraftAdmissionRule((rule) => ({
-                      ...rule,
-                      subjectKind: event.target.value as AdmissionSubjectKind,
-                    }))
-                  }
-                  className="h-11 rounded-xl border border-border-subtle bg-bg-secondary px-3 text-sm font-bold text-text-primary outline-none"
-                >
-                  {(['space_app', 'agent', 'user', 'system'] as const).map((kind) => (
-                    <option key={kind} value={kind}>
-                      {t(`inbox.admissionSubject.${kind}`)}
-                    </option>
-                  ))}
-                </select>
-                <Input
-                  value={draftAdmissionRule.subjectId ?? ''}
-                  onChange={(event) =>
-                    setDraftAdmissionRule((rule) => ({
-                      ...rule,
-                      subjectId: event.target.value,
-                    }))
-                  }
-                  placeholder={t('inbox.admissionSubjectId')}
-                  className="!h-11 !rounded-xl"
-                />
-                <Input
-                  value={draftAdmissionRule.appKey ?? ''}
-                  onChange={(event) =>
-                    setDraftAdmissionRule((rule) => ({
-                      ...rule,
-                      appKey: event.target.value,
-                    }))
-                  }
-                  placeholder={t('inbox.admissionSpaceAppKey')}
-                  className="!h-11 !rounded-xl"
-                />
-                <select
-                  value={draftAdmissionRule.mode}
-                  onChange={(event) =>
-                    setDraftAdmissionRule((rule) => ({
-                      ...rule,
-                      mode: event.target.value as AdmissionMode,
-                    }))
-                  }
-                  className="h-11 rounded-xl border border-border-subtle bg-bg-secondary px-3 text-sm font-bold text-text-primary outline-none"
-                >
-                  {(['allow', 'first_time', 'every_time', 'deny'] as const).map((mode) => (
-                    <option key={mode} value={mode}>
-                      {t(`inbox.admissionMode.${mode}`)}
-                    </option>
-                  ))}
-                </select>
-                <TooltipIconButton
-                  label={t('inbox.admissionAddRule')}
-                  onClick={addAdmissionRule}
-                  variant="ghost"
-                  size="icon"
-                  className="grid h-11 w-11 place-items-center rounded-xl bg-primary/15 text-primary transition hover:bg-primary/25"
-                >
-                  <Plus size={18} />
-                </TooltipIconButton>
-              </div>
-              {activeAdmissionPolicy.rules.length === 0 ? (
-                <p className="mt-3 text-sm font-bold text-text-muted">
-                  {t('inbox.admissionNoRules')}
-                </p>
-              ) : (
-                <div className="mt-3 divide-y divide-border-subtle overflow-hidden rounded-xl border border-border-subtle">
-                  {activeAdmissionPolicy.rules.map((rule, index) => (
-                    <div
-                      key={`${rule.subjectKind}:${rule.subjectId ?? ''}:${rule.appKey ?? ''}:${index}`}
-                      className="flex items-center gap-3 bg-bg-secondary/60 px-3 py-2"
-                    >
-                      <div className="min-w-0 flex-1 text-sm font-bold text-text-primary">
-                        <span>{t(`inbox.admissionSubject.${rule.subjectKind}`)}</span>
-                        <span className="text-text-muted">
-                          {' '}
-                          {rule.appKey || rule.subjectId || '*'}
-                        </span>
-                      </div>
-                      <Badge variant="primary" size="xs">
-                        {t(`inbox.admissionMode.${rule.mode}`)}
-                      </Badge>
-                      <TooltipIconButton
-                        label={t('common.delete')}
-                        onClick={() => removeAdmissionRule(index)}
-                        variant="ghost"
-                        size="icon"
-                        className="grid h-7 w-7 place-items-center rounded-lg text-text-muted transition hover:bg-danger/15 hover:text-danger"
-                      >
-                        <Trash2 size={14} />
-                      </TooltipIconButton>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          </ModalBody>
-          <ModalFooter>
-            <ModalButtonGroup>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setInboxSettingsEntry(null)
-                  setDraftAdmissionPolicy(null)
-                }}
-                className="uppercase tracking-widest font-black"
-              >
-                {t('common.cancel')}
-              </Button>
-              <Button
-                variant="primary"
-                disabled={!inboxSettingsAgentId || saveAdmissionPolicy.isPending}
-                loading={saveAdmissionPolicy.isPending}
-                onClick={() => {
-                  if (!inboxSettingsAgentId) return
-                  saveAdmissionPolicy.mutate({
-                    agentId: inboxSettingsAgentId,
-                    policy: activeAdmissionPolicy,
-                  })
-                }}
-                className="uppercase tracking-widest font-black"
-              >
-                {t('inbox.admissionSave')}
-              </Button>
-            </ModalButtonGroup>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
-
       {/* Server settings modal */}
       <ServerSettingsModal
         open={showServerEdit}
@@ -2607,22 +1794,6 @@ export function ChannelSidebar({
                       channel: contextMenu.channel,
                       subscription: contextContentSubscription,
                     })
-                  },
-                },
-                {
-                  icon: Volume2,
-                  label: (notificationPreference?.mutedChannelIds ?? []).includes(
-                    contextMenu.channel.id,
-                  )
-                    ? t('channel.unmuteChannel')
-                    : t('channel.muteChannel'),
-                  onClick: () => {
-                    const current = notificationPreference?.mutedChannelIds ?? []
-                    const isMuted = current.includes(contextMenu.channel.id)
-                    const next = isMuted
-                      ? current.filter((id) => id !== contextMenu.channel.id)
-                      : [...current, contextMenu.channel.id]
-                    updateNotificationPreference.mutate({ mutedChannelIds: next })
                   },
                 },
               ],
@@ -2751,21 +1922,6 @@ export function ChannelSidebar({
             {
               items: [
                 {
-                  icon: Volume2,
-                  label: (notificationPreference?.mutedServerIds ?? []).includes(server?.id ?? '')
-                    ? t('server.unmuteNotifications')
-                    : t('server.muteNotifications'),
-                  onClick: () => {
-                    if (!server?.id) return
-                    const current = notificationPreference?.mutedServerIds ?? []
-                    const isMuted = current.includes(server.id)
-                    const next = isMuted
-                      ? current.filter((id) => id !== server.id)
-                      : [...current, server.id]
-                    updateNotificationPreference.mutate({ mutedServerIds: next })
-                  },
-                },
-                {
                   icon: Settings,
                   label: t('channel.serverSettings'),
                   onClick: openServerEdit,
@@ -2786,7 +1942,6 @@ export function ChannelSidebar({
           onClose={() => {
             setShowInvitePanel(false)
             setInviteTargetChannel(null)
-            queryClient.invalidateQueries({ queryKey: ['buddy-inboxes', serverSlug] })
           }}
         />
       )}

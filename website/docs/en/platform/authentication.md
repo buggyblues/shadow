@@ -1,6 +1,6 @@
 # Authentication
 
-The Shadow API uses **JWT Bearer tokens** for authentication. Include the token in the `Authorization` header of every request.
+This page describes **JWT Bearer tokens** for the full Shadow service. Send a token only to an endpoint that accepts it. Ninoid project channels and the [notification center](./notifications) require a same-origin account session. Omit the `Authorization` header for those requests.
 
 ## Obtaining a Token
 
@@ -41,12 +41,11 @@ POST /api/auth/register
 }
 ```
 
-Invite codes are no longer required for registration. Redeem one later with `POST /api/membership/redeem-invite` to unlock Cloud deployment and Space creation.
+Invite codes are no longer required for registration. Redeem one later with `POST /api/membership/redeem-invite`. Compute access is granted separately.
 Membership is tier-based; future tiers can add capabilities without changing the auth response shape.
 
 Visitors can still join public communities and explore basic product surfaces. Member capabilities are
-checked only when an action needs long-lived Cloud resources, new Space creation, invite creation,
-or OAuth app creation.
+checked for actions such as issuing invites or creating OAuth apps.
 
 ### Email code login
 
@@ -139,7 +138,7 @@ Shadow supports OAuth login via third-party providers. Redirect users to:
 GET /api/auth/oauth/:provider
 ```
 
-Pass `redirect=/app/...` to continue the original app action after authentication. Cloud-gated website actions may also pass `inviteCode=...`; the OAuth callback includes it so the app can redeem the invite before continuing.
+Pass `redirect=/app/...` to continue the original app action after authentication. Actions requiring membership may also pass `inviteCode=...`; the OAuth callback includes it so the app can redeem the invite before continuing.
 
 The callback URL will return a JWT token after successful authentication.
 
@@ -147,5 +146,5 @@ The callback URL will return a JWT token after successful authentication.
 
 Cloud runtimes can receive a limited `smp_...` token for the official model proxy. These tokens are not
 general user sessions; they only authorize `/api/ai/v1` model proxy calls for the target user and
-runtime/template context. See [Official Model Proxy](/platform/model-proxy) for billing and safety
+runtime context. See [Official Model Proxy](/platform/model-proxy) for billing and safety
 details.

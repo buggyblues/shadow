@@ -17,8 +17,9 @@ describe('S01/C01 product detail buy now success', () => {
 
   it('点击立即购买应发起下单并提示成功', async () => {
     fetchApiMock.mockImplementation((path: string, options?: RequestInit) => {
-      if (String(path).includes('/products/p1/reviews')) return Promise.resolve([])
-      if (String(path).includes('/products/p1')) {
+      if (String(path).includes('/api/products/p1/reviews'))
+        return Promise.resolve({ items: [], nextOffset: null })
+      if (String(path).includes('/api/products/p1')) {
         return Promise.resolve({
           id: 'p1',
           shopId: 's1',
@@ -38,7 +39,7 @@ describe('S01/C01 product detail buy now success', () => {
           skus: [],
         })
       }
-      if (String(path).includes('/shop/orders') && options?.method === 'POST') {
+      if (String(path).includes('/api/shops/s1/orders') && options?.method === 'POST') {
         return Promise.resolve({ id: 'o1' })
       }
       return Promise.resolve({})
@@ -51,7 +52,7 @@ describe('S01/C01 product detail buy now success', () => {
 
     await waitFor(() => {
       expect(fetchApiMock).toHaveBeenCalledWith(
-        `/api/servers/${serverId}/shop/orders`,
+        '/api/shops/s1/orders',
         expect.objectContaining({ method: 'POST' }),
       )
     })

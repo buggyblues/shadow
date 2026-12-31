@@ -1,0 +1,330 @@
+{
+  "schema": "ninoid.native-hosting.single-node.v1",
+  "date": "2026-12-27",
+  "cleaned": true,
+  "ledgerReconciled": true,
+  "scope": {
+    "entry": "Studio create Bot",
+    "messaging": "Ninoid project and private conversations",
+    "accounts": "isolated first-party accounts",
+    "billing": "test credits only",
+    "capacityClaim": false,
+    "availabilityClaim": false,
+    "crossHost": false,
+    "externalMessaging": false,
+    "customerWallet": false
+  },
+  "host": {
+    "os": "Linux",
+    "arch": "x86_64",
+    "vcpus": 2,
+    "ramMiB": 3660,
+    "concurrentNativeSlots": 1,
+    "existingRunningContainers": 6
+  },
+  "worker": {
+    "runtime": "runc",
+    "uid": 1000,
+    "gid": 1000,
+    "cpu": 1,
+    "memoryMiB": 1536,
+    "pidsLimit": 256,
+    "readOnlyRoot": true,
+    "capabilities": [],
+    "noNewPrivileges": true,
+    "hostDockerSocket": false,
+    "network": "private",
+    "computerAccess": "isolated"
+  },
+  "executors": {
+    "opencode": {
+      "version": "2.6.7",
+      "binarySha256": "40f4e5e71c638291bc07726e48a8c38e175759806e4de9d74795a90cba21081e",
+      "archiveSha256": "18c3cc58bf2b81da9722d435e7af45609d194b3a504dc2cbf5806785176451a6"
+    },
+    "codex": {
+      "version": "0.180.0",
+      "binarySha256": "046cfe6da4cb02263537141873d63f8a7b457062aabc4a47d99a08c37ccec51b"
+    },
+    "gateway": {
+      "binary": "ninoid-native",
+      "linuxSha256": "4ec364719be8d86533cd43d71a83023dcf085baaf7c3bbc1c89c12d52e2b6c4b",
+      "matchesPackagedBinary": true
+    }
+  },
+  "inference": {
+    "engine": "llama.cpp b13726",
+    "device": "CPU",
+    "service": "private loopback",
+    "paidModelAccount": false,
+    "models": {
+      "0.5B": {
+        "name": "Qwen2.5-0.5B-Instruct",
+        "ggufSha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+      },
+      "1.5B": {
+        "name": "Qwen2.5-1.5B-Instruct",
+        "ggufSha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
+      }
+    }
+  },
+  "ui": {
+    "language": "zh-CN",
+    "profilesOnSameComputer": [
+      "opencode",
+      "codex"
+    ],
+    "createIntentReplay": 200,
+    "changedRevision": 409,
+    "changedAccess": 409,
+    "management": "real Studio sidebar with the locally built Hub and live same-origin read endpoints via the server test harness",
+    "widths": [
+      1480,
+      390
+    ],
+    "cancelControlPosts": 0,
+    "finalRun": {
+      "status200": 156,
+      "managementGets": 4,
+      "pageErrors": 0,
+      "narrowFits": true
+    }
+  },
+  "authorization": {
+    "anonymous": 401,
+    "otherAccount": 403,
+    "missingResource": 404,
+    "unknownField": 400,
+    "staleGeneration": 409,
+    "privateReplyVisibleToOtherMember": false,
+    "changedClientPayload": 409,
+    "duplicateClientIdCount": 1,
+    "insufficientBudget": 402
+  },
+  "turns": [
+    {
+      "scenario": "opencode-private-signed-out",
+      "executor": "opencode",
+      "model": "0.5B",
+      "activeSessions": 0,
+      "status": "completed",
+      "queueMs": 745,
+      "workMs": 30685,
+      "submitToFinishMs": 31339,
+      "input": 2946,
+      "output": 4,
+      "storedReplies": 1
+    },
+    {
+      "scenario": "codex-shared-before-retry-fence",
+      "executor": "codex",
+      "release": "codex-c1",
+      "model": "1.5B",
+      "status": "completed",
+      "upstreamRequests": 2,
+      "firstRequestTimedOutSec": 120,
+      "successfulInferenceMsApprox": 99000,
+      "input": 5193,
+      "output": 7,
+      "modelMicros": 10421,
+      "unsettledRequests": 1
+    },
+    {
+      "scenario": "codex-forced-timeout-after-retry-fence",
+      "executor": "codex",
+      "release": "codex-c1",
+      "model": "1.5B",
+      "status": "interrupted",
+      "deadlineSec": 1,
+      "upstreamRequests": 1,
+      "modelMicros": 0,
+      "unsettledRequests": 1
+    },
+    {
+      "scenario": "codex-private-cold-batch2",
+      "executor": "codex",
+      "release": "codex-c1",
+      "model": "1.5B",
+      "activeSessions": 0,
+      "status": "interrupted",
+      "upstreamRequests": 1,
+      "queueMs": 505,
+      "workMs": 251903,
+      "inferenceMs": 240021,
+      "modelMicros": 0,
+      "unsettledRequests": 1
+    },
+    {
+      "scenario": "codex-private-cold-batch1",
+      "executor": "codex",
+      "release": "codex-c2",
+      "model": "1.5B",
+      "activeSessions": 0,
+      "status": "interrupted",
+      "upstreamRequests": 1,
+      "queueMs": 817,
+      "workMs": 243204,
+      "inferenceMs": 240020,
+      "modelMicros": 0,
+      "unsettledRequests": 1,
+      "prefillObserved": {
+        "tokens": 4608,
+        "seconds": 275.078,
+        "output": 0
+      }
+    },
+    {
+      "scenario": "codex-private-warm-signed-out",
+      "executor": "codex",
+      "release": "codex-c2",
+      "model": "1.5B",
+      "activeSessions": 0,
+      "status": "completed",
+      "upstreamRequests": 1,
+      "queueMs": 722,
+      "workMs": 77471,
+      "submitToFinishMs": 78092,
+      "inferenceMs": 63599,
+      "input": 5391,
+      "cached": 4608,
+      "output": 8,
+      "modelMicros": 10822,
+      "storedReplies": 1
+    }
+  ],
+  "executorOnly": {
+    "isolated": true,
+    "network": "none",
+    "cpu": 1,
+    "memoryMiB": 1100,
+    "model": "0.5B",
+    "executor": "codex",
+    "studio": false,
+    "projectTools": false,
+    "metering": false,
+    "modelReadyMs": 1447,
+    "turns": [
+      {
+        "cliMs": 121631,
+        "input": 4110,
+        "output": 8,
+        "cached": 0,
+        "matchedCity": true
+      },
+      {
+        "cliMs": 14724,
+        "input": 4110,
+        "output": 10,
+        "cached": 4094,
+        "matchedCity": true
+      }
+    ]
+  },
+  "operations": {
+    "opencode": {
+      "workerExitDetectedMs": 1530,
+      "readyAfterExitMs": 30200,
+      "checkpointHashMatched": true,
+      "postRestartReply": true,
+      "idleDrainMs": 1786,
+      "publishToReadyMs": 31330,
+      "drainWithActiveTurnMs": 48988,
+      "activeTurnCompleted": true,
+      "rollbackToReadyMs": 34043,
+      "previousConversationContinued": true,
+      "sdkRollbackToReadyMs": 24400
+    },
+    "codex": {
+      "publishToReadyMs": 46770,
+      "finalDrainMsApprox": 1050
+    },
+    "sameCliVersionPerDriver": true,
+    "automaticCrossNodeFailover": false
+  },
+  "revocation": {
+    "earlyTrial": {
+      "pendingClearedMs": 382,
+      "leaseReleasedMs": 6034,
+      "staleAssignmentObserved": true
+    },
+    "afterLeaseGuard": {
+      "membershipDeleteMs": 46,
+      "pendingClearedMs": 478,
+      "leaseReleasedMs": 8592,
+      "newIntervals": 0,
+      "managementRead": 404,
+      "managementWrite": 404,
+      "targetDiscovery": 404,
+      "stableChargeAfterMs": 2000,
+      "membershipRestoredDoesNotReviveHosting": true
+    }
+  },
+  "pricing": {
+    "scale": 1000000,
+    "unit": "credit",
+    "slotMicrosPerHour": 3600000,
+    "inputMicrosPerToken": 2,
+    "outputMicrosPerToken": 5,
+    "budgetPeriod": "UTC month per hosting",
+    "unknownIncludedInTotal": false
+  },
+  "ledger": [
+    {
+      "executor": "opencode",
+      "model": "0.5B",
+      "intervals": 10,
+      "reservedMs": 2032557,
+      "computeMicros": 2032562,
+      "input": 22524,
+      "output": 213,
+      "modelMicros": 46113,
+      "totalMicros": 2078675,
+      "uncertain": 3,
+      "heldMicros": 184320
+    },
+    {
+      "executor": "opencode",
+      "model": "1.5B",
+      "intervals": 3,
+      "reservedMs": 1117652,
+      "computeMicros": 1117653,
+      "input": 18602,
+      "output": 21,
+      "modelMicros": 37309,
+      "totalMicros": 1154962,
+      "uncertain": 1,
+      "heldMicros": 40960
+    },
+    {
+      "executor": "codex",
+      "model": "1.5B",
+      "intervals": 2,
+      "reservedMs": 1907650,
+      "computeMicros": 1907651,
+      "input": 10584,
+      "output": 15,
+      "modelMicros": 21243,
+      "totalMicros": 1928894,
+      "uncertain": 4,
+      "heldMicros": 163840
+    }
+  ],
+  "teardown": {
+    "activeSessions": 0,
+    "activeLeases": 0,
+    "activeIntervals": 0,
+    "pendingRequests": 0,
+    "originalRunningContainerIdsUnchanged": true
+  },
+  "caveats": [
+    "Different models, conversation lengths and cache states. Single observations only. No percentiles or comparison of executor quality.",
+    "Real native CLIs using operator-supplied local models. Some responses were wrong. No hosted provider login, wallet, 24h soak or shared-node capacity certification.",
+    "Reserved time includes setup, idle and fault injection. Unknown outcomes are excluded from totals and require reconciliation.",
+    "Each successful offline turn was submitted during an authenticated session, then completed with zero sessions before sign-in and readback. Submit and work timings have different clock origins."
+  ],
+  "aggregate": {
+    "totalMicros": 5162531,
+    "heldMicros": 389120,
+    "uncertain": 8
+  }
+}

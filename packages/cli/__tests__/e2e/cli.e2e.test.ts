@@ -63,10 +63,10 @@ describe('CLI E2E Tests', () => {
     })
   })
 
-  describe('buddies commands', () => {
-    it('should show buddies help', async () => {
-      const { stdout } = await execa('node', [CLI_PATH, 'buddies', '--help'])
-      expect(stdout).toContain('Buddy management commands')
+  describe('bots commands', () => {
+    it('should show bots help', async () => {
+      const { stdout } = await execa('node', [CLI_PATH, 'bots', '--help'])
+      expect(stdout).toContain('Bot management commands')
       expect(stdout).toContain('list')
       expect(stdout).toContain('create')
       expect(stdout).toContain('start')

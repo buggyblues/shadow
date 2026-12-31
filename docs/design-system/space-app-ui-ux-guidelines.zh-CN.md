@@ -120,8 +120,8 @@ Example empty state:
 
 ```
 还没有内容
-创建第一项，或让 Buddy 根据当前频道生成草稿。
-[创建] [派发给 Buddy]
+创建第一项，或让 Bot 根据当前频道生成草稿。
+[创建] [派发给 Bot]
 ```
 
 ### 2. List Row
@@ -208,14 +208,14 @@ Concrete requirements:
 - 保存失败不丢失输入。
 - 上传、代码、CSS、JSON 等高风险输入显示大小、格式和失败原因。
 
-### 5. Dispatch / Buddy Flow
+### 5. Dispatch / Bot Flow
 
-用于让 Buddy 执行任务、评审、生成、安装或处理对象。
+用于让 Bot 执行任务、评审、生成、安装或处理对象。
 
 ```
 Dispatch Panel
   Target object
-  Buddy selector or target summary
+  Bot selector or target summary
   Permission reason
   Submit
   Delivery receipt
@@ -223,15 +223,15 @@ Dispatch Panel
 
 Concrete requirements:
 
-- 触发前说明为什么需要 Buddy 权限。
+- 触发前说明为什么需要 Bot 权限。
 - 权限缺失时显示授权入口，而不是禁用按钮后没有解释。
 - 成功后显示 receipt：已派发给谁、关联对象、可在哪里继续看。
-- 失败后显示可恢复动作：重试、重新授权、换 Buddy、复制任务说明。
+- 失败后显示可恢复动作：重试、重新授权、换 Bot、复制任务说明。
 
 Receipt example:
 
 ```
-已派发给 Buddy
+已派发给 Bot
 任务已发送到 #频道名。你可以打开 Copilot 查看进度。
 [打开 Copilot] [复制任务]
 ```
@@ -567,7 +567,7 @@ Authorization copy anatomy:
 
 ```
 需要授权
-此操作需要读取当前服务器的任务，并把结果发送给选中的 Buddy。
+此操作需要读取当前服务器的任务，并把结果发送给选中的 Bot。
 [授权并继续] [取消]
 ```
 
@@ -577,12 +577,12 @@ Required:
 - 用户拒绝后显示如何重试。
 - 授权成功后继续用户原本要做的动作，除非动作已过期。
 
-### Buddy 派发
+### Bot 派发
 
 Dispatch flow:
 
 1. 用户选择对象或当前上下文。
-2. 用户选择 Buddy 或使用默认目标。
+2. 用户选择 Bot 或使用默认目标。
 3. Space App 展示任务摘要。
 4. Space App 检查 task grant。
 5. 用户确认派发。
@@ -881,7 +881,7 @@ Before shipping, answer these concretely:
 - How does mobile navigation work?
 - What happens when the user has no data?
 - What happens when the user lacks permission?
-- What does a successful Buddy dispatch look like?
+- What does a successful Bot dispatch look like?
 - What does a failed save look like?
 - What content can be longest, and how does it wrap?
 - What UI remains visible during realtime reconnect?

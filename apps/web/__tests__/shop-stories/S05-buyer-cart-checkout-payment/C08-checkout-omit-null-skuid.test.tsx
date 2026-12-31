@@ -26,7 +26,7 @@ describe('S05/C08 checkout omit null skuid', () => {
           },
         ])
       }
-      if (String(path).includes('/shop/orders') && options?.method === 'POST')
+      if (String(path).includes('/api/shops/s1/orders') && options?.method === 'POST')
         return Promise.resolve({ id: 'o1' })
       return Promise.resolve({})
     })
@@ -38,7 +38,7 @@ describe('S05/C08 checkout omit null skuid', () => {
 
     await waitFor(() => {
       const call = fetchApiMock.mock.calls.find(
-        (c) => String(c[0]).includes('/shop/orders') && c[1]?.method === 'POST',
+        (c) => String(c[0]).includes('/api/shops/s1/orders') && c[1]?.method === 'POST',
       )
       expect(call).toBeTruthy()
       const body = JSON.parse(String(call?.[1]?.body)) as { items: Array<Record<string, unknown>> }

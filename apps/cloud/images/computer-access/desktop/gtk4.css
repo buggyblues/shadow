@@ -1,0 +1,32 @@
+windowcontrols button {
+  min-width: 16px;
+  min-height: 16px;
+  padding: 0;
+  margin: 0 3px;
+}
+
+windowcontrols button image {
+  color: transparent;
+  min-width: 14px;
+  min-height: 14px;
+  -gtk-icon-size: 12px;
+  padding: 0;
+  border-radius: 99px;
+}
+
+windowcontrols button.close image { background: #ff6059; }
+windowcontrols button.minimize image { background: #ffbd44; }
+windowcontrols button.maximize image { background: #28c840; }
+windowcontrols button:hover image { color: alpha(black, 0.55); }
+
+headerbar {
+  background-color: #f8f8fa;
+  box-shadow: none;
+}
+
+window.background { border-radius: 16px; }
+placessidebar { background: #f0f0f4; }
+placessidebar row {
+  min-height: 30px;
+  border-radius: 7px;
+}

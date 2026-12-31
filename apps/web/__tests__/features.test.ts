@@ -33,11 +33,11 @@ describe('Feature: Emoji Picker', () => {
   })
 })
 
-describe('Feature: Notification Bell', () => {
-  it('should export NotificationBell component', async () => {
-    const mod = await import('../src/components/notification/notification-bell')
-    expect(mod.NotificationBell).toBeDefined()
-    expect(typeof mod.NotificationBell).toBe('function')
+describe('Feature: Notification Center', () => {
+  it('should export NotificationCenter component', async () => {
+    const mod = await import('../src/components/notification/notification-center')
+    expect(mod.NotificationCenter).toBeDefined()
+    expect(typeof mod.NotificationCenter).toBe('function')
   })
 })
 

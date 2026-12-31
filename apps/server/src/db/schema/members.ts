@@ -1,4 +1,4 @@
-import { index, pgEnum, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
+import { index, uniqueIndex, pgEnum, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
 import { servers } from './servers'
 import { users } from './users'
 
@@ -19,6 +19,7 @@ export const members = pgTable(
     joinedAt: timestamp('joined_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({
+    membersServerUserUnique: uniqueIndex('members_server_user_unique').on(t.serverId, t.userId),
     membersServerIdIdx: index('members_server_id_idx').on(t.serverId),
     membersUserIdIdx: index('members_user_id_idx').on(t.userId),
   }),

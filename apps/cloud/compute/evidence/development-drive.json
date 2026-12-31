@@ -1,0 +1,263 @@
+{
+  "schema": "ninoid.desktop.personal-drive.single-node.v1",
+  "date": "2026-12-28",
+  "timeZone": "Asia/Shanghai",
+  "scope": {
+    "entry": "Ninoid Desktop / Computers / personal Linux workstation",
+    "accounts": "isolated first-party accounts",
+    "sample": "observations, not capacity or percentile targets",
+    "cloudHostReboot": false,
+    "crossHost": false,
+    "externalIdentityProviders": false,
+    "customerWallet": false
+  },
+  "host": {
+    "os": "Linux",
+    "arch": "x86_64",
+    "vcpus": 2,
+    "memoryMiB": 3660,
+    "filesystem": "ext4",
+    "interactiveSlots": 1
+  },
+  "workstation": {
+    "vcpus": 1,
+    "memoryMiB": 1536,
+    "workMiB": 512,
+    "driveMiB": 4096,
+    "maxEntries": 400000,
+    "driveLimit": 2,
+    "admissionMiBPerDrive": 12644
+  },
+  "workload": {
+    "git": {
+      "repository": "https://github.com/microsoft/TypeScript.git",
+      "depth": 1,
+      "head": "89f33179f4362995cc4a9d523e49493f52127b31",
+      "tracked": 70189,
+      "cloneSecondsApprox": 51,
+      "statusClean": true,
+      "fsckFull": true,
+      "finalFsckSeconds": 3.575
+    },
+    "packages": {
+      "localNpm": ["typescript@5.9.3"],
+      "globalNpm": ["semver@7.7.2"],
+      "venv": ["idna==3.10", "rich==14.1.0"],
+      "userPython": ["packaging==25.0", "h11==0.16.0"]
+    },
+    "offline": {
+      "network": "loopback only, no egress process or proxy",
+      "after": ["sleep and gateway replacement", "workstation restart"],
+      "tests": [
+        "git status and fsck",
+        "tree digests",
+        "tsc",
+        "node",
+        "semver",
+        "venv Python",
+        "user Python",
+        "pip check"
+      ],
+      "passed": true
+    },
+    "logins": {
+      "optIn": true,
+      "origin": "loopback only",
+      "browser": ["HttpOnly cookie", "localStorage", "IndexedDB"],
+      "syntheticCliRecords": 11,
+      "unreadableHttpOnlyFromScript": true,
+      "clearedAndRestarted": true,
+      "retentionAtHandoff": false
+    },
+    "finalManifest": {
+      "hash": "SHA-256",
+      "fields": ["relative path", "mode", "link target or length and file bytes"],
+      "stableAcrossRestartAndSleep": true,
+      "trees": [
+        {
+          "name": "TypeScript",
+          "entriesBelowRoot": 70979,
+          "digest": "2d3109fc62ff2bc6f6a572100b207975b4bb2326f7d2a7d962121dbd98a3b75c"
+        },
+        {
+          "name": "ninoid-demo",
+          "entriesBelowRoot": 2912,
+          "digest": "de896153653f973a73f3ea0e62417c2894e40c86f0a1632835a87a63ff083033"
+        },
+        {
+          "name": ".tools",
+          "entriesBelowRoot": 148,
+          "digest": "49b30fb7b022fbbee14cbefc03f05ad3e1d8b21a8cb44cc12508e1355b0a7b3d"
+        }
+      ]
+    }
+  },
+  "desktopObservedMs": {
+    "restartAccepted": 838,
+    "oldViewGone": 1807,
+    "restartReady": 4117,
+    "offlineWake": 3834,
+    "lastWake": 3843,
+    "lastSleep": 3774,
+    "secondComputerCreatedToReady": 4367,
+    "secondComputerRestartReady": 3953
+  },
+  "authorization": {
+    "anonymous": 401,
+    "otherAccountsTested": 2,
+    "otherList": 403,
+    "otherPrivateHome": 403,
+    "otherDesktop": 403,
+    "otherTerminal": 403,
+    "ownerTicket": 201,
+    "ownerWebsocket": 101,
+    "wrongOrigin": 403,
+    "ticketReplayConnected": false,
+    "privateApps": [200, 200],
+    "appSibling": [404, 404],
+    "extraComputer": 409,
+    "retiredSecondComputerBytesFreed": 24989696,
+    "independentSameGrantFixture": true,
+    "concurrentLastSlot": [201, 409],
+    "idempotentReplay": 200
+  },
+  "storage": {
+    "checkpoint": 504,
+    "logicalBytes": 343303119,
+    "entries": 74043,
+    "offlineDirectoryAllocatedBytes": 444444672,
+    "backupBytes": 444432384,
+    "backupSeconds": 8.569,
+    "rehearsalSeconds": 8.903,
+    "restoredLogicalBytes": 343303119,
+    "restoredEntries": 74043,
+    "originalUnchanged": true,
+    "temporaryCopyRemoved": true,
+    "backupsOnSameNode": true,
+    "helperProcessesAsleep": 0
+  },
+  "twoConcurrentSyntheticGuests": {
+    "limitsEach": {
+      "driveMiB": 32,
+      "vcpu": 0.45,
+      "memoryMiB": 128
+    },
+    "phaseOrder": ["8 MiB write and fsync", "1000 small writes", "1000 small reads"],
+    "samples": [
+      {
+        "guest": "A",
+        "tmpfsMs": [11, 72.8, 34.4],
+        "encryptedMs": [156.6, 601.7, 179.6],
+        "reattachMs": 16
+      },
+      {
+        "guest": "B",
+        "tmpfsMs": [11, 60.1, 27.4],
+        "encryptedMs": [196.6, 624.9, 178.6],
+        "reattachMs": 51
+      }
+    ],
+    "overQuota": "ENOSPC",
+    "neighborIntact": true,
+    "concurrentWriterRejected": true,
+    "revokedLeaseRejected": true
+  },
+  "transientRegression": {
+    "workload": "unlink and directory fsync on 1 GiB file, separate tests",
+    "before": {
+      "seconds": 63.8,
+      "walBytes": 1157209152,
+      "leaseLost": true
+    },
+    "after": {
+      "seconds": 0.1,
+      "walBytes": 4560872,
+      "leaseLost": false
+    }
+  },
+  "reproduction": [
+    "apps/cloud/drive/README.md",
+    "apps/cloud/testing/verify-development-drive.py",
+    "apps/server/scripts/verify-computer-drive.ts",
+    "apps/server/__tests__/fixtures/drive-catalog.ts"
+  ],
+  "loginsUpgrade": {
+    "previousSealedCopyUnchanged": true,
+    "oldConsentAutomaticallyExpanded": false,
+    "consentReplay": 409
+  },
+  "syntheticScale": {
+    "mib": 1024,
+    "smallFiles": 100000,
+    "smallFileContent": "decimal index in ASCII",
+    "timeUnit": "seconds",
+    "notes": "Linux FUSE, single low-priority synthetic workload on the same host. Write includes data generation, hashing and fsync. VmHWM sampled from mount helper only after the small writes.",
+    "stages": [
+      {
+        "stage": "attach",
+        "seconds": 0.018
+      },
+      {
+        "stage": "write-fsync",
+        "seconds": 27.421,
+        "mib": 1024
+      },
+      {
+        "stage": "small-writes",
+        "seconds": 61.111,
+        "files": 100000,
+        "peakKiB": 18688
+      },
+      {
+        "stage": "backup-verified-source",
+        "seconds": 54.422,
+        "bytes": 1162989568,
+        "sequence": 735
+      },
+      {
+        "stage": "verify-backup-temporary-restore",
+        "seconds": 35.781
+      },
+      {
+        "stage": "recover-verified-target",
+        "seconds": 35.827
+      },
+      {
+        "stage": "attach",
+        "seconds": 0.015
+      },
+      {
+        "stage": "read-sha256",
+        "seconds": 11.564,
+        "mib": 1024
+      },
+      {
+        "stage": "small-reads",
+        "seconds": 34.401,
+        "files": 100000
+      },
+      {
+        "stage": "unlink-fsync",
+        "seconds": 0.04,
+        "mib": 1024
+      },
+      {
+        "stage": "attach",
+        "seconds": 0.021
+      },
+      {
+        "stage": "recycled-after-reopen",
+        "seconds": 39.974,
+        "sampledWalBytes": 2352552
+      },
+      {
+        "stage": "attach",
+        "seconds": 0.024
+      },
+      {
+        "stage": "recover-fsync-after-sigkill",
+        "seconds": 0.028
+      }
+    ]
+  }
+}

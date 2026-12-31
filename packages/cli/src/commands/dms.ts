@@ -1,6 +1,6 @@
 import { Command } from 'commander'
 import { getClient } from '../utils/client.js'
-import { type OutputOptions, output, outputError, outputSuccess } from '../utils/output.js'
+import { output, outputError } from '../utils/output.js'
 
 export function createDirectMessagesCommand(): Command {
   const dms = new Command('dms').description('Direct message commands')
@@ -106,24 +106,6 @@ export function createDirectMessagesCommand(): Command {
         }
       },
     )
-
-  dms
-    .command('mark-read')
-    .description('Mark direct channel as read')
-    .argument('<channel-id>', 'Channel ID')
-    .option('--profile <name>', 'Profile to use')
-    .option('--json', 'Output as JSON')
-    .action(async (channelId: string, options: { profile?: string; json?: boolean }) => {
-      try {
-        const client = await getClient(options.profile)
-        await client.markScopeRead({ channelId })
-        const outputOpts: OutputOptions = { json: options.json }
-        outputSuccess('Direct channel marked as read', outputOpts)
-      } catch (error) {
-        outputError(error instanceof Error ? error.message : String(error), { json: options.json })
-        process.exit(1)
-      }
-    })
 
   return dms
 }

@@ -1,16 +1,16 @@
 export type UserStatus = 'online' | 'idle' | 'dnd' | 'offline'
-export type BuddyPresenceStatus = UserStatus | 'busy'
-export type PresenceStatus = BuddyPresenceStatus
+export type BotPresenceStatus = UserStatus | 'busy'
+export type PresenceStatus = BotPresenceStatus
 
 export const USER_STATUSES = ['online', 'idle', 'dnd', 'offline'] as const
-export const BUDDY_PRESENCE_STATUSES = ['online', 'busy', 'idle', 'dnd', 'offline'] as const
-export const BUDDY_HEARTBEAT_ONLINE_THRESHOLD_MS = 90_000
+export const BOT_PRESENCE_STATUSES = ['online', 'busy', 'idle', 'dnd', 'offline'] as const
+export const BOT_HEARTBEAT_ONLINE_THRESHOLD_MS = 90_000
 
 export interface PresenceChangePayload {
   userId: string
   status: UserStatus
-  agentId?: string | null
-  agentStatus?: string | null
+  botId?: string | null
+  botStatus?: string | null
   lastHeartbeat?: string | null
   observedAt?: string | null
   expiresAt?: string | null
@@ -28,10 +28,10 @@ export function normalizeUserStatus(status?: string | null): UserStatus {
   return 'offline'
 }
 
-export function normalizeBuddyPresenceStatus(
+export function normalizeBotPresenceStatus(
   status?: string | null,
   options?: { busy?: boolean },
-): BuddyPresenceStatus {
+): BotPresenceStatus {
   if (options?.busy) {
     return 'busy'
   }
@@ -47,10 +47,10 @@ export function normalizePresenceStatus(
   status?: string | null,
   options?: { busy?: boolean },
 ): PresenceStatus {
-  return normalizeBuddyPresenceStatus(status, options)
+  return normalizeBotPresenceStatus(status, options)
 }
 
-export function isBuddyHeartbeatActive(
+export function isBotHeartbeatActive(
   lastHeartbeat?: string | number | Date | null,
   options?: { nowMs?: number; thresholdMs?: number },
 ): boolean {
@@ -59,29 +59,29 @@ export function isBuddyHeartbeatActive(
     lastHeartbeat instanceof Date ? lastHeartbeat.getTime() : new Date(lastHeartbeat).getTime()
   if (!Number.isFinite(heartbeatMs)) return false
   const nowMs = options?.nowMs ?? Date.now()
-  const thresholdMs = options?.thresholdMs ?? BUDDY_HEARTBEAT_ONLINE_THRESHOLD_MS
+  const thresholdMs = options?.thresholdMs ?? BOT_HEARTBEAT_ONLINE_THRESHOLD_MS
   return nowMs - heartbeatMs <= thresholdMs
 }
 
-export function normalizeBuddyRuntimePresenceStatus({
+export function normalizeBotRuntimePresenceStatus({
   userStatus,
-  agentStatus,
+  botStatus,
   lastHeartbeat,
   busy = false,
   nowMs,
 }: {
   userStatus?: string | null
-  agentStatus?: string | null
+  botStatus?: string | null
   lastHeartbeat?: string | number | Date | null
   busy?: boolean
   nowMs?: number
-}): BuddyPresenceStatus {
-  if (busy || agentStatus === 'busy') return 'busy'
-  if (agentStatus === 'running') {
-    return isBuddyHeartbeatActive(lastHeartbeat, { nowMs }) ? 'online' : 'offline'
+}): BotPresenceStatus {
+  if (busy || botStatus === 'busy') return 'busy'
+  if (botStatus === 'running') {
+    return isBotHeartbeatActive(lastHeartbeat, { nowMs }) ? 'online' : 'offline'
   }
 
-  const normalizedAgentStatus = normalizeBuddyPresenceStatus(agentStatus)
+  const normalizedAgentStatus = normalizeBotPresenceStatus(botStatus)
   if (normalizedAgentStatus !== 'offline') return normalizedAgentStatus
 
   return 'offline'
@@ -90,23 +90,23 @@ export function normalizeBuddyRuntimePresenceStatus({
 export function resolvePresenceStatus({
   userStatus,
   isBot,
-  agentStatus,
+  botStatus,
   lastHeartbeat,
   busy = false,
   nowMs,
 }: {
   userStatus?: string | null
   isBot?: boolean | null
-  agentStatus?: string | null
+  botStatus?: string | null
   lastHeartbeat?: string | number | Date | null
   busy?: boolean
   nowMs?: number
 }): PresenceStatus {
   if (busy) return 'busy'
-  if (isBot || agentStatus != null || lastHeartbeat != null) {
-    return normalizeBuddyRuntimePresenceStatus({
+  if (isBot || botStatus != null || lastHeartbeat != null) {
+    return normalizeBotRuntimePresenceStatus({
       userStatus,
-      agentStatus,
+      botStatus,
       lastHeartbeat,
       nowMs,
     })
@@ -114,7 +114,7 @@ export function resolvePresenceStatus({
   return normalizePresenceStatus(userStatus)
 }
 
-export function getBuddyPresenceExpiresAt(
+export function getBotPresenceExpiresAt(
   lastHeartbeat?: string | number | Date | null,
   options?: { thresholdMs?: number },
 ): string | null {
@@ -123,7 +123,7 @@ export function getBuddyPresenceExpiresAt(
     lastHeartbeat instanceof Date ? lastHeartbeat.getTime() : new Date(lastHeartbeat).getTime()
   if (!Number.isFinite(heartbeatMs)) return null
   return new Date(
-    heartbeatMs + (options?.thresholdMs ?? BUDDY_HEARTBEAT_ONLINE_THRESHOLD_MS),
+    heartbeatMs + (options?.thresholdMs ?? BOT_HEARTBEAT_ONLINE_THRESHOLD_MS),
   ).toISOString()
 }
 
@@ -131,44 +131,43 @@ export function applyPresenceChangeToRuntime(
   current: {
     userStatus?: string | null
     isBot?: boolean | null
-    agentStatus?: string | null
+    botStatus?: string | null
     lastHeartbeat?: string | null
   },
   update: PresenceChangePayload,
   options?: { observedAt?: string },
 ): {
   userStatus: UserStatus
-  agentStatus?: string | null
+  botStatus?: string | null
   lastHeartbeat?: string | null
 } {
   const observedAt = update.observedAt ?? options?.observedAt ?? new Date().toISOString()
   const userStatus = normalizeUserStatus(update.status)
   const hasAgentPresence =
     current.isBot === true ||
-    current.agentStatus != null ||
+    current.botStatus != null ||
     current.lastHeartbeat != null ||
-    update.agentId != null ||
-    update.agentStatus !== undefined ||
+    update.botId != null ||
+    update.botStatus !== undefined ||
     update.lastHeartbeat !== undefined
 
   if (!hasAgentPresence) return { userStatus }
 
-  const agentStatus =
-    update.agentStatus !== undefined ? update.agentStatus : (current.agentStatus ?? null)
+  const botStatus = update.botStatus !== undefined ? update.botStatus : (current.botStatus ?? null)
   let lastHeartbeat = current.lastHeartbeat ?? null
 
   if (update.lastHeartbeat !== undefined) {
     lastHeartbeat = update.lastHeartbeat
   } else if (
     userStatus === 'online' &&
-    (update.agentStatus === 'running' || current.agentStatus === 'running')
+    (update.botStatus === 'running' || current.botStatus === 'running')
   ) {
     lastHeartbeat = observedAt
   } else if (userStatus === 'offline') {
     lastHeartbeat = null
   }
 
-  return { userStatus, agentStatus, lastHeartbeat }
+  return { userStatus, botStatus, lastHeartbeat }
 }
 
 export interface User {

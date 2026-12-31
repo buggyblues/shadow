@@ -21,11 +21,11 @@ import { drizzle } from 'drizzle-orm/postgres-js'
 import { Hono } from 'hono'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { type AppContainer, createAppContainer } from '../src/container'
+import { type AppContainer, createAppContainer } from '../src/bootstrap/services'
 import type { Database } from '../src/db'
 import * as schema from '../src/db/schema'
-import { createWorkspaceHandler } from '../src/handlers/workspace.handler'
-import { signAccessToken } from '../src/lib/jwt'
+import { createWorkspaceHandler } from '../src/modules/storage/routes/workspace.handler'
+import { createCredentialMiddleware } from '../src/middleware/auth.middleware'
 
 /* ══════════════════════════════════════════════════════════
    Setup — connects to real Postgres, creates test user/server
@@ -92,6 +92,7 @@ beforeAll(async () => {
   container = createAppContainer(db)
 
   app = new Hono()
+  app.use('*', createCredentialMiddleware(container))
   app.onError((error, c) => {
     const message = error instanceof Error ? error.message : 'Internal Server Error'
     const status = (error as { status?: number }).status ?? 500
@@ -112,11 +113,7 @@ beforeAll(async () => {
   })
   userId = user!.id
 
-  userToken = signAccessToken({
-    userId,
-    email: user!.email,
-    username: user!.username,
-  })
+  userToken = (await container.resolve('accountCredentials').createSessionTokens(user!)).accessToken
 
   // Create a server + membership
   const server = await serverDao.create({ name: `WsTestServer-${ts}`, ownerId: userId })
@@ -833,11 +830,9 @@ describe('Workspace access isolation', () => {
 
     try {
       await serverDao.addMember(serverId, member.id, 'member')
-      const memberToken = signAccessToken({
-        userId: member.id,
-        email: member.email,
-        username: member.username,
-      })
+      const memberToken = (
+        await container.resolve('accountCredentials').createSessionTokens(member!)
+      ).accessToken
       const privateFile = await workspaceService.createFile(workspaceId, {
         name: `secret-${ts}.html`,
         mime: 'text/html',

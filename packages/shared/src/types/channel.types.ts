@@ -91,7 +91,7 @@ export interface VoiceChannelLeaveResult {
 }
 
 export interface VoiceChannelPolicy {
-  agentId: string
+  botId: string
   channelId: string
   listen: boolean
   autoJoin: boolean

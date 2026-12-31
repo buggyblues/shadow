@@ -81,40 +81,38 @@ describe('useWorkspaceData', () => {
     expect(fetchApi).not.toHaveBeenCalled()
   })
 
-  it('keeps cloud computer workspace state separate from the space workspace', () => {
+  it('keeps a scoped workspace isolated from the default space', () => {
     useWorkspaceStore.getState().resetForSource('server:space-1')
     useWorkspaceStore.getState().setWorkspace(workspace)
     useWorkspaceStore.getState().setTree(tree)
 
-    const cloudWorkspace: WorkspaceInfo = {
+    const scopedWorkspace: WorkspaceInfo = {
       ...workspace,
-      id: 'cloud-computer:computer-1:files',
-      serverId: 'computer-1',
-      name: 'Cloud Computer',
+      id: 'server:space-2:files',
+      serverId: 'space-2',
+      name: 'Second space',
     }
     const wrapper = ({ children }: { children: ReactNode }) => (
-      <WorkspaceStoreProvider sourceId="cloud-computer:computer-1">
-        {children}
-      </WorkspaceStoreProvider>
+      <WorkspaceStoreProvider sourceId="server:space-2">{children}</WorkspaceStoreProvider>
     )
     const { result } = renderHook(() => useWorkspaceStore(), { wrapper })
 
     act(() => {
-      result.current.setWorkspace(cloudWorkspace)
+      result.current.setWorkspace(scopedWorkspace)
       result.current.setTree([])
       result.current.setClipboard({
         mode: 'copy',
-        sourceWorkspaceId: cloudWorkspace.id,
-        nodeIds: ['cloud-file-1'],
+        sourceWorkspaceId: scopedWorkspace.id,
+        nodeIds: ['scoped-file-1'],
         updatedAt: 1,
       })
     })
 
-    expect(result.current.workspace).toEqual(cloudWorkspace)
+    expect(result.current.workspace).toEqual(scopedWorkspace)
     expect(result.current.tree).toEqual([])
-    expect(result.current.clipboard?.sourceWorkspaceId).toBe(cloudWorkspace.id)
+    expect(result.current.clipboard?.sourceWorkspaceId).toBe(scopedWorkspace.id)
     expect(useWorkspaceStore.getState().workspace).toEqual(workspace)
     expect(useWorkspaceStore.getState().tree).toEqual(tree)
-    expect(useWorkspaceStore.getState().clipboard?.sourceWorkspaceId).not.toBe(cloudWorkspace.id)
+    expect(useWorkspaceStore.getState().clipboard?.sourceWorkspaceId).not.toBe(scopedWorkspace.id)
   })
 })

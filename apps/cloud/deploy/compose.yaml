@@ -1,0 +1,149 @@
+name: ninoid
+x-service: &service
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+x-platform: &platform
+  DATABASE_URL: postgresql://ninoid:${DB_PASSWORD:?}@db:5432/ninoid
+  MINIO_ENDPOINT: objects
+  MINIO_PORT: "9000"
+  MINIO_ACCESS_KEY: ${OBJECT_KEY:?}
+  MINIO_SECRET_KEY: ${OBJECT_SECRET:?}
+  SHADOW_WORKSPACE_BUCKET: ninoid-workspaces
+  SHADOW_CREATIVE_BUCKET: ninoid-media
+  SHADOW_ACCOUNT_ORIGIN: https://${API_HOST:?}
+services:
+  db:
+    <<: *service
+    image: ${POSTGRES_IMAGE:-postgres:18.6-alpine}
+    environment:
+      POSTGRES_DB: ninoid
+      POSTGRES_USER: ninoid
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes: [postgres:/var/lib/postgresql]
+    networks: [storage]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "ninoid", "-d", "ninoid"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+  objects:
+    <<: *service
+    image: ${RUSTFS_IMAGE:-rustfs/rustfs:latest}
+    command: ["/data"]
+    environment:
+      RUSTFS_ACCESS_KEY: ${OBJECT_KEY:?}
+      RUSTFS_SECRET_KEY: ${OBJECT_SECRET:?}
+      RUSTFS_CONSOLE_ENABLE: "false"
+    networks: [storage]
+    volumes: [objects:/data]
+    healthcheck:
+      test: ["CMD","curl","-fsS","http://127.0.0.1:9000/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+  accounts:
+    <<: *service
+    image: ninoid-accounts:${TAG:?}
+    init: true
+    environment:
+      <<: *platform
+      SHADOW_ACCOUNT_ALIASES: https://${HUB_HOST:?},https://${STUDIO_HOST:?}${ADDITIONAL_ORIGINS:-}
+      JWT_SECRET: ${ACCOUNT_SECRET:?}
+      SHADOW_SCHEDULER: ${SHADOW_SCHEDULER:-inline}
+      SHADOW_SIGNUP_REWARDS: ${SHADOW_SIGNUP_REWARDS:-0}
+      SHADOW_WORKSPACE_MAINTENANCE: ${SHADOW_WORKSPACE_MAINTENANCE:-disabled}
+      SHADOW_WORKSPACE_GC_BUCKET: ${SHADOW_WORKSPACE_GC_BUCKET:-}
+      SHADOW_WORKSPACE_RETENTION_DAYS: ${SHADOW_WORKSPACE_RETENTION_DAYS:-30}
+      SHADOW_WORKSPACE_QUOTA_BYTES: ${SHADOW_WORKSPACE_QUOTA_BYTES:-1073741824}
+      SHADOW_SANDBOX_USERS: ${SHADOW_SANDBOX_USERS:-}
+      SHADOW_SANDBOX_CODE_USERS: ${SHADOW_SANDBOX_CODE_USERS:-}
+      SHADOW_HARNESS_USERS: ${SHADOW_HARNESS_USERS:-}
+      SHADOW_HARNESS_RELEASES: ${SHADOW_HARNESS_RELEASES:-[]}
+      SHADOW_ACCESS_USERS: ${SHADOW_ACCESS_USERS:-}
+      SHADOW_ACCESS_ROUTES:
+      SHADOW_APP_USERS: ${SHADOW_APP_USERS:-}
+      SHADOW_APP_DOMAIN: ${SHADOW_APP_DOMAIN:-}
+    env_file: [./oauth.env]
+    depends_on:
+      db:
+        condition: service_healthy
+      objects:
+        condition: service_healthy
+    networks: [storage,web]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get({host:'127.0.0.1',port:3000,path:'/health',headers:{host:new URL(process.env.SHADOW_ACCOUNT_ORIGIN).host}},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_interval: 3s
+      start_period: 60s
+  creative:
+    <<: *service
+    image: ninoid-creative:${TAG:?}
+    init: true
+    environment:
+      DATABASE_URL: postgresql://ninoid:${DB_PASSWORD:?}@db:5432/ninoid
+      NINOID_ACCOUNT_ORIGIN: https://${API_HOST:?}
+      NINOID_SESSION_COOKIE: __Host-shadow-session-token
+      NINOID_WORKSPACE_BUCKET: ninoid-workspaces
+      NINOID_ATTACHMENT_BUCKET: shadow
+      NINOID_S3_BUCKET: ninoid-media
+      NINOID_S3_ENDPOINT: http://objects:9000
+      NINOID_S3_ACCESS_KEY_ID: ${OBJECT_KEY:?}
+      NINOID_S3_SECRET_ACCESS_KEY: ${OBJECT_SECRET:?}
+      NINOID_HUB_ORIGIN: https://${HUB_HOST:?}
+      NINOID_PLUGIN_RELEASE_REVIEWERS: ${NINOID_PLUGIN_RELEASE_REVIEWERS:-}
+      NINOID_CREATIVE_SECRET: ${CREATIVE_SECRET:?}
+      NODE_OPTIONS: --max-old-space-size=1100
+    depends_on:
+      accounts:
+        condition: service_healthy
+    networks: [storage,web]
+    cap_drop: [ALL]
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get({host:'127.0.0.1',port:4010,path:'/health/ready',headers:{host:new URL(process.env.NINOID_ACCOUNT_ORIGIN).host}},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 8s
+      retries: 10
+      start_period: 120s
+      start_interval: 5s
+  gateway:
+    <<: *service
+    image: ninoid-gateway:${TAG:?}
+    environment:
+      API_HOST: ${API_HOST:?}
+      HUB_HOST: ${HUB_HOST:?}
+      COMMUNITY_MODE: ${COMMUNITY_MODE:-community-redirect}
+      COMMUNITY_HOST: ${COMMUNITY_HOST:?}
+      STUDIO_HOST: ${STUDIO_HOST:?}
+      TLS_OPTION: ${TLS_OPTION:-}
+    ports:
+      - "${HTTP_BIND:-80}:80"
+      - "${HTTPS_BIND:-443}:${HTTPS_PORT:-443}"
+    networks: [web]
+    depends_on:
+      creative:
+        condition: service_healthy
+    volumes:
+      - certs:/data
+      - config:/config
+      # Empty by default. Interactive deployments supply a private directory
+      # containing only the access worker's Unix socket.
+      - ${SHADOW_ACCESS_DIRECTORY:-access}:/run/ninoid-access:ro
+volumes:
+  postgres:
+  objects:
+  certs:
+  config:
+  access:
+networks:
+  web: {}
+  storage:
+    internal: true

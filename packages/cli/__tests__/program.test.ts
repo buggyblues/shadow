@@ -17,7 +17,26 @@ describe('CLI program metadata and options', () => {
     const login = auth?.commands.find((command) => command.name() === 'login')
     expect(login?.options.some((option) => option.long === '--profile')).toBe(true)
 
-    expect(program.commands.some((command) => command.name() === 'local-bridge')).toBe(false)
+    const names = program.commands.map((command) => command.name())
+    expect(names).not.toContain('local-bridge')
+    expect(names).not.toContain('cloud')
+    expect(names).not.toContain('inbox')
+    expect(names).not.toContain('notifications')
+  })
+
+  it('supports Space App manifests, grants and commands without legacy runtime flags', () => {
+    const app = createProgram().commands.find((command) => command.name() === 'space-app')
+    const commands = app?.commands.map((command) => command.name())
+    expect(commands).toEqual(expect.arrayContaining(['install', 'publish', 'grant', 'call']))
+    expect(commands).not.toContain('expose')
+    expect(commands).not.toContain('watch-exposures')
+    const publish = app?.commands.find((command) => command.name() === 'publish')
+    const flags = publish?.options.map((option) => option.long)
+    expect(flags).toContain('--manifest-file')
+    expect(flags).not.toContain('--port')
+    expect(flags).not.toContain('--deployment')
+    const call = app?.commands.find((command) => command.name() === 'call')
+    expect(call?.options.some((option) => option.long?.startsWith('--task-'))).toBe(false)
   })
 
   it('recognizes the executable entry through a symlink', () => {

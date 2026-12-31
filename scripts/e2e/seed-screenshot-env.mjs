@@ -9,7 +9,7 @@ const sessionPath = process.env.E2E_SESSION_PATH
 
 const admin = {
   email: process.env.ADMIN_EMAIL ?? 'admin@shadowob.app',
-  password: process.env.ADMIN_PASSWORD ?? 'admin123456',
+  password: process.env.ADMIN_PASSWORD ?? 'isolated-e2e-only',
 }
 
 const runId = process.env.E2E_RUN_ID ?? Date.now().toString(36)
@@ -51,20 +51,20 @@ const showcase = {
       skus: [{ specValues: ['Standard'], price: 12900, stock: 48, skuCode: 'FSB-STD' }],
     },
     {
-      name: 'Buddy Ops Pass',
-      slug: 'buddy-ops-pass',
+      name: 'Bot Ops Pass',
+      slug: 'bot-ops-pass',
       summary: 'Operational access for AI-native moderators and response helpers.',
       description:
-        'Designed for communities that want Buddy-assisted support, moderation, and member onboarding.',
+        'Designed for communities that want Bot-assisted support, moderation, and member onboarding.',
       basePrice: 29900,
       status: 'active',
       type: 'entitlement',
-      tags: ['buddy', 'operations'],
+      tags: ['bot', 'operations'],
       specNames: ['Tier'],
       entitlementConfig: [
         {
           type: 'custom',
-          privilegeDescription: 'Buddy-assisted community operations access',
+          privilegeDescription: 'Bot-assisted community operations access',
         },
       ],
       skus: [{ specValues: ['Pro'], price: 29900, stock: 16, skuCode: 'BOP-PRO' }],
@@ -75,22 +75,22 @@ const showcase = {
       name: 'CodingCat',
       username: 'coding-cat',
       description:
-        'Expert code reviewer and pair-programming buddy. Speaks Python, TypeScript, Go, and Rust.',
-      kernelType: 'openclaw',
+        'Expert code reviewer and pair-programming bot. Speaks Python, TypeScript, Go, and Rust.',
+      kernelType: 'external',
     },
     {
       name: 'DocuMeow',
       username: 'docu-meow',
       description:
         'Auto-generates documentation, meeting notes, and technical proposals from conversations.',
-      kernelType: 'openclaw',
+      kernelType: 'external',
     },
     {
       name: 'GuardianCat',
       username: 'guardian-cat',
       description:
         'Community moderator that monitors channels, enforces rules, and welcomes new members.',
-      kernelType: 'openclaw',
+      kernelType: 'external',
     },
   ],
 }
@@ -245,6 +245,7 @@ async function ensureServer(token) {
 }
 
 async function ensureShopShowcase(token, serverId) {
+  const { id: shopId } = await requestJson(`/api/servers/${serverId}/shop`, { token })
   const categories = await requestJson(`/api/servers/${serverId}/shop/categories`, { token })
   let category = categories.find((item) => item.slug === showcase.category.slug)
 
@@ -260,14 +261,14 @@ async function ensureShopShowcase(token, serverId) {
     })
   }
 
-  const productsResult = await requestJson(`/api/servers/${serverId}/shop/products`, { token })
-  const products = Array.isArray(productsResult) ? productsResult : (productsResult.products ?? [])
+  const productsResult = await requestJson(`/api/shops/${shopId}/products`, { token })
+  const products = productsResult.items
 
   const ensuredProducts = []
   for (const product of showcase.products) {
     let existing = products.find((item) => item.slug === product.slug)
     if (!existing) {
-      existing = await requestJson(`/api/servers/${serverId}/shop/products`, {
+      existing = await requestJson(`/api/shops/${shopId}/products`, {
         method: 'POST',
         token,
         body: {
@@ -286,7 +287,7 @@ async function ensureShopShowcase(token, serverId) {
 }
 
 async function ensureAgentShowcase(token, serverId) {
-  const agents = await requestJson('/api/agents', { token })
+  const agents = await requestJson('/api/bots', { token })
 
   const ensuredAgents = []
   for (const agent of showcase.agents) {
@@ -295,10 +296,16 @@ async function ensureAgentShowcase(token, serverId) {
         item.botUser?.username === agent.username || item.botUser?.displayName === agent.name,
     )
     if (!existing) {
-      existing = await requestJson('/api/agents', {
+      existing = await requestJson('/api/bots', {
         method: 'POST',
         token,
-        body: agent,
+        body: { ...agent, allowedServerIds: [serverId] },
+      })
+    } else if (!existing.config?.allowedServerIds?.includes(serverId)) {
+      existing = await requestJson(`/api/bots/${existing.id}`, {
+        method: 'PATCH',
+        token,
+        body: { allowedServerIds: [...(existing.config?.allowedServerIds ?? []), serverId] },
       })
     }
     ensuredAgents.push(existing)
@@ -307,10 +314,10 @@ async function ensureAgentShowcase(token, serverId) {
   // Add agents to server as members
   for (const agent of ensuredAgents) {
     try {
-      await requestJson(`/api/servers/${serverId}/agents`, {
+      await requestJson(`/api/servers/${serverId}/bots`, {
         method: 'POST',
         token,
-        body: { agentIds: [agent.id] },
+        body: { botIds: [agent.id] },
       })
     } catch {
       // Agent may already be a member
@@ -326,10 +333,7 @@ async function main() {
   const ownerSession = await ensureOwnerAccount()
   const { server, channels } = await ensureServer(ownerSession.accessToken)
   const shop = await ensureShopShowcase(ownerSession.accessToken, server.slug ?? server.id)
-  const agentsShowcase = await ensureAgentShowcase(
-    ownerSession.accessToken,
-    server.slug ?? server.id,
-  )
+  const agentsShowcase = await ensureAgentShowcase(ownerSession.accessToken, server.id)
 
   const session = {
     generatedAt: new Date().toISOString(),

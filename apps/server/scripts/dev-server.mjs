@@ -6,20 +6,11 @@ import path from 'node:path'
 
 const serverDir = path.resolve(import.meta.dirname, '..')
 const rootDir = path.resolve(serverDir, '../..')
-const cloudSourceDir = path.join(rootDir, 'apps/cloud/src')
-const generatedCloudRuntimePaths = new Set([
-  'application/plugin-library.generated.ts',
-  'application/template-library.generated.ts',
-])
-
 try {
   process.loadEnvFile(path.join(rootDir, '.env'))
 } catch (error) {
   if (error?.code !== 'ENOENT') throw error
 }
-
-const args = new Set(process.argv.slice(2))
-const dbMode = args.has('--migrate') ? 'migrate' : 'push'
 
 const debounceMs = parsePositiveIntegerEnv('SHADOWOB_SERVER_DEV_RELOAD_DEBOUNCE_MS', 1_200)
 const minReloadIntervalMs = parsePositiveIntegerEnv(
@@ -70,15 +61,10 @@ function isIgnoredDirectory(candidate) {
 
 function shouldRestartForPath(candidate) {
   const relativePath = normalizeRelative(candidate)
-  const cloudRelativePath = path.relative(cloudSourceDir, candidate).split(path.sep).join('/')
   const supportedExtension = ['.js', '.jsx', '.json', '.ts', '.tsx'].includes(
     path.extname(candidate),
   )
 
-  if (cloudRelativePath && !cloudRelativePath.startsWith('..')) {
-    if (generatedCloudRuntimePaths.has(cloudRelativePath)) return false
-    return supportedExtension
-  }
   if (!relativePath || relativePath.startsWith('..')) return false
   if (relativePath.startsWith('src/db/migrations/')) return false
   if (relativePath === 'package.json') return true
@@ -122,7 +108,6 @@ function createServerEnv(extra = {}) {
   return {
     ...process.env,
     JWT_SECRET: process.env.JWT_SECRET ?? 'shadow-dev-jwt-secret-do-not-use-in-production',
-    SERVER_CWD: process.env.SERVER_CWD ?? serverDir,
     SHADOWOB_SERVER_URL: process.env.SHADOWOB_SERVER_URL ?? `http://127.0.0.1:${port}`,
     SHADOWOB_AGENT_SERVER_URL:
       process.env.SHADOWOB_AGENT_SERVER_URL ?? `http://host.docker.internal:${port}`,
@@ -184,9 +169,8 @@ async function runBootstrap() {
     return
   }
 
-  log(`running startup bootstrap once (${dbMode === 'push' ? 'drizzle push' : 'migrations'})`)
+  log('running startup bootstrap once (SQL migrations)')
   const { child } = spawnTsxServer({
-    DB_PUSH: dbMode === 'push' ? 'true' : 'false',
     SHADOWOB_SERVER_BOOTSTRAP_ONLY: 'true',
   })
   const { code, signal } = await waitForProcessClose(child)
@@ -200,7 +184,6 @@ function startServer() {
   lastStartAt = Date.now()
   const { child, pretty } = spawnTsxServer(
     {
-      DB_PUSH: 'false',
       SHADOWOB_SKIP_STARTUP_BOOTSTRAP: 'true',
     },
     { prettyLogs: true },
@@ -288,21 +271,14 @@ async function restartServer() {
   }
 
   restarting = true
-  const changedPaths = [...restartReasons]
   const reasons = summarizeReasons()
   try {
-    // Keep the currently loaded cloud chunk graph alive until the server has
-    // stopped. A clean tsup build can otherwise remove a lazily imported
-    // chunk while an in-flight request still references it.
     await stopServer()
-    if (changedPaths.some((candidate) => candidate.startsWith('../cloud/src/'))) {
-      await rebuildCloudRuntime()
-    }
     log(`restarting server after changes: ${reasons}`)
     if (shuttingDown) return
     startServer()
   } catch (error) {
-    console.error('[server-dev] cloud runtime rebuild failed; restarting with the last build')
+    console.error('[server-dev] server restart failed; retrying')
     console.error(error)
     if (!shuttingDown && !serverProcess) startServer()
   } finally {
@@ -313,23 +289,6 @@ async function restartServer() {
       scheduleRestart(path.join(serverDir, 'src/index.ts'))
     }
   }
-}
-
-async function rebuildCloudRuntime() {
-  log('rebuilding @shadowob/cloud before server restart')
-  const child = spawn('pnpm', ['--filter', '@shadowob/cloud', 'build:cli'], {
-    cwd: rootDir,
-    // During development, retain hashed chunks from the previous build until
-    // the dev process exits. This makes lazy imports safe across rebuilds.
-    env: { ...process.env, SHADOWOB_BUILD_CLEAN: '0' },
-    shell: process.platform === 'win32',
-    stdio: 'inherit',
-  })
-  const { code, signal } = await waitForProcessClose(child)
-  if (code !== 0) {
-    throw new Error(`cloud runtime build failed with ${signal ?? `exit code ${code ?? 1}`}`)
-  }
-  log('cloud runtime rebuild completed')
 }
 
 function watchFile(filePath) {
@@ -382,11 +341,7 @@ function startWatching() {
     addWatchers(path.join(serverDir, relativePath))
   }
 
-  addWatchers(cloudSourceDir)
-
-  log(
-    `watching server and cloud runtime files (debounce ${debounceMs}ms, min interval ${minReloadIntervalMs}ms)`,
-  )
+  log(`watching server files (debounce ${debounceMs}ms, min interval ${minReloadIntervalMs}ms)`)
 }
 
 async function shutdown(signal) {

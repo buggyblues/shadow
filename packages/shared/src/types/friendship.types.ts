@@ -9,10 +9,13 @@ export interface Friendship {
   updatedAt: string
 }
 
-export type FriendSource = 'friend' | 'owned_agent' | 'rented_agent'
+export type FriendSource = 'friend' | 'owned_bot' | 'rented_bot'
 
 export interface FriendEntry {
   friendshipId: string
+  botId?: string
+  botStatus?: 'available' | 'listed' | 'rented_out'
+  rentalExpiresAt?: string | null
   /** Where this friend entry comes from */
   source: FriendSource
   user: {

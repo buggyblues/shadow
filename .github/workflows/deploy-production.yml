@@ -76,11 +76,7 @@ jobs:
             shadow-server
             shadow-web
             shadow-admin
-            openclaw-runner
-            claude-runner
-            codex-runner
-            opencode-runner
-            hermes-runner
+            sandbox-runner
           )
 
           for attempt in $(seq 1 80); do

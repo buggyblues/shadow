@@ -19,15 +19,13 @@ describe('splitHermesToolCalls', () => {
   })
 
   it('keeps unescaped shell quotes inside terminal commands', () => {
-    const result = splitHermesToolCalls(
-      'terminal: "BIND="--task-message-id ec623c20-b63f" shadowob inbox update"',
-    )
+    const result = splitHermesToolCalls('terminal: "BIND="--dry-run" npm run build"')
 
     expect(result.content).toBe('')
     expect(result.toolCalls).toHaveLength(1)
     expect(result.toolCalls[0]).toMatchObject({
       name: 'terminal',
-      value: 'BIND="--task-message-id ec623c20-b63f" shadowob inbox update',
+      value: 'BIND="--dry-run" npm run build',
     })
   })
 

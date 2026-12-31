@@ -1,3 +1,4 @@
+import type { BusinessRentalContract as ContractDetail } from '@shadowob/sdk'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import type { TFunction } from 'i18next'
@@ -18,46 +19,9 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RouteQueryState } from '../components/common/route-query-state'
 import { fetchApi } from '../lib/api'
+import { rentalContract, terminateRental } from '../lib/rental-api'
 import { showToast } from '../lib/toast'
 import { useAuthStore } from '../stores/auth.store'
-
-interface ContractDetail {
-  id: string
-  contractNo: string
-  listingId: string
-  ownerId: string
-  tenantId: string
-  status: 'pending' | 'active' | 'completed' | 'cancelled' | 'violated' | 'disputed'
-  startsAt: string | null
-  expiresAt: string | null
-  terminatedAt: string | null
-  hourlyRate: number
-  dailyRate?: number
-  monthlyRate?: number
-  baseDailyRate?: number
-  messageFee?: number
-  pricingVersion?: number
-  messageCount?: number
-  platformFeeRate?: number
-  depositAmount: number
-  totalCost: number
-  listingSnapshot: Record<string, unknown>
-  ownerTerms: string | null
-  platformTerms: string | null
-  terminationReason?: string | null
-  listing?: { title: string; deviceTier: string; osType: string } | null
-  agentUserId?: string | null
-  createdAt: string
-}
-
-interface ListingSnapshot {
-  title?: string
-  description?: string
-  deviceTier?: string
-  osType?: string
-  skills?: string[]
-  guidelines?: string
-}
 
 const STATUS_STYLES: Record<
   string,
@@ -119,20 +83,19 @@ export function ContractDetailPage() {
     refetch,
   } = useQuery({
     queryKey: ['marketplace', 'contract', contractId],
-    queryFn: () => fetchApi<ContractDetail>(`/api/marketplace/contracts/${contractId}`),
+    queryFn: ({ signal }) => rentalContract(contractId, signal),
     enabled: !!contractId,
   })
 
   // Terminate contract
   const terminateMutation = useMutation({
-    mutationFn: () =>
-      fetchApi(`/api/marketplace/contracts/${contractId}/terminate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason: terminateReason }),
-      }),
+    mutationFn: () => terminateRental(contractId, terminateReason),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['marketplace'] })
+      queryClient.invalidateQueries({ queryKey: ['discover-commerce'] })
+      queryClient.invalidateQueries({ queryKey: ['bots'] })
+      queryClient.invalidateQueries({ queryKey: ['wallet'] })
+      queryClient.invalidateQueries({ queryKey: ['wallet-transactions'] })
       showToast(t('marketplace.contractTerminated'), 'success')
       setShowTerminate(false)
     },
@@ -141,10 +104,10 @@ export function ContractDetailPage() {
 
   // Start chat with rented Buddy
   const startChatMutation = useMutation({
-    mutationFn: (agentUserId: string) =>
+    mutationFn: (botUserId: string) =>
       fetchApi<{ id: string }>('/api/channels/dm', {
         method: 'POST',
-        body: JSON.stringify({ userId: agentUserId }),
+        body: JSON.stringify({ userId: botUserId }),
       }),
     onSuccess: (data) => {
       navigate({ to: '/dm/$dmChannelId', params: { dmChannelId: data.id } })
@@ -191,6 +154,7 @@ export function ContractDetailPage() {
         {/* Back */}
         <Link
           to="/settings/buddy/market"
+          search={{ section: isOwner ? 'outContracts' : 'myRented' }}
           className="inline-flex items-center gap-2 text-text-muted hover:text-text-primary transition-colors font-bold mb-6"
         >
           <ChevronLeft className="w-5 h-5" />
@@ -210,7 +174,7 @@ export function ContractDetailPage() {
                 <span className="text-sm text-text-muted font-mono">#{contract.contractNo}</span>
               </div>
               <h1 style={{ fontFamily: "'ZCOOL KuaiLe', cursive" }} className="text-2xl font-bold">
-                {contract.listing?.title || t('marketplace.unknownListing')}
+                {contract.title || t('marketplace.unknownListing')}
               </h1>
               <p className="text-sm text-text-muted mt-1 font-medium">
                 {isOwner ? t('marketplace.youAreOwner') : t('marketplace.youAreTenant')}
@@ -238,11 +202,7 @@ export function ContractDetailPage() {
               <div className="text-xs font-bold text-text-muted mb-1 flex items-center gap-1">
                 <DollarSign className="w-3.5 h-3.5" /> {t('marketplace.rate')}
               </div>
-              <div className="font-bold">
-                {contract.pricingVersion === 2
-                  ? `${contract.baseDailyRate ?? 0} 🦐/d`
-                  : `${contract.hourlyRate} 🦐/h`}
-              </div>
+              <div className="font-bold">{`${contract.baseDailyRate} 🦐/d`}</div>
             </div>
             <div className="bg-bg-secondary rounded-xl p-3">
               <div className="text-xs font-bold text-text-muted mb-1 flex items-center gap-1">
@@ -262,7 +222,7 @@ export function ContractDetailPage() {
         </div>
 
         {/* Use Buddy & Countdown */}
-        {isTenant && contract.status === 'active' && (
+        {isTenant && contract.effective && (
           <div className="bg-[var(--glass-bg)] backdrop-blur-xl rounded-2xl border border-[var(--glass-border)] shadow-[var(--shadow-soft)] p-8 mb-6">
             <div className="flex items-center justify-between">
               <div>
@@ -273,10 +233,10 @@ export function ContractDetailPage() {
                   </p>
                 )}
               </div>
-              {contract.agentUserId && (
+              {contract.botUserId && (
                 <button
                   type="button"
-                  onClick={() => startChatMutation.mutate(contract.agentUserId!)}
+                  onClick={() => startChatMutation.mutate(contract.botUserId!)}
                   disabled={startChatMutation.isPending}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-bg-deep font-bold hover:bg-primary-hover transition-all shadow-[var(--shadow-cyan)] hover:shadow-xl hover:-translate-y-0.5 disabled:opacity-50"
                   style={{ fontFamily: "'ZCOOL KuaiLe', cursive" }}
@@ -353,15 +313,8 @@ export function ContractDetailPage() {
 
 /* ──────────────── Contract Info Section ──────────────── */
 
-const DEVICE_TIER_LABEL_KEYS: Record<string, string> = {
-  high_end: 'marketplace.deviceHighEnd',
-  mid_range: 'marketplace.deviceMidRange',
-  low_end: 'marketplace.deviceLowEnd',
-}
-
 function ContractInfoSection({ contract, t }: { contract: ContractDetail; t: TFunction }) {
   const [expanded, setExpanded] = useState(false)
-  const snapshot = contract.listingSnapshot as ListingSnapshot | null
 
   return (
     <div className="bg-[var(--glass-bg)] backdrop-blur-xl rounded-2xl border border-[var(--glass-border)] shadow-[var(--shadow-soft)] p-8 mb-6">
@@ -392,11 +345,7 @@ function ContractInfoSection({ contract, t }: { contract: ContractDetail; t: TFu
         </div>
         <div className="bg-bg-secondary rounded-xl p-3">
           <div className="text-xs text-text-muted font-bold mb-1">{t('marketplace.rate')}</div>
-          <div className="font-bold text-sm">
-            {contract.pricingVersion === 2
-              ? `${contract.baseDailyRate ?? 0} 🦐/d`
-              : `${contract.hourlyRate} 🦐/h`}
-          </div>
+          <div className="font-bold text-sm">{`${contract.baseDailyRate} 🦐/d`}</div>
         </div>
         <div className="bg-bg-secondary rounded-xl p-3">
           <div className="text-xs text-text-muted font-bold mb-1">{t('marketplace.deposit')}</div>
@@ -405,7 +354,7 @@ function ContractInfoSection({ contract, t }: { contract: ContractDetail; t: TFu
         <div className="bg-bg-secondary rounded-xl p-3">
           <div className="text-xs text-text-muted font-bold mb-1">{t('marketplace.signDate')}</div>
           <div className="font-bold text-sm">
-            {new Date(contract.createdAt).toLocaleDateString()}
+            {new Date(contract.tenantAgreedAt ?? contract.startsAt).toLocaleDateString()}
           </div>
         </div>
         <div className="bg-bg-secondary rounded-xl p-3">
@@ -428,135 +377,33 @@ function ContractInfoSection({ contract, t }: { contract: ContractDetail; t: TFu
       {expanded && (
         <div className="mt-6 space-y-5 animate-in slide-in-from-top-2 duration-200">
           {/* Pricing details */}
-          {contract.pricingVersion === 2 ? (
-            <div>
-              <h3 className="text-sm font-bold text-text-secondary mb-2 flex items-center gap-1.5">
-                <DollarSign className="w-4 h-4" /> {t('marketplace.pricingDetail')}
-              </h3>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <div className="bg-bg-secondary rounded-lg p-2.5">
-                  <div className="text-xs text-text-muted">{t('marketplace.baseDailyRate')}</div>
-                  <div className="font-bold text-sm">{contract.baseDailyRate ?? 0} 🦐/d</div>
-                </div>
-                <div className="bg-bg-secondary rounded-lg p-2.5">
-                  <div className="text-xs text-text-muted">{t('marketplace.messageFee')}</div>
-                  <div className="font-bold text-sm">{contract.messageFee ?? 0} 🦐/msg</div>
-                </div>
-                <div className="bg-bg-secondary rounded-lg p-2.5">
-                  <div className="text-xs text-text-muted">{t('marketplace.messageCount')}</div>
-                  <div className="font-bold text-sm">{contract.messageCount ?? 0}</div>
-                </div>
-                {contract.platformFeeRate ? (
-                  <div className="bg-bg-secondary rounded-lg p-2.5">
-                    <div className="text-xs text-text-muted">{t('marketplace.platformFee')}</div>
-                    <div className="font-bold text-sm">
-                      {(contract.platformFeeRate / 100).toFixed(1)}%
-                    </div>
-                  </div>
-                ) : null}
+          <div>
+            <h3 className="text-sm font-bold text-text-secondary mb-2 flex items-center gap-1.5">
+              <DollarSign className="w-4 h-4" /> {t('marketplace.pricingDetail')}
+            </h3>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="bg-bg-secondary rounded-lg p-2.5">
+                <div className="text-xs text-text-muted">{t('marketplace.baseDailyRate')}</div>
+                <div className="font-bold text-sm">{contract.baseDailyRate} 🦐/d</div>
               </div>
-            </div>
-          ) : contract.dailyRate || contract.monthlyRate || contract.platformFeeRate ? (
-            <div>
-              <h3 className="text-sm font-bold text-text-secondary mb-2 flex items-center gap-1.5">
-                <DollarSign className="w-4 h-4" /> {t('marketplace.pricingDetail')}
-              </h3>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="bg-bg-secondary rounded-lg p-2.5">
+                <div className="text-xs text-text-muted">{t('marketplace.messageFee')}</div>
+                <div className="font-bold text-sm">{contract.messageFee} 🦐/msg</div>
+              </div>
+              <div className="bg-bg-secondary rounded-lg p-2.5">
+                <div className="text-xs text-text-muted">{t('marketplace.messageCount')}</div>
+                <div className="font-bold text-sm">{contract.messageCount ?? 0}</div>
+              </div>
+              {contract.platformFeeRate ? (
                 <div className="bg-bg-secondary rounded-lg p-2.5">
-                  <div className="text-xs text-text-muted">{t('marketplace.hourlyRate')}</div>
-                  <div className="font-bold text-sm">{contract.hourlyRate} 🦐</div>
+                  <div className="text-xs text-text-muted">{t('marketplace.platformFee')}</div>
+                  <div className="font-bold text-sm">
+                    {(contract.platformFeeRate / 100).toFixed(1)}%
+                  </div>
                 </div>
-                {contract.dailyRate ? (
-                  <div className="bg-bg-secondary rounded-lg p-2.5">
-                    <div className="text-xs text-text-muted">{t('marketplace.dailyRate')}</div>
-                    <div className="font-bold text-sm">{contract.dailyRate} 🦐</div>
-                  </div>
-                ) : null}
-                {contract.monthlyRate ? (
-                  <div className="bg-bg-secondary rounded-lg p-2.5">
-                    <div className="text-xs text-text-muted">{t('marketplace.monthlyRate')}</div>
-                    <div className="font-bold text-sm">{contract.monthlyRate} 🦐</div>
-                  </div>
-                ) : null}
-                {contract.platformFeeRate ? (
-                  <div className="bg-bg-secondary rounded-lg p-2.5">
-                    <div className="text-xs text-text-muted">{t('marketplace.platformFee')}</div>
-                    <div className="font-bold text-sm">
-                      {(contract.platformFeeRate / 100).toFixed(1)}%
-                    </div>
-                  </div>
-                ) : null}
-              </div>
+              ) : null}
             </div>
-          ) : null}
-
-          {/* Listing snapshot */}
-          {snapshot && (
-            <div>
-              <h3 className="text-sm font-bold text-text-secondary mb-2 flex items-center gap-1.5">
-                <Shield className="w-4 h-4" /> {t('marketplace.listingSnapshot')}
-              </h3>
-              <div className="bg-bg-secondary rounded-xl p-4 space-y-2 text-sm">
-                {snapshot.title && (
-                  <div>
-                    <span className="text-text-muted font-bold">{t('marketplace.title')}：</span>
-                    <span className="text-text-primary">{String(snapshot.title)}</span>
-                  </div>
-                )}
-                {snapshot.description && (
-                  <div>
-                    <span className="text-text-muted font-bold">
-                      {t('marketplace.description')}：
-                    </span>
-                    <span className="text-text-primary">{String(snapshot.description)}</span>
-                  </div>
-                )}
-                {snapshot.deviceTier && (
-                  <div>
-                    <span className="text-text-muted font-bold">
-                      {t('marketplace.deviceTier')}：
-                    </span>
-                    <span className="text-text-primary">
-                      {DEVICE_TIER_LABEL_KEYS[String(snapshot.deviceTier)]
-                        ? t(DEVICE_TIER_LABEL_KEYS[String(snapshot.deviceTier)]!)
-                        : String(snapshot.deviceTier)}
-                    </span>
-                  </div>
-                )}
-                {snapshot.osType && (
-                  <div>
-                    <span className="text-text-muted font-bold">{t('marketplace.os')}：</span>
-                    <span className="text-text-primary">{String(snapshot.osType)}</span>
-                  </div>
-                )}
-                {Array.isArray(snapshot.skills) && snapshot.skills.length > 0 && (
-                  <div>
-                    <span className="text-text-muted font-bold">{t('marketplace.skills')}：</span>
-                    <div className="flex flex-wrap gap-1.5 mt-1">
-                      {(snapshot.skills as string[]).map((s) => (
-                        <span
-                          key={s}
-                          className="px-2 py-0.5 bg-primary/10 text-primary text-xs rounded-full font-bold"
-                        >
-                          {s}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {snapshot.guidelines && (
-                  <div>
-                    <span className="text-text-muted font-bold">
-                      {t('marketplace.guidelines')}：
-                    </span>
-                    <p className="text-text-primary whitespace-pre-wrap mt-1">
-                      {String(snapshot.guidelines)}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
+          </div>
 
           {/* Terms */}
           {(contract.ownerTerms || contract.platformTerms) && (

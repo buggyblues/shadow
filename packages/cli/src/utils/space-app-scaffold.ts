@@ -1,6 +1,6 @@
 import { mkdir, stat, writeFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
 import { dirname, relative, resolve } from 'node:path'
+import cliPackage from '../../package.json' with { type: 'json' }
 
 export interface GenerateSpaceAppScaffoldOptions {
   appKey: string
@@ -27,16 +27,6 @@ interface ScaffoldContext {
 }
 
 const APP_KEY_PATTERN = /^[a-z][a-z0-9-]{1,62}[a-z0-9]$/
-const require = createRequire(import.meta.url)
-
-function shadowSdkPackageSpec() {
-  try {
-    const pkg = require('../../package.json') as { version?: string }
-    return pkg.version ? `^${pkg.version}` : 'latest'
-  } catch {
-    return 'latest'
-  }
-}
 
 function titleCaseAppKey(appKey: string) {
   return appKey
@@ -130,7 +120,7 @@ function packageJson(context: ScaffoldContext) {
       },
       dependencies: {
         '@hono/node-server': '^1.19.11',
-        '@shadowob/sdk': shadowSdkPackageSpec(),
+        '@shadowob/sdk': `^${cliPackage.version}`,
         dotenv: '^17.4.2',
         hono: '^4.12.25',
       },
@@ -305,10 +295,7 @@ function serverModule(context: ScaffoldContext) {
 import { pathToFileURL } from 'node:url'
 import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
-import {
-  fetchShadowSpaceAppLaunchInboxes,
-  type ShadowSpaceAppCommandName,
-} from '@shadowob/sdk'
+import type { ShadowSpaceAppCommandName } from '@shadowob/sdk'
 import { createShadowSpaceAppSessionManager } from '@shadowob/sdk/space-app/node'
 import { commands } from './commands.js'
 import { readState } from './data.js'
@@ -370,24 +357,6 @@ app.get('/api/shadow/events', async (c) => {
     lastEventId: c.req.header('last-event-id'),
   })
   return response ?? c.json({ ok: false, error: 'session_required' }, 401)
-})
-
-app.get('/api/inboxes', async (c) => {
-  const session = await appSessions.authorizedSession({
-    cookieHeader: c.req.header('cookie'),
-    requireCsrf: false,
-  })
-  if (!session) return c.json({ ok: false, error: 'session_required' }, 401)
-  try {
-    return c.json(
-      await fetchShadowSpaceAppLaunchInboxes({
-        launchToken: session.launchToken,
-        shadowApiBaseUrl: shadowApiBaseUrl(),
-      }),
-    )
-  } catch (error) {
-    return c.json({ ok: false, error: error instanceof Error ? error.message : 'inbox_lookup_failed' }, 502)
-  }
 })
 
 app.post('/api/commands/:commandName', async (c) => {
@@ -514,14 +483,14 @@ pnpm build
 pnpm start
 \`\`\`
 
-For Cloud runtime publish tasks, keep the service running without blocking the task shell:
+To check a local background process, run the following in place of pnpm start.
 
 \`\`\`bash
 PORT=${context.port} pnpm start:background
 curl -fsS http://127.0.0.1:${context.port}/health
 \`\`\`
 
-Before publishing, replace the scaffold description, add real commands, declare state paths, and choose a backup policy.
+Before publishing, replace the scaffold description, add real commands, and provide a stable public HTTPS URL for the app.
 `
 }
 

@@ -28,8 +28,8 @@ shadowob channels send <channel-id> --content "Hello from CLI"
 
 - `auth` — login/logout/profile management
 - `servers` / `channels` / `threads` / `dms` — communication features
-- `friends` / `invites` / `notifications` — social features
-- `buddies` — AI buddy management
+- `friends` / `invites` — social features
+- `bots` — AI bot management
 - `workspace` / `app` / `shop` / `commerce` — platform workflows
 - `media` — file upload and download
 - `search` — search messages
@@ -37,7 +37,6 @@ shadowob channels send <channel-id> --content "Hello from CLI"
 - `api-tokens` — personal access token management (create, list, delete)
 - `discover` — explore trending Spaces, channels, shops, and public resources
 - `profile-comments` — read and write profile comments
-- `cloud` — Cloud API helpers plus pass-through to `shadowob-cloud`
 - `config` / `ping` / `status` — diagnostics and health checks
 - `listen` — realtime event stream
 
@@ -48,7 +47,6 @@ Most commands support `--json` for machine-readable output:
 ```bash
 shadowob ping --json
 shadowob status --json
-shadowob notifications list --json
 ```
 
 ## Configuration file
@@ -83,7 +81,7 @@ shadowob commerce products context <product-id> --json
 
 # Preview and purchase an offer
 shadowob commerce offers preview <offer-id> --json
-shadowob commerce offers purchase <offer-id> --idempotency-key <unique-operation-id> --json
+shadowob commerce offers purchase <offer-id> --expected-amount <confirmed-total> --idempotency-key <unique-operation-id> --json
 
 # Inspect wallet purchases and delivery state
 shadowob commerce entitlements list --json
@@ -104,10 +102,14 @@ Shop commands cover seller-side shelves, offers, deliverables, assets, and scope
 ```bash
 shadowob shop me get --json
 shadowob commerce products context <product-id> --json
-shadowob shop products list-by-shop <shop-id> --status active --limit 20 --json
+shadowob shop products list <shop-id> --status active --limit 20 --json
+shadowob shop products get <product-id> --json
+shadowob shop orders list --json
+shadowob shop orders list --shop-id <shop-id> --json
+shadowob shop orders get <order-id> --json
 shadowob shop offers list <shop-id> --json
-shadowob shop offers deliverables create <shop-id> <offer-id> --data '{"kind":"paid_file","resourceId":"file-id"}' --json
-shadowob shop assets create <shop-id> --data '{"assetType":"badge","name":"Founder Badge","status":"active"}' --json
+shadowob shop offers deliverables create <shop-id> <offer-id> --kind paid_file --resource-id <file-id> --json
+shadowob shop assets create <shop-id> --asset-type badge --name 'Founder Badge' --json
 shadowob shop entitlements list <shop-id> --json
 ```
 
@@ -151,9 +153,9 @@ shadowob space-app list --server <server-id-or-slug> --json
 # Review a manifest before install
 shadowob space-app preview --server <server-id-or-slug> --manifest-url https://app.example.com/.well-known/space-app.json --json
 
-# Install and grant Buddy access
+# Install and grant Bot access
 shadowob space-app install --server <server-id-or-slug> --manifest-url https://app.example.com/.well-known/space-app.json --json
-shadowob space-app grant demo-desk --server <server-id-or-slug> --buddy <buddy-id> --permissions demo.tickets:write --json
+shadowob space-app grant demo-desk --server <server-id-or-slug> --bot <bot-id> --permissions demo.tickets:write --json
 
 # Uninstall an App
 shadowob space-app uninstall demo-desk --server <server-id-or-slug>
@@ -164,7 +166,7 @@ shadowob space-app skills demo-desk --server <server-id-or-slug>
 shadowob space-app call demo-desk tickets.create --server <server-id-or-slug> --json-input '{"title":"Example"}' --json
 ```
 
-Space App command calls bind Shadow OAuth identity and Buddy grants through the CLI. Do not call Space App command routes with curl from a Buddy.
+Space App command calls bind Shadow OAuth identity and Bot grants through the CLI. Do not call Space App command routes with curl from a Bot.
 
 ## API Token Commands
 

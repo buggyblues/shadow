@@ -1,0 +1,4 @@
+Gtk/DecorationLayout "close,minimize,maximize:"
+Gtk/FontName "Inter 11"
+Net/IconThemeName "Ninoid"
+Gtk/EnableAnimations 0

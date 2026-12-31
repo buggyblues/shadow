@@ -158,9 +158,9 @@ describe('CLI Functional Tests', () => {
     })
   })
 
-  describe('buddies commands', () => {
-    it('should show buddies help', async () => {
-      const { stdout } = await execa('node', [CLI_PATH, 'buddies', '--help'])
+  describe('bots commands', () => {
+    it('should show bots help', async () => {
+      const { stdout } = await execa('node', [CLI_PATH, 'bots', '--help'])
       expect(stdout).toContain('list')
       expect(stdout).toContain('get')
       expect(stdout).toContain('create')
@@ -181,7 +181,7 @@ describe('CLI Functional Tests', () => {
       expect(stdout).toContain('create')
       expect(stdout).toContain('messages')
       expect(stdout).toContain('send')
-      expect(stdout).toContain('mark-read')
+      expect(stdout).not.toContain('mark-read')
     })
   })
 
@@ -236,8 +236,9 @@ describe('CLI Functional Tests', () => {
       expect(stdout).toContain('list')
       expect(stdout).toContain('get')
       expect(stdout).toContain('purchase')
-      expect(stdout).toContain('list-by-shop')
-      expect(stdout).toContain('create-by-shop')
+      expect(stdout).toContain('create')
+      expect(stdout).toContain('update')
+      expect(stdout).not.toContain('-by-shop')
     })
 
     it('should show shop offers help', async () => {
@@ -268,22 +269,6 @@ describe('CLI Functional Tests', () => {
     it('should show shop wallet help', async () => {
       const { stdout } = await execa('node', [CLI_PATH, 'shop', 'wallet', '--help'])
       expect(stdout).toContain('balance')
-    })
-  })
-
-  describe('notifications commands', () => {
-    it('should show notifications help', async () => {
-      const { stdout } = await execa('node', [CLI_PATH, 'notifications', '--help'])
-      expect(stdout).toContain('list')
-      expect(stdout).toContain('mark-read')
-      expect(stdout).toContain('mark-all-read')
-    })
-
-    it('should show notifications preferences help', async () => {
-      const { stdout } = await execa('node', [CLI_PATH, 'notifications', 'preferences', '--help'])
-      expect(stdout).toContain('Notification preferences')
-      expect(stdout).toContain('get')
-      expect(stdout).toContain('update')
     })
   })
 

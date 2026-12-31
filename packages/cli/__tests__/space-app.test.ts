@@ -2,11 +2,12 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import cliPackage from '../package.json'
 
 const mocks = vi.hoisted(() => {
   const client = {
     createSpaceAppLaunch: vi.fn(),
-    grantSpaceAppToBuddy: vi.fn(),
+    grantSpaceAppToBot: vi.fn(),
     installSpaceApp: vi.fn(),
     spaceAppEventStreamUrl: vi.fn((path: string) => `https://shadowob.com${path}`),
     updateSpaceAppAccessPolicy: vi.fn(),
@@ -21,7 +22,6 @@ const mocks = vi.hoisted(() => {
 })
 
 vi.mock('../src/utils/client.js', () => ({
-  DEFAULT_SERVER_URL: 'https://shadowob.com',
   getClient: mocks.getClient,
   resolveServerFlag: (value?: string) => {
     if (!value) throw new Error('Missing server')
@@ -35,7 +35,6 @@ vi.mock('../src/utils/output.js', () => ({
   outputSuccess: mocks.outputSuccess,
 }))
 
-import { BUDDY_INBOX_DELIVERY_PERMISSION } from '@shadowob/sdk'
 import { createSpaceAppCommand } from '../src/commands/space-app.js'
 
 async function runSpaceAppCommand(args: string[]) {
@@ -54,25 +53,25 @@ describe('Space App command', () => {
     vi.restoreAllMocks()
   })
 
-  it('passes the Inbox delivery platform permission through Buddy grants', async () => {
+  it('passes multiple app permissions through Bot grants', async () => {
     const result = { id: 'grant-1' }
-    mocks.client.grantSpaceAppToBuddy.mockResolvedValue(result)
+    mocks.client.grantSpaceAppToBot.mockResolvedValue(result)
 
     await runSpaceAppCommand([
       'grant',
       'demo-desk',
       '--server',
-      'shadow-plays',
-      '--buddy',
+      'team-space',
+      '--bot',
       'agent-1',
       '--permissions',
-      `${BUDDY_INBOX_DELIVERY_PERMISSION},demo.tickets:read`,
+      'demo.tickets:write,demo.tickets:read',
       '--json',
     ])
 
-    expect(mocks.client.grantSpaceAppToBuddy).toHaveBeenCalledWith('shadow-plays', 'demo-desk', {
-      buddyAgentId: 'agent-1',
-      permissions: [BUDDY_INBOX_DELIVERY_PERMISSION, 'demo.tickets:read'],
+    expect(mocks.client.grantSpaceAppToBot).toHaveBeenCalledWith('team-space', 'demo-desk', {
+      botId: 'agent-1',
+      permissions: ['demo.tickets:write', 'demo.tickets:read'],
       approvalMode: 'none',
     })
     expect(mocks.output).toHaveBeenCalledWith(result, { json: true })
@@ -172,7 +171,7 @@ describe('Space App command', () => {
       expect(server).toContain("import { commands } from './commands.js'")
       expect(server).toContain("app.get('/health',")
       expect(server).toContain("app.get('/healthz',")
-      expect(server).toContain("app.get('/api/inboxes'")
+      expect(server).not.toContain("app.get('/api/inboxes'")
       expect(server).toContain("app.post('/api/commands/:commandName'")
       expect(server).toContain('createShadowSpaceAppSessionManager')
       expect(server).toContain("app.post('/api/shadow/session'")
@@ -184,6 +183,7 @@ describe('Space App command', () => {
       expect(readme).toContain('pnpm dev')
       expect(readme).toContain('pnpm start:background')
       expect(readme).toContain('independent project')
+      expect(packageJson.dependencies['@shadowob/sdk']).toBe(`^${cliPackage.version}`)
       expect(packageJson.scripts['start:background']).toContain('nohup node dist/server.js')
       expect(JSON.stringify(packageJson)).not.toContain('"tsx"')
       expect(readme).toContain('## Structure')
@@ -228,7 +228,7 @@ describe('Space App command', () => {
     const launch = { launchUrl: '/launch', eventStreamPath: '/events' }
     mocks.client.installSpaceApp.mockResolvedValue(installation)
     mocks.client.updateSpaceAppAccessPolicy.mockResolvedValue(defaults)
-    mocks.client.grantSpaceAppToBuddy.mockResolvedValue(grant)
+    mocks.client.grantSpaceAppToBot.mockResolvedValue(grant)
     mocks.client.createSpaceAppLaunch.mockResolvedValue(launch)
 
     try {
@@ -263,22 +263,22 @@ describe('Space App command', () => {
       await runSpaceAppCommand([
         'publish',
         '--server',
-        'shadow-plays',
+        'team-space',
         '--manifest-file',
         manifestPath,
         '--base-url',
         'https://neutral-app.shadowob.com/',
         '--permissions',
         'neutral.status:read',
-        '--buddy',
+        '--bot',
         'agent-1',
         '--grant-permissions',
-        `${BUDDY_INBOX_DELIVERY_PERMISSION}`,
+        'neutral.status:read',
         '--launch',
         '--json',
       ])
 
-      expect(mocks.client.installSpaceApp).toHaveBeenCalledWith('shadow-plays', {
+      expect(mocks.client.installSpaceApp).toHaveBeenCalledWith('team-space', {
         manifest: expect.objectContaining({
           appKey: 'neutral-app',
           iconUrl: 'https://neutral-app.shadowob.com/assets/icon.svg',
@@ -291,23 +291,19 @@ describe('Space App command', () => {
         manifestUrl: undefined,
       })
       expect(mocks.client.updateSpaceAppAccessPolicy).toHaveBeenCalledWith(
-        'shadow-plays',
+        'team-space',
         'neutral-app',
         {
           defaultPermissions: ['neutral.status:read'],
           defaultApprovalMode: 'none',
         },
       )
-      expect(mocks.client.grantSpaceAppToBuddy).toHaveBeenCalledWith(
-        'shadow-plays',
-        'neutral-app',
-        {
-          buddyAgentId: 'agent-1',
-          permissions: [BUDDY_INBOX_DELIVERY_PERMISSION],
-          approvalMode: 'none',
-        },
-      )
-      expect(mocks.client.createSpaceAppLaunch).toHaveBeenCalledWith('shadow-plays', 'neutral-app')
+      expect(mocks.client.grantSpaceAppToBot).toHaveBeenCalledWith('team-space', 'neutral-app', {
+        botId: 'agent-1',
+        permissions: ['neutral.status:read'],
+        approvalMode: 'none',
+      })
+      expect(mocks.client.createSpaceAppLaunch).toHaveBeenCalledWith('team-space', 'neutral-app')
       expect(mocks.output).toHaveBeenCalledWith(
         expect.objectContaining({
           ok: true,
@@ -366,7 +362,7 @@ describe('Space App command', () => {
         runSpaceAppCommand([
           'publish',
           '--server',
-          'shadow-plays',
+          'team-space',
           '--manifest-file',
           manifestPath,
           '--json',

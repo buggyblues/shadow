@@ -2,6 +2,7 @@
   "name": "@shadowob/website",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "rspress dev",
     "build": "rspress build",
@@ -12,14 +13,13 @@
   },
   "dependencies": {
     "@shadowob/ui": "workspace:*",
-    "@shadowob/views": "workspace:*",
     "canvas-confetti": "^1.9.4",
     "gsap": "^3.15.0",
     "lucide-react": "^0.577.0",
     "mermaid": "^11.14.0",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
-    "rspress": "^1.47.1"
+    "@rspress/core": "2.2.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.52.0",

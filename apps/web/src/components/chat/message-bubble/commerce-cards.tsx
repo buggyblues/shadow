@@ -5,6 +5,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { AlertCircle, CheckCircle2, FileText, Lock, Store, Ticket, Unlock } from 'lucide-react'
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { buyCard } from '../../../lib/shop-api'
 import { fetchApi } from '../../../lib/api'
 import { getApiErrorMessage } from '../../../lib/api-errors'
 import { PurchaseConfirmationModal } from '../../commerce/purchase-confirmation-modal'
@@ -210,16 +211,10 @@ function CommerceProductCardViewBase({
     setIsBuying(true)
     setError(null)
     try {
-      const result = await fetchApi<NonNullable<typeof purchaseResult>>(
-        `/api/messages/${messageId}/commerce-cards/${card.id}/purchase`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            skuId: card.skuId,
-            idempotencyKey: crypto.randomUUID(),
-          }),
-        },
-      )
+      const result = await buyCard<NonNullable<typeof purchaseResult>>(messageId, card.id, {
+        skuId: card.skuId ?? undefined,
+        expectedAmount: currentCheckoutPreview?.product.price ?? card.snapshot.price,
+      })
       setPurchaseResult(result)
       queryClient.invalidateQueries({ queryKey: ['entitlements'] })
       queryClient.invalidateQueries({ queryKey: ['paid-file', card.snapshot.resourceId] })

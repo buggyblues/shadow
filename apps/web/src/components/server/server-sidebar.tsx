@@ -13,6 +13,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  ServerAvatar,
   Switch,
   Tooltip,
   TooltipContent,
@@ -24,22 +25,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import {
   Check,
-  Cloud,
   Compass,
   Copy,
   Globe,
   Lock,
   LogOut,
   MessageCircle,
-  PawPrint,
   Plus,
-  RefreshCw,
   Search,
   Settings,
-  Terminal,
   Trash2,
   UserPlus,
-  Volume2,
 } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -48,33 +44,16 @@ import { useSocketEvent } from '../../hooks/use-socket'
 import { fetchApi } from '../../lib/api'
 import { copyToClipboard } from '../../lib/clipboard'
 import { clearLastChannelId, getLastChannelId, setLastChannelId } from '../../lib/last-channel'
-import { scheduleIdleAfterDelay } from '../../lib/schedule'
 import { showToast } from '../../lib/toast'
 import { UnifiedContactSidebar } from '../../pages/friends'
 import { useAuthStore } from '../../stores/auth.store'
 import { useChatStore } from '../../stores/chat.store'
 import { useUIStore } from '../../stores/ui.store'
-import {
-  CLOUD_RUNTIME_LABELS,
-  type CloudBuddyRuntimeId,
-  CreateAgentDialog,
-  getBuddyIntroPrompt,
-  RuntimeIcon,
-} from '../buddy-management/agent-dialogs'
-import { DesktopConnectorDownloadCard } from '../buddy-management/desktop-connector-download-card'
-import {
-  type Agent,
-  type ConnectorComputer,
-  type ConnectorRuntimeInfo,
-  connectorComputerDisplayName,
-  connectorRuntimeDisplayDetail,
-} from '../buddy-management/types'
 import { UserAvatar } from '../common/avatar'
 import { useConfirmStore } from '../common/confirm-dialog'
 import { ContextMenu } from '../common/context-menu'
 import { InvitePanel } from '../common/invite-panel'
 import { getPresenceAvatarStatusClass } from '../common/presence-avatar'
-import { ServerIcon } from './server-icon'
 import { ServerSettingsModal } from './server-settings-modal'
 import { UserAvatarMenu } from './user-avatar-menu'
 
@@ -116,25 +95,6 @@ interface ServerNavigationChannel {
   isArchived?: boolean
 }
 
-type ConnectorBootstrapResult = {
-  computer: ConnectorComputer
-  command: string
-}
-
-function availableRuntimes(computer: ConnectorComputer | null | undefined) {
-  return (computer?.runtimes ?? []).filter((runtime) => runtime.status === 'available')
-}
-
-function runtimeSortKey(runtime: ConnectorRuntimeInfo) {
-  const priority: Record<string, number> = {
-    openclaw: 0,
-    hermes: 1,
-    'claude-code': 2,
-    opencode: 3,
-  }
-  return priority[runtime.id] ?? 50
-}
-
 function pickServerNavigationChannel(
   channels: ServerNavigationChannel[],
   preferredChannelId?: string | null,
@@ -157,16 +117,12 @@ const ServerItem = memo(function ServerItem({
   server,
   member,
   isActive,
-  unreadCount,
-  isMuted,
   onSelect,
   onContextMenu,
 }: {
   server: ServerEntry['server']
   member: ServerEntry['member']
   isActive: boolean
-  unreadCount: number
-  isMuted: boolean
   onSelect: (id: string, slug?: string | null) => void
   onContextMenu: (e: React.MouseEvent, serverEntry: ServerEntry) => void
 }) {
@@ -186,23 +142,14 @@ const ServerItem = memo(function ServerItem({
             onClick={() => onSelect(server.id, server.slug)}
             onContextMenu={handleContextMenu}
             className={cn(
-              'flex h-[56px] w-[56px] items-center justify-center overflow-visible rounded-3xl transition-all duration-300 bouncy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70',
-              isActive ? 'opacity-100' : 'opacity-80 hover:opacity-100',
+              'w-[56px] h-[56px] transition-all duration-300 flex items-center justify-center overflow-visible bouncy',
+              isActive
+                ? // Server item should be rounded rect to distinguish from user avatar, with stronger highlight when active
+                  'rounded-3xl ring-[3px] ring-primary ring-offset-2 ring-offset-bg-deep shadow-[0_0_24px_rgba(0,243,255,0.4)]'
+                : 'rounded-3xl ring-0 hover:ring-[3px] hover:ring-primary/50 hover:shadow-[0_0_16px_rgba(0,243,255,0.15)] opacity-80 hover:opacity-100',
             )}
           >
-            <ServerIcon
-              iconUrl={server.iconUrl}
-              name={server.name}
-              active={isActive}
-              isPublic={server.isPublic}
-              unreadCount={unreadCount}
-              isMuted={isMuted}
-              className={
-                isActive
-                  ? undefined
-                  : 'group-hover/item:ring-[3px] group-hover/item:ring-primary/50 group-hover/item:shadow-[0_0_16px_rgba(0,243,255,0.15)]'
-              }
-            />
+            <ServerAvatar iconUrl={server.iconUrl} name={server.name} />{' '}
           </button>
         </TooltipTrigger>
         <TooltipPortal>
@@ -214,6 +161,11 @@ const ServerItem = memo(function ServerItem({
           </TooltipContent>
         </TooltipPortal>
       </Tooltip>
+      {server.isPublic === false && (
+        <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-bg-deep/80 backdrop-blur flex items-center justify-center shadow-sm">
+          <Lock size={10} className="text-text-muted" />
+        </span>
+      )}
     </div>
   )
 })
@@ -221,12 +173,10 @@ const ServerItem = memo(function ServerItem({
 const DirectMessageItem = memo(function DirectMessageItem({
   channel,
   isActive,
-  unreadCount,
   onSelect,
 }: {
   channel: DirectChannelEntry
   isActive: boolean
-  unreadCount: number
   onSelect: (id: string) => void
 }) {
   const peer = channel.otherUser
@@ -272,53 +222,9 @@ const DirectMessageItem = memo(function DirectMessageItem({
           getPresenceAvatarStatusClass(status),
         )}
       />
-      {unreadCount > 0 && (
-        <span className="absolute -top-0.5 -right-0.5 min-w-[12px] h-3 rounded-full border-2 border-[#12121a] bg-danger shadow-[0_0_8px_rgba(239,68,68,0.45)] z-20" />
-      )}
     </div>
   )
 })
-
-interface NotificationPreference {
-  strategy: 'all' | 'mention_only' | 'none'
-  mutedServerIds: string[]
-  mutedChannelIds: string[]
-}
-
-interface ScopedUnread {
-  channelUnread: Record<string, number>
-  serverUnread: Record<string, number>
-}
-
-type QuickBuddyStep = 'basic' | 'advanced'
-type CreateBuddyTarget = 'local' | 'cloud'
-
-const CLOUD_BUDDY_RUNTIME_OPTIONS: Array<{
-  id: CloudBuddyRuntimeId
-  label: string
-  descriptionKey: string
-}> = [
-  {
-    id: 'openclaw',
-    label: CLOUD_RUNTIME_LABELS.openclaw,
-    descriptionKey: 'agentMgmt.cloudRuntimeOpenClawDesc',
-  },
-  {
-    id: 'hermes',
-    label: CLOUD_RUNTIME_LABELS.hermes,
-    descriptionKey: 'agentMgmt.cloudRuntimeHermesDesc',
-  },
-  {
-    id: 'claude-code',
-    label: CLOUD_RUNTIME_LABELS['claude-code'],
-    descriptionKey: 'agentMgmt.cloudRuntimeClaudeCodeDesc',
-  },
-  {
-    id: 'opencode',
-    label: CLOUD_RUNTIME_LABELS.opencode,
-    descriptionKey: 'agentMgmt.cloudRuntimeOpenCodeDesc',
-  },
-]
 
 export function ServerSidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
   const { t } = useTranslation()
@@ -332,18 +238,6 @@ export function ServerSidebar({ onNavigate }: { onNavigate?: () => void } = {}) 
   const [showJoin, setShowJoin] = useState(false)
   const [showAddMenu, setShowAddMenu] = useState(false)
   const [showDmPicker, setShowDmPicker] = useState(false)
-  const [showCreateBuddy, setShowCreateBuddy] = useState(false)
-  const [quickBuddyStep, setQuickBuddyStep] = useState<QuickBuddyStep>('basic')
-  const [createBuddyTarget, setCreateBuddyTarget] = useState<CreateBuddyTarget>('local')
-  const [selectedCloudRuntimeId, setSelectedCloudRuntimeId] =
-    useState<CloudBuddyRuntimeId>('openclaw')
-  const [selectedConnectorComputerId, setSelectedConnectorComputerId] = useState<string | null>(
-    null,
-  )
-  const [selectedConnectorRuntimeId, setSelectedConnectorRuntimeId] = useState<string | null>(null)
-  const [connectorSelectionConfirmed, setConnectorSelectionConfirmed] = useState(false)
-  const [connectorCommand, setConnectorCommand] = useState<string | null>(null)
-  const [isWaitingForDesktopConnector, setIsWaitingForDesktopConnector] = useState(false)
   const [newName, setNewName] = useState('')
   const [isPublic, setIsPublic] = useState(true)
   const [joinCode, setJoinCode] = useState('')
@@ -355,22 +249,13 @@ export function ServerSidebar({ onNavigate }: { onNavigate?: () => void } = {}) 
     y: number
     server: ServerEntry
   } | null>(null)
-  const scopeReadCooldownRef = useRef<Map<string, number>>(new Map())
-  const scopeReadInFlightRef = useRef<Set<string>>(new Set())
   const serverNavigationRequestRef = useRef(0)
-  const connectorBootstrapStartedRef = useRef(false)
   const { user } = useAuthStore()
   const createServerNameInputRef = useRef<HTMLInputElement>(null)
   const loadServerNavigation = useDeferredQueryEnabled({
     stage: 'navigation',
     priority: 'high',
   })
-  const loadNotifications = useDeferredQueryEnabled({
-    stage: 'background',
-    priority: 'low',
-    delayMs: 2200,
-  })
-
   // Listen for 'create-server' pending action from task center
   const pendingAction = useUIStore((s) => s.pendingAction)
   const setPendingAction = useUIStore((s) => s.setPendingAction)
@@ -406,102 +291,6 @@ export function ServerSidebar({ onNavigate }: { onNavigate?: () => void } = {}) 
     placeholderData: (previous) => previous,
   })
 
-  const { data: scopedUnread } = useQuery({
-    queryKey: ['notification-scoped-unread'],
-    queryFn: () => fetchApi<ScopedUnread>('/api/notifications/scoped-unread'),
-    enabled: loadNotifications,
-    staleTime: 5_000,
-    refetchInterval: 15_000,
-  })
-
-  const { data: connectorData, isFetching: isConnectorFetching } = useQuery({
-    queryKey: ['connector-computers'],
-    queryFn: () => fetchApi<{ computers: ConnectorComputer[] }>('/api/connector/computers'),
-    enabled: showCreateBuddy && createBuddyTarget === 'local',
-    refetchInterval:
-      showCreateBuddy && createBuddyTarget === 'local' && isWaitingForDesktopConnector
-        ? 3000
-        : false,
-  })
-
-  const connectorComputers = connectorData?.computers ?? []
-  const connectorRuntimeOptions = useMemo(
-    () =>
-      connectorComputers
-        .flatMap((computer) =>
-          availableRuntimes(computer).map((runtime) => ({
-            key: `${computer.id}:${runtime.id}`,
-            computer,
-            runtime,
-          })),
-        )
-        .sort(
-          (a, b) =>
-            runtimeSortKey(a.runtime) - runtimeSortKey(b.runtime) ||
-            a.runtime.label.localeCompare(b.runtime.label),
-        ),
-    [connectorComputers],
-  )
-  const selectedConnectorRuntimeOption =
-    connectorRuntimeOptions.find(
-      (option) =>
-        option.computer.id === selectedConnectorComputerId &&
-        option.runtime.id === selectedConnectorRuntimeId,
-    ) ??
-    connectorRuntimeOptions[0] ??
-    null
-  const selectedConnectorComputer = selectedConnectorRuntimeOption?.computer ?? null
-  const selectedConnectorRuntime = selectedConnectorRuntimeOption?.runtime ?? null
-  const connectorRuntimeOptionKeys = connectorRuntimeOptions
-    .map((option) => option.key)
-    .join('\u0000')
-  const canCreateConnectorBuddy = Boolean(selectedConnectorRuntimeOption)
-  const selectedCloudRuntime =
-    CLOUD_BUDDY_RUNTIME_OPTIONS.find((option) => option.id === selectedCloudRuntimeId) ??
-    CLOUD_BUDDY_RUNTIME_OPTIONS[0]
-  const canContinueCreateBuddy =
-    createBuddyTarget === 'cloud' ? Boolean(selectedCloudRuntime) : canCreateConnectorBuddy
-  const isCreateBuddyDetailsStep = connectorSelectionConfirmed && canContinueCreateBuddy
-
-  const connectorBootstrap = useMutation({
-    mutationFn: () =>
-      fetchApi<ConnectorBootstrapResult>('/api/connector/computers/bootstrap', {
-        method: 'POST',
-        body: JSON.stringify({
-          serverUrl: window.location.origin,
-          name: t('agentMgmt.connectorDefaultComputerName'),
-        }),
-      }),
-    onSuccess: (result) => {
-      setConnectorCommand(result.command)
-      queryClient.invalidateQueries({ queryKey: ['connector-computers'] })
-    },
-    onError: (error: Error) => {
-      showToast(error.message || t('agentMgmt.connectorCreateFailed'), 'error')
-    },
-  })
-
-  const { data: notificationPreference } = useQuery({
-    queryKey: ['notification-preferences'],
-    queryFn: () => fetchApi<NotificationPreference>('/api/notifications/preferences'),
-    enabled: loadNotifications,
-    staleTime: 60_000,
-  })
-
-  const sortedServers = useMemo(() => {
-    return servers
-      .map((entry, index) => ({
-        entry,
-        index,
-        unreadCount: scopedUnread?.serverUnread?.[entry.server.id] ?? 0,
-      }))
-      .sort((a, b) => {
-        if (a.unreadCount !== b.unreadCount) return b.unreadCount - a.unreadCount
-        return a.index - b.index
-      })
-      .map((item) => item.entry)
-  }, [scopedUnread?.serverUnread, servers])
-
   const settingsServer = settingsServerId
     ? servers.find((entry) => entry.server.id === settingsServerId)?.server
     : undefined
@@ -518,78 +307,11 @@ export function ServerSidebar({ onNavigate }: { onNavigate?: () => void } = {}) 
         return !(peer.isBot && normalizePresenceStatus(peer.status) === 'offline')
       })
       .sort((a, b) => {
-        const aUnread = scopedUnread?.channelUnread?.[a.id] ?? 0
-        const bUnread = scopedUnread?.channelUnread?.[b.id] ?? 0
-        if (aUnread !== bUnread) return bUnread - aUnread
         const aTime = a.lastMessageAt ? new Date(a.lastMessageAt).getTime() : 0
         const bTime = b.lastMessageAt ? new Date(b.lastMessageAt).getTime() : 0
         return bTime - aTime
       })
-  }, [directChannels, scopedUnread?.channelUnread])
-
-  const isQuickBuddyAdvanced = quickBuddyStep === 'advanced'
-  useEffect(() => {
-    if (!showCreateBuddy || createBuddyTarget !== 'local' || connectorData === undefined) return
-    if (
-      connectorRuntimeOptions.length > 0 ||
-      connectorCommand ||
-      connectorBootstrap.isPending ||
-      connectorBootstrapStartedRef.current
-    ) {
-      return
-    }
-    connectorBootstrapStartedRef.current = true
-    connectorBootstrap.mutate()
-  }, [
-    connectorBootstrap,
-    connectorCommand,
-    connectorRuntimeOptions.length,
-    connectorData,
-    createBuddyTarget,
-    showCreateBuddy,
-  ])
-
-  useEffect(() => {
-    if (!showCreateBuddy || createBuddyTarget !== 'local') return
-    if (!connectorRuntimeOptionKeys) {
-      if (selectedConnectorComputerId) setSelectedConnectorComputerId(null)
-      if (selectedConnectorRuntimeId) setSelectedConnectorRuntimeId(null)
-      return
-    }
-    if (!selectedConnectorRuntimeOption) return
-    if (selectedConnectorComputerId !== selectedConnectorRuntimeOption.computer.id) {
-      setSelectedConnectorComputerId(selectedConnectorRuntimeOption.computer.id)
-    }
-    if (selectedConnectorRuntimeId !== selectedConnectorRuntimeOption.runtime.id) {
-      setSelectedConnectorRuntimeId(selectedConnectorRuntimeOption.runtime.id)
-    }
-  }, [
-    connectorRuntimeOptionKeys,
-    createBuddyTarget,
-    selectedConnectorComputerId,
-    selectedConnectorRuntimeId,
-    selectedConnectorRuntimeOption,
-    showCreateBuddy,
-  ])
-
-  useEffect(() => {
-    if (connectorRuntimeOptions.length > 0 && isWaitingForDesktopConnector) {
-      setIsWaitingForDesktopConnector(false)
-    }
-  }, [connectorRuntimeOptions.length, isWaitingForDesktopConnector])
-
-  const updateNotificationPreference = useMutation({
-    mutationFn: (payload: Partial<NotificationPreference>) =>
-      fetchApi<NotificationPreference>('/api/notifications/preferences', {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notification-preferences'] })
-      queryClient.invalidateQueries({ queryKey: ['notification-scoped-unread'] })
-      queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] })
-    },
-  })
+  }, [directChannels])
 
   const createServer = useMutation({
     mutationFn: ({ name, isPublic }: { name: string; isPublic: boolean }) =>
@@ -606,44 +328,6 @@ export function ServerSidebar({ onNavigate }: { onNavigate?: () => void } = {}) 
     },
   })
 
-  const requestMarkScopeRead = useCallback(
-    async (payload: { serverId?: string; channelId?: string }) => {
-      const key = payload.channelId
-        ? `channel:${payload.channelId}`
-        : payload.serverId
-          ? `server:${payload.serverId}`
-          : ''
-      if (!key) return
-
-      const now = Date.now()
-      const last = scopeReadCooldownRef.current.get(key) ?? 0
-      if (now - last < 1200) return
-      if (scopeReadInFlightRef.current.has(key)) return
-
-      scopeReadCooldownRef.current.set(key, now)
-      scopeReadInFlightRef.current.add(key)
-      try {
-        await fetchApi('/api/notifications/read-scope', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        })
-        queryClient.invalidateQueries({ queryKey: ['notification-scoped-unread'] })
-        queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] })
-        queryClient.invalidateQueries({ queryKey: ['notifications'] })
-      } finally {
-        scopeReadInFlightRef.current.delete(key)
-      }
-    },
-    [queryClient],
-  )
-
-  useSocketEvent('notification:new', () => {
-    queryClient.invalidateQueries({ queryKey: ['notification-scoped-unread'] })
-    queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] })
-    queryClient.invalidateQueries({ queryKey: ['notifications'] })
-    queryClient.invalidateQueries({ queryKey: ['direct-channels'] })
-  })
-
   useSocketEvent('server:joined', () => {
     queryClient.invalidateQueries({ queryKey: ['servers'] })
   })
@@ -654,14 +338,6 @@ export function ServerSidebar({ onNavigate }: { onNavigate?: () => void } = {}) 
 
   useSocketEvent('message:created', () => {
     queryClient.invalidateQueries({ queryKey: ['direct-channels'] })
-  })
-
-  useSocketEvent('connector:computer-updated', () => {
-    queryClient.invalidateQueries({ queryKey: ['connector-computers'] })
-  })
-
-  useSocketEvent('connector:job-updated', () => {
-    queryClient.invalidateQueries({ queryKey: ['agents'] })
   })
 
   const joinServer = useMutation({
@@ -729,19 +405,6 @@ export function ServerSidebar({ onNavigate }: { onNavigate?: () => void } = {}) 
 
   const closeContextMenu = useCallback(() => setContextMenu(null), [])
 
-  const closeCreateBuddy = useCallback(() => {
-    setShowCreateBuddy(false)
-    setQuickBuddyStep('basic')
-    setCreateBuddyTarget('local')
-    setSelectedCloudRuntimeId('openclaw')
-    setSelectedConnectorComputerId(null)
-    setSelectedConnectorRuntimeId(null)
-    setConnectorSelectionConfirmed(false)
-    setConnectorCommand(null)
-    setIsWaitingForDesktopConnector(false)
-    connectorBootstrapStartedRef.current = false
-  }, [])
-
   const openFirstChannelForServer = useCallback(
     async (
       serverId: string,
@@ -807,9 +470,6 @@ export function ServerSidebar({ onNavigate }: { onNavigate?: () => void } = {}) 
       } else {
         void openFirstChannelForServer(serverId, serverSlug, requestId, lastChannelId)
       }
-      scheduleIdleAfterDelay(() => {
-        void requestMarkScopeRead({ serverId })
-      }, 1800)
       onNavigate?.()
     },
     [
@@ -818,7 +478,6 @@ export function ServerSidebar({ onNavigate }: { onNavigate?: () => void } = {}) 
       openFirstChannelForServer,
       prefetchChannelBootstrap,
       queryClient,
-      requestMarkScopeRead,
       setActiveServer,
       setMobileView,
     ],
@@ -829,34 +488,10 @@ export function ServerSidebar({ onNavigate }: { onNavigate?: () => void } = {}) 
       setActiveServer(null)
       setMobileView('chat')
       navigate({ to: '/dm/$dmChannelId', params: { dmChannelId } })
-      scheduleIdleAfterDelay(() => {
-        void requestMarkScopeRead({ channelId: dmChannelId })
-      }, 1600)
       onNavigate?.()
     },
-    [navigate, onNavigate, requestMarkScopeRead, setActiveServer, setMobileView],
+    [navigate, onNavigate, setActiveServer, setMobileView],
   )
-
-  const openCreatedBuddyDm = async (agent: Agent) => {
-    const userId = agent.botUser?.id ?? agent.userId
-    try {
-      const data = await fetchApi<{ id: string }>('/api/channels/dm', {
-        method: 'POST',
-        body: JSON.stringify({ userId }),
-      })
-      await new Promise((resolve) => window.setTimeout(resolve, 800))
-      await fetchApi(`/api/channels/${data.id}/messages`, {
-        method: 'POST',
-        body: JSON.stringify({ content: getBuddyIntroPrompt(t) }),
-      }).catch(() => null)
-      queryClient.invalidateQueries({ queryKey: ['direct-channels'] })
-      queryClient.invalidateQueries({ queryKey: ['messages', data.id] })
-      closeCreateBuddy()
-      handleSelectDirectChannel(data.id)
-    } catch (error) {
-      showToast((error as Error).message || t('agentMgmt.createFailed'), 'error')
-    }
-  }
 
   return (
     <TooltipProvider delayDuration={200}>
@@ -874,19 +509,17 @@ export function ServerSidebar({ onNavigate }: { onNavigate?: () => void } = {}) 
                   className="h-[56px] w-[56px] shrink-0 animate-pulse rounded-3xl bg-white/8 ring-1 ring-white/5"
                 />
               ))
-            : sortedServers.map((s) => (
+            : servers.map((s) => (
                 <ServerItem
                   key={s.server.id}
                   server={s.server}
                   member={s.member}
                   isActive={activeServerId === s.server.id}
-                  unreadCount={scopedUnread?.serverUnread?.[s.server.id] ?? 0}
-                  isMuted={notificationPreference?.mutedServerIds?.includes(s.server.id) ?? false}
                   onSelect={handleSelect}
                   onContextMenu={handleContextMenu}
                 />
               ))}
-          {sortedDirectChannels.length > 0 && sortedServers.length > 0 && (
+          {sortedDirectChannels.length > 0 && servers.length > 0 && (
             <div className="w-8 h-0.5 bg-border/10 rounded-full shrink-0" />
           )}
           {sortedDirectChannels.map((channel) => (
@@ -894,7 +527,6 @@ export function ServerSidebar({ onNavigate }: { onNavigate?: () => void } = {}) 
               key={channel.id}
               channel={channel}
               isActive={!activeServerId && activeChannelId === channel.id}
-              unreadCount={scopedUnread?.channelUnread?.[channel.id] ?? 0}
               onSelect={handleSelectDirectChannel}
             />
           ))}
@@ -927,25 +559,6 @@ export function ServerSidebar({ onNavigate }: { onNavigate?: () => void } = {}) 
                     >
                       <Plus size={15} />
                       {t('server.addMenuServer')}
-                    </button>
-                    <button
-                      type="button"
-                      className="w-full flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold text-text-secondary hover:bg-bg-tertiary/70 hover:text-text-primary"
-                      onClick={() => {
-                        setShowAddMenu(false)
-                        setQuickBuddyStep('basic')
-                        setCreateBuddyTarget('local')
-                        setSelectedCloudRuntimeId('openclaw')
-                        setSelectedConnectorComputerId(null)
-                        setSelectedConnectorRuntimeId(null)
-                        setConnectorSelectionConfirmed(false)
-                        setConnectorCommand(null)
-                        connectorBootstrapStartedRef.current = false
-                        setShowCreateBuddy(true)
-                      }}
-                    >
-                      <PawPrint size={15} />
-                      {t('server.addMenuBuddy')}
                     </button>
                     <button
                       type="button"
@@ -1044,282 +657,6 @@ export function ServerSidebar({ onNavigate }: { onNavigate?: () => void } = {}) 
                 }}
               />
             </ModalBody>
-          </ModalContent>
-        </Modal>
-
-        <Modal open={showCreateBuddy} onClose={closeCreateBuddy}>
-          <ModalContent
-            maxWidth={
-              isQuickBuddyAdvanced || !isCreateBuddyDetailsStep ? 'max-w-2xl' : 'max-w-[560px]'
-            }
-            className={cn(
-              'transition-[max-width,height] duration-300 ease-out max-h-[calc(100vh-48px)]',
-              !isCreateBuddyDetailsStep
-                ? createBuddyTarget === 'cloud'
-                  ? 'h-[560px]'
-                  : 'h-[520px]'
-                : isQuickBuddyAdvanced
-                  ? 'h-[520px]'
-                  : 'h-[760px]',
-            )}
-          >
-            <ModalHeader
-              icon={<PawPrint size={18} strokeWidth={2.5} />}
-              title={t('agentMgmt.createTitle')}
-              closeLabel={t('common.close')}
-              onClose={closeCreateBuddy}
-            />
-            {isCreateBuddyDetailsStep ? (
-              <CreateAgentDialog
-                onClose={closeCreateBuddy}
-                onSuccess={(agent) => {
-                  queryClient.invalidateQueries({ queryKey: ['agents'] })
-                  queryClient.invalidateQueries({ queryKey: ['direct-channels'] })
-                  queryClient.invalidateQueries({ queryKey: ['cloud-saas'] })
-                  queryClient.invalidateQueries({ queryKey: ['user-menu-summary'] })
-                  setQuickBuddyStep('basic')
-                  showToast(t('agentMgmt.createSuccess'), 'success')
-                  void openCreatedBuddyDm(agent)
-                }}
-                onError={(message) => showToast(message || t('agentMgmt.createFailed'), 'error')}
-                t={t}
-                embedded
-                quick
-                hideTitle
-                modalSections
-                onBack={() => {
-                  setConnectorSelectionConfirmed(false)
-                  setQuickBuddyStep('basic')
-                }}
-                onQuickStepChange={setQuickBuddyStep}
-                connectorComputerId={
-                  createBuddyTarget === 'local' ? selectedConnectorComputer?.id : undefined
-                }
-                connectorRuntimeId={
-                  createBuddyTarget === 'local' ? selectedConnectorRuntime?.id : undefined
-                }
-                connectorRuntimeLabel={
-                  createBuddyTarget === 'local' ? selectedConnectorRuntime?.label : undefined
-                }
-                serverUrl={createBuddyTarget === 'local' ? window.location.origin : undefined}
-                cloudRuntimeId={
-                  createBuddyTarget === 'cloud' ? selectedCloudRuntime?.id : undefined
-                }
-                cloudRuntimeLabel={
-                  createBuddyTarget === 'cloud' ? selectedCloudRuntime?.label : undefined
-                }
-              />
-            ) : (
-              <>
-                <ModalBody className="min-h-0 space-y-5 overflow-y-auto py-5">
-                  <div
-                    role="tablist"
-                    aria-label={t('agentMgmt.createRunTarget')}
-                    className="grid grid-cols-2 rounded-2xl border border-border-subtle bg-bg-deep/40 p-1"
-                  >
-                    {(['local', 'cloud'] as const).map((target) => {
-                      const selected = createBuddyTarget === target
-                      const Icon = target === 'cloud' ? Cloud : Terminal
-                      return (
-                        <button
-                          key={target}
-                          type="button"
-                          role="tab"
-                          aria-selected={selected}
-                          onClick={() => {
-                            setCreateBuddyTarget(target)
-                            setConnectorSelectionConfirmed(false)
-                            setIsWaitingForDesktopConnector(false)
-                            setQuickBuddyStep('basic')
-                          }}
-                          className={cn(
-                            'flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-black transition',
-                            selected
-                              ? 'bg-primary/15 text-primary shadow-sm'
-                              : 'text-text-muted hover:bg-bg-tertiary/60 hover:text-text-primary',
-                          )}
-                        >
-                          <Icon size={16} />
-                          <span>
-                            {t(
-                              target === 'cloud'
-                                ? 'agentMgmt.createRunTargetCloud'
-                                : 'agentMgmt.createRunTargetLocal',
-                            )}
-                          </span>
-                        </button>
-                      )
-                    })}
-                  </div>
-
-                  {createBuddyTarget === 'local' ? (
-                    <>
-                      {connectorRuntimeOptions.length === 0 && (
-                        <DesktopConnectorDownloadCard
-                          connectorCommand={connectorCommand}
-                          isWaitingForConnector={isWaitingForDesktopConnector}
-                          onWaitingForConnectorChange={setIsWaitingForDesktopConnector}
-                          t={t}
-                        />
-                      )}
-
-                      {connectorComputers.some((computer) => computer.runtimes.length > 0) && (
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between gap-3">
-                            <div className="text-[11px] font-black uppercase tracking-[0.2em] text-text-muted">
-                              {t('agentMgmt.connectorRuntime')}
-                            </div>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() =>
-                                queryClient.invalidateQueries({
-                                  queryKey: ['connector-computers'],
-                                })
-                              }
-                              disabled={isConnectorFetching}
-                            >
-                              <RefreshCw
-                                size={14}
-                                className={cn(isConnectorFetching && 'animate-spin')}
-                              />
-                              {t('common.refresh')}
-                            </Button>
-                          </div>
-                          {connectorComputers.map((computer) => {
-                            const runtimes = [...computer.runtimes].sort(
-                              (a, b) =>
-                                runtimeSortKey(a) - runtimeSortKey(b) ||
-                                a.label.localeCompare(b.label),
-                            )
-                            if (runtimes.length === 0) return null
-                            return (
-                              <div key={computer.id} className="space-y-2">
-                                <div className="text-xs font-black text-text-secondary">
-                                  {connectorComputerDisplayName(computer)}
-                                </div>
-                                <div className="grid gap-2 sm:grid-cols-2">
-                                  {runtimes.map((runtime) => {
-                                    const optionKey = `${computer.id}:${runtime.id}`
-                                    const selected =
-                                      selectedConnectorRuntimeOption?.key === optionKey
-                                    const available = runtime.status === 'available'
-                                    return (
-                                      <button
-                                        key={optionKey}
-                                        type="button"
-                                        disabled={!available}
-                                        onClick={() => {
-                                          if (!available) return
-                                          setSelectedConnectorComputerId(computer.id)
-                                          setSelectedConnectorRuntimeId(runtime.id)
-                                          setConnectorSelectionConfirmed(false)
-                                        }}
-                                        className={cn(
-                                          'rounded-2xl border px-4 py-3 text-left transition',
-                                          !available
-                                            ? 'border-border-subtle bg-bg-tertiary/20 opacity-75'
-                                            : selected
-                                              ? 'border-primary/50 bg-primary/10'
-                                              : 'border-border-subtle bg-bg-tertiary/40 hover:bg-bg-tertiary/70',
-                                        )}
-                                      >
-                                        <div className="flex items-center gap-3">
-                                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-bg-deep/50">
-                                            <RuntimeIcon
-                                              iconId={runtime.iconId}
-                                              runtimeId={runtime.id}
-                                              label={runtime.label}
-                                              className="h-5 w-5"
-                                            />
-                                          </span>
-                                          <span className="min-w-0">
-                                            <span className="block truncate text-sm font-black text-text-primary">
-                                              {runtime.label}
-                                            </span>
-                                            <span
-                                              className={cn(
-                                                'mt-0.5 block text-xs text-text-muted',
-                                                available ? 'truncate' : 'leading-5',
-                                              )}
-                                            >
-                                              {available
-                                                ? connectorRuntimeDisplayDetail(computer, runtime)
-                                                : t('agentMgmt.runtimeMissing')}
-                                            </span>
-                                          </span>
-                                        </div>
-                                      </button>
-                                    )
-                                  })}
-                                </div>
-                              </div>
-                            )
-                          })}
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <div className="space-y-3">
-                      <div className="text-[11px] font-black uppercase tracking-[0.2em] text-text-muted">
-                        {t('agentMgmt.cloudRuntime')}
-                      </div>
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        {CLOUD_BUDDY_RUNTIME_OPTIONS.map((option) => (
-                          <button
-                            key={option.id}
-                            type="button"
-                            onClick={() => {
-                              setSelectedCloudRuntimeId(option.id)
-                              setConnectorSelectionConfirmed(false)
-                            }}
-                            className={cn(
-                              'rounded-2xl border px-4 py-3 text-left transition',
-                              selectedCloudRuntime?.id === option.id
-                                ? 'border-primary/50 bg-primary/10'
-                                : 'border-border-subtle bg-bg-tertiary/40 hover:bg-bg-tertiary/70',
-                            )}
-                          >
-                            <div className="flex items-start gap-3">
-                              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-bg-deep/50">
-                                <RuntimeIcon
-                                  runtimeId={option.id}
-                                  label={option.label}
-                                  className="h-6 w-6"
-                                />
-                              </span>
-                              <span className="min-w-0">
-                                <span className="block truncate text-sm font-black text-text-primary">
-                                  {option.label}
-                                </span>
-                                <span className="mt-0.5 block text-xs leading-5 text-text-muted">
-                                  {t(option.descriptionKey)}
-                                </span>
-                              </span>
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </ModalBody>
-                <ModalFooter className="justify-end">
-                  <ModalButtonGroup>
-                    <Button variant="ghost" size="sm" onClick={closeCreateBuddy}>
-                      {t('common.cancel')}
-                    </Button>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => setConnectorSelectionConfirmed(true)}
-                      disabled={!canContinueCreateBuddy}
-                    >
-                      {t('agentMgmt.connectorContinue')}
-                    </Button>
-                  </ModalButtonGroup>
-                </ModalFooter>
-              </>
-            )}
           </ModalContent>
         </Modal>
 
@@ -1488,23 +825,6 @@ export function ServerSidebar({ onNavigate }: { onNavigate?: () => void } = {}) 
               },
               {
                 items: [
-                  {
-                    icon: Volume2,
-                    label: (notificationPreference?.mutedServerIds ?? []).includes(
-                      contextMenu.server.server.id,
-                    )
-                      ? t('server.unmuteNotifications')
-                      : t('server.muteNotifications'),
-                    onClick: () => {
-                      const targetId = contextMenu.server.server.id
-                      const current = notificationPreference?.mutedServerIds ?? []
-                      const isMuted = current.includes(targetId)
-                      const next = isMuted
-                        ? current.filter((id) => id !== targetId)
-                        : [...current, targetId]
-                      updateNotificationPreference.mutate({ mutedServerIds: next })
-                    },
-                  },
                   {
                     icon: copiedId ? Check : Copy,
                     label: copiedId ? t('common.copied') : t('server.copyServerId'),

@@ -31,10 +31,6 @@ function workspaceBelongsToSource(workspace: WorkspaceInfo | null, source: Works
   if (!workspace) return false
   if (source.kind === 'server')
     return Boolean(source.serverId && workspace.serverId === source.serverId)
-  if (source.kind === 'cloud-computer') {
-    const cloudComputerId = source.id.replace(/^cloud-computer:/, '')
-    return workspace.serverId === cloudComputerId || workspace.id === `${source.id}:files`
-  }
   return workspace.id === source.id
 }
 

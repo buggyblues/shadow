@@ -15,3 +15,6 @@ export type Database = typeof db
 export async function closeDatabaseConnections() {
   await Promise.all([queryClient.end({ timeout: 5 }), workerLockClient.end({ timeout: 5 })])
 }
+
+export type DatabaseTransaction = Parameters<Parameters<Database['transaction']>[0]>[0]
+export type DatabaseExecutor = Database | DatabaseTransaction

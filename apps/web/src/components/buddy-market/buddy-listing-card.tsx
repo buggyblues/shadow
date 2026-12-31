@@ -19,7 +19,7 @@ export interface BuddyListingCardData {
   description?: string | null
   skills?: string[] | null
   tags?: string[] | null
-  hourlyRate?: number | null
+  baseDailyRate: number
   viewCount?: number | null
   rentalCount?: number | null
   totalOnlineSeconds?: number | null
@@ -109,10 +109,10 @@ export function BuddyListingCard({ listing, onOpen, className }: BuddyListingCar
                 <div className="shrink-0 self-start text-right">
                   <p className="mt-0 flex items-baseline justify-end gap-1">
                     <span className="text-[3rem] font-black leading-none text-primary">
-                      <PriceDisplay amount={listing.hourlyRate ?? 0} size={40} />
+                      <PriceDisplay amount={listing.baseDailyRate} size={40} />
                     </span>
                     <span className="text-sm font-black text-text-secondary">
-                      {t('marketplace.perHour')}
+                      {t('marketplace.dailyRate')}
                     </span>
                   </p>
                 </div>
@@ -143,33 +143,39 @@ export function BuddyListingCard({ listing, onOpen, className }: BuddyListingCar
               </div>
             </div>
 
-            <div className="px-4 pb-4">
-              <div className="mt-2 grid grid-cols-3 divide-x divide-white/10 rounded-[16px] border border-white/10 bg-bg-primary/45 px-1 py-2.5 text-xs text-text-secondary">
-                <div className="flex min-w-0 items-center gap-1.5 px-3">
-                  <Clock size={12} className="shrink-0 text-text-muted" />
-                  <span className="truncate">{t('marketplace.totalOnline')}</span>
-                  <span className="ml-auto font-black text-text-primary">
-                    {formatOnlineDuration(listing.totalOnlineSeconds)}
-                  </span>
-                </div>
+            {(listing.viewCount != null ||
+              listing.rentalCount != null ||
+              listing.totalOnlineSeconds != null) && (
+              <div className="px-4 pb-4">
+                <div className="mt-2 grid grid-cols-3 divide-x divide-white/10 rounded-[16px] border border-white/10 bg-bg-primary/45 px-1 py-2.5 text-xs text-text-secondary">
+                  {listing.totalOnlineSeconds != null && (
+                    <div className="flex min-w-0 items-center gap-1.5 px-3">
+                      <Clock size={12} className="shrink-0 text-text-muted" />
+                      <span className="truncate">{t('marketplace.totalOnline')}</span>
+                      <span className="ml-auto font-black text-text-primary">
+                        {formatOnlineDuration(listing.totalOnlineSeconds)}
+                      </span>
+                    </div>
+                  )}
 
-                <div className="flex min-w-0 items-center gap-1.5 px-3">
-                  <Eye size={12} className="shrink-0 text-text-muted" />
-                  <span className="truncate">{t('marketplace.views')}</span>
-                  <span className="ml-auto font-black text-text-primary">
-                    {listing.viewCount ?? 0}
-                  </span>
-                </div>
+                  <div className="flex min-w-0 items-center gap-1.5 px-3">
+                    <Eye size={12} className="shrink-0 text-text-muted" />
+                    <span className="truncate">{t('marketplace.views')}</span>
+                    <span className="ml-auto font-black text-text-primary">
+                      {listing.viewCount ?? 0}
+                    </span>
+                  </div>
 
-                <div className="flex min-w-0 items-center gap-1.5 px-3">
-                  <RefreshCw size={12} className="shrink-0 text-text-muted" />
-                  <span className="truncate">{t('marketplace.rentalCount')}</span>
-                  <span className="ml-auto font-black text-text-primary">
-                    {listing.rentalCount ?? 0}
-                  </span>
+                  <div className="flex min-w-0 items-center gap-1.5 px-3">
+                    <RefreshCw size={12} className="shrink-0 text-text-muted" />
+                    <span className="truncate">{t('marketplace.rentalCount')}</span>
+                    <span className="ml-auto font-black text-text-primary">
+                      {listing.rentalCount ?? 0}
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </CardContent>
         </Card>
       </article>

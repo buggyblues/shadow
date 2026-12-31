@@ -29,7 +29,7 @@ describe('S05/C06 checkout 400 insufficient stock', () => {
             unitPrice: 10,
           },
         ])
-      if (String(path).includes('/shop/orders') && options?.method === 'POST')
+      if (String(path).includes('/api/shops/s1/orders') && options?.method === 'POST')
         return Promise.reject(new Error('库存不足(400)'))
       return Promise.resolve({})
     })

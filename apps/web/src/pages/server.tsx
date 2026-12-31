@@ -19,15 +19,8 @@ import {
   useState,
 } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  type BuddyInboxEntry,
-  ChannelSidebar,
-  type SpaceAppSummary,
-} from '../components/channel/channel-sidebar'
-import {
-  type ChannelSwitcherOption,
-  type ChatInitialMessagesPage,
-} from '../components/chat/chat-area'
+import { ChannelSidebar, type SpaceAppSummary } from '../components/channel/channel-sidebar'
+import { type ChatInitialMessagesPage } from '../components/chat/chat-area'
 import { chatMessagesQueryKey } from '../components/chat/chat-messages-query'
 import { type MemberListInitialMember } from '../components/member/member-list'
 import { ServerLandingPanel } from '../components/server/server-landing'
@@ -36,7 +29,6 @@ import { useUnreadCount } from '../hooks/use-unread-count'
 import { fetchApi } from '../lib/api'
 import {
   invalidateServerChannelState,
-  seedBuddyInboxSnapshot,
   seedServerChannelSnapshot,
   serverChannelCacheKeys,
 } from '../lib/channel-cache'
@@ -105,7 +97,6 @@ interface ChannelBootstrap {
   channel?: ChannelMeta
   server: ServerMeta | null
   channels: ChannelMeta[]
-  buddyInboxes?: BuddyInboxEntry[]
   appSummaries?: SpaceAppSummary[]
   members: MemberListInitialMember[]
   messages: ChatInitialMessagesPage
@@ -353,9 +344,6 @@ export function ServerLayout() {
       mergeServerCache(['server', serverKey])
       mergeServerCache(['server', serverSlug])
       seedServerChannelSnapshot(queryClient, serverChannelKeys, channelBootstrap.channels)
-      if (channelBootstrap.buddyInboxes) {
-        seedBuddyInboxSnapshot(queryClient, serverChannelKeys, channelBootstrap.buddyInboxes)
-      }
       if (channelBootstrap.appSummaries) {
         for (const key of [serverKey, serverSlug]) {
           queryClient.setQueryData(['space-app-summaries', key], channelBootstrap.appSummaries)
@@ -390,8 +378,7 @@ export function ServerLayout() {
         serverChannelCacheKeys(serverSlug, serverAccess?.server.id, serverAccess?.server.slug),
       )
       queryClient.invalidateQueries({ queryKey: ['servers'] })
-      queryClient.invalidateQueries({ queryKey: ['notifications'] })
-      queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] })
+      queryClient.invalidateQueries({ queryKey: ['notification-center'] })
       if (result.status === 'approved') {
         navigate({
           to: '/servers/$serverSlug',
@@ -459,8 +446,12 @@ export function ServerLayout() {
 
   // Sync server to store
   useEffect(() => {
-    if (serverMeta?.id && serverMeta.id !== activeServerId) {
-      setActiveServer(serverMeta.id)
+    if (!serverMeta?.id) return
+    if (serverMeta.id !== activeServerId) setActiveServer(serverMeta.id)
+    try {
+      window.localStorage.setItem('shadow:last-im-space', serverMeta.id)
+    } catch {
+      // Storage may be unavailable in private browsing.
     }
   }, [serverMeta?.id, activeServerId, setActiveServer])
 
@@ -519,14 +510,6 @@ export function ServerLayout() {
     gcTime: SERVER_ROUTE_GC_MS,
   })
 
-  const { data: copilotInboxes = [] } = useQuery<BuddyInboxEntry[]>({
-    queryKey: ['buddy-inboxes', serverSlug],
-    queryFn: () => fetchApi<BuddyInboxEntry[]>(`/api/servers/${serverSlug}/inboxes`),
-    enabled: !!serverSlug && isCopilotMode && isServerMember,
-    staleTime: SERVER_ROUTE_STALE_MS,
-    gcTime: SERVER_ROUTE_GC_MS,
-  })
-
   const { data: copilotAppSummaries = [] } = useQuery<SpaceAppSummary[]>({
     queryKey: ['space-app-summaries', serverSlug, i18n.language],
     queryFn: () => fetchApi<SpaceAppSummary[]>(`/api/servers/${serverSlug}/space-apps?summary=1`),
@@ -535,48 +518,12 @@ export function ServerLayout() {
     gcTime: SERVER_ROUTE_GC_MS,
   })
 
-  const copilotSwitcherChannels = useMemo<ChannelSwitcherOption[]>(() => {
-    const inboxChannelIds = new Set(
-      copilotInboxes.flatMap((entry) => (entry.channel ? [entry.channel.id] : [])),
-    )
-    const channels = copilotChannels
-      .filter((channel) => !inboxChannelIds.has(channel.id))
-      .map<ChannelSwitcherOption>((channel) => ({
-        id: channel.id,
-        name: channel.name,
-        type: channel.type,
-        isArchived: channel.isArchived,
-        section: 'channel',
-      }))
-    const inboxes = copilotInboxes.flatMap<ChannelSwitcherOption>((entry) => {
-      if (!entry.channel) return []
-      const user = entry.agent.user
-      return [
-        {
-          id: entry.channel.id,
-          name: user.displayName?.trim() || user.username || entry.channel.name,
-          type: 'inbox',
-          isArchived: entry.channel.isArchived,
-          section: 'inbox',
-          userId: user.id,
-          avatarUrl: user.avatarUrl,
-          status: entry.agent.status || user.status || null,
-        },
-      ]
-    })
-    return [...inboxes, ...channels]
-  }, [copilotChannels, copilotInboxes])
-
   const activeCopilotApp = useMemo(
     () =>
       routeAppKey
         ? copilotAppSummaries.find((summary) => summary.appKey === routeAppKey)
         : undefined,
     [copilotAppSummaries, routeAppKey],
-  )
-  const activeCopilotSwitcherOption = useMemo(
-    () => copilotSwitcherChannels.find((option) => option.id === activeCopilotChannelId),
-    [activeCopilotChannelId, copilotSwitcherChannels],
   )
   const copilotMessageMetadata = useMemo(
     () =>
@@ -588,14 +535,13 @@ export function ServerLayout() {
             serverId: serverMeta?.id ?? null,
             serverSlug: routeServerSlug,
             channelId: activeCopilotChannelId ?? null,
-            channelKind: activeCopilotSwitcherOption?.section ?? null,
+            channelKind: 'channel',
           })
         : undefined,
     [
       activeCopilotApp?.id,
       activeCopilotApp?.name,
       activeCopilotChannelId,
-      activeCopilotSwitcherOption?.section,
       routeAppKey,
       routeServerSlug,
       serverMeta?.id,
@@ -799,7 +745,7 @@ export function ServerLayout() {
                   channelId={activeCopilotChannelId}
                   serverSlug={serverSlug}
                   copilot={{
-                    channels: copilotSwitcherChannels,
+                    channels: copilotChannels,
                     messageMetadata: copilotMessageMetadata,
                     onSelectChannel: (nextChannelId) => {
                       openCopilotChannel(serverSlug, nextChannelId)

@@ -6,6 +6,7 @@ import { ArrowLeft, RefreshCw, Wallet } from 'lucide-react'
 import { useCallback, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fetchApi } from '../../lib/api'
+import { createRechargeIntent } from '../../lib/recharge-api'
 import { showToast } from '../../lib/toast'
 import { type RechargeContext, useRechargeStore } from '../../stores/recharge.store'
 import { PaymentForm } from './payment-form'
@@ -22,7 +23,6 @@ export function RechargeModal() {
     customAmount,
     clientSecret,
     loading,
-    context,
     setStep,
     setTier,
     setPaymentInfo,
@@ -30,15 +30,14 @@ export function RechargeModal() {
     closeModal,
   } = useRechargeStore()
 
-  // Cross-bundle entry point: cloud-ui (mounted under /cloud) and any other
-  // sub-app can dispatch `shadow:open-recharge` to surface the global Stripe
-  // recharge modal. Reply with `shadow:open-recharge:ack` so callers can
-  // detect the host listener and skip a fallback redirect.
+  // Acknowledge recharge requests from message cards so they can skip the fallback redirect.
   useEffect(() => {
     const handler = (event: Event) => {
-      const detail = (event as CustomEvent<{ context?: RechargeContext }>).detail
-      if (detail?.context) useRechargeStore.getState().openModalWithContext(detail.context)
-      else useRechargeStore.getState().openModal()
+      const detail = (event as CustomEvent<{ context?: RechargeContext; source?: string }>).detail
+      const source = detail?.context?.source ?? detail?.source
+      if (source === 'chat' || source === 'shop') {
+        useRechargeStore.getState().openModalWithContext({ source })
+      } else useRechargeStore.getState().openModal()
       window.dispatchEvent(new CustomEvent('shadow:open-recharge:ack'))
     }
     window.addEventListener('shadow:open-recharge', handler)
@@ -86,26 +85,14 @@ export function RechargeModal() {
     if (loading) return
     setLoading(true)
     try {
-      const idempotencyKey =
-        globalThis.crypto?.randomUUID?.() ??
-        `recharge-${Date.now()}-${Math.random().toString(36).slice(2)}`
-      const params: { tier: string; customAmount?: number; idempotencyKey: string } = {
-        tier: selectedTier,
-        idempotencyKey,
-      }
-      if (selectedTier === 'custom') {
-        params.customAmount = customAmount
-      }
-      const result = await fetchApi<{
-        clientSecret: string
-        paymentIntentId: string
-        orderNo: string
-        amount: { shrimpCoins: number; usdCents: number }
-      }>('/api/v1/recharge/create-intent', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(params),
-      })
+      const result = await createRechargeIntent(selectedTier, customAmount)
+      const active = useRechargeStore.getState()
+      if (
+        !active.isOpen ||
+        active.selectedTier !== selectedTier ||
+        (selectedTier === 'custom' && active.customAmount !== customAmount)
+      )
+        return
       setPaymentInfo({
         clientSecret: result.clientSecret,
         paymentIntentId: result.paymentIntentId,
@@ -115,7 +102,6 @@ export function RechargeModal() {
       })
       setStep('pay')
     } catch (err) {
-      console.error('Failed to create payment intent:', err)
       const msg = err instanceof Error ? err.message : String(err)
       showToast(msg || t('recharge.failed'), 'error')
     } finally {
@@ -131,18 +117,13 @@ export function RechargeModal() {
 
   if (!isOpen) return null
 
-  const title =
-    context?.source === 'cloud-computer' && context.cloudComputerName
-      ? t('recharge.restoreCloudComputerTitle', { name: context.cloudComputerName })
-      : t('recharge.title')
+  const title = t('recharge.title')
   const subtitle =
     step === 'pay'
       ? t('recharge.paymentStepDesc')
       : step === 'success'
         ? t('recharge.successStepDesc')
-        : context?.source === 'cloud-computer'
-          ? t('recharge.restoreCloudComputerDesc')
-          : t('recharge.selectAmountDesc')
+        : t('recharge.selectAmountDesc')
 
   return (
     <Modal open={isOpen} onClose={closeModal}>
@@ -178,11 +159,6 @@ export function RechargeModal() {
                     {(wallet?.balance ?? 0).toLocaleString()} {t('recharge.coins')}
                   </p>
                 </div>
-                {context?.source === 'cloud-computer' && context.hourlyCost ? (
-                  <p className="max-w-40 text-right text-xs leading-5 text-text-muted">
-                    {t('recharge.cloudComputerRate', { count: context.hourlyCost })}
-                  </p>
-                ) : null}
               </div>
 
               {configQuery.isError ? (
@@ -207,7 +183,6 @@ export function RechargeModal() {
                   customAmountMin={config.customAmountMin}
                   customAmountMax={config.customAmountMax}
                   exchangeRate={config.exchangeRate}
-                  hourlyCost={context?.hourlyCost}
                 />
               ) : (
                 <div className="h-48 animate-pulse rounded-2xl bg-bg-secondary" />

@@ -15,9 +15,12 @@ describe('S01/C08 create entitlement multi config success', () => {
         (!options?.method || options.method === 'GET')
       )
         return Promise.resolve([])
-      if (String(path).includes('/shop/products') && (!options?.method || options.method === 'GET'))
-        return Promise.resolve({ products: [], total: 0 })
-      if (String(path).includes('/shop/products') && options?.method === 'POST')
+      if (
+        String(path).includes('/api/shops/s1/products') &&
+        (!options?.method || options.method === 'GET')
+      )
+        return Promise.resolve({ nextOffset: null, items: [], total: 0 })
+      if (String(path).includes('/api/shops/s1/products') && options?.method === 'POST')
         return Promise.resolve({ id: 'p-ent' })
       return Promise.resolve({})
     })
@@ -39,7 +42,7 @@ describe('S01/C08 create entitlement multi config success', () => {
 
     await waitFor(() => {
       const call = fetchApiMock.mock.calls.find(
-        (c) => String(c[0]).includes('/shop/products') && c[1]?.method === 'POST',
+        (c) => String(c[0]).includes('/api/shops/s1/products') && c[1]?.method === 'POST',
       )
       expect(call).toBeTruthy()
       const body = JSON.parse(String(call?.[1]?.body)) as { entitlementConfig?: unknown[] }

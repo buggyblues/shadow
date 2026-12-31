@@ -1,28 +1,21 @@
 /**
  * Aggregated settings modal — low-frequency settings accessed via avatar click.
- * Contains: Profile, Account, Appearance, Notification, Developer tabs.
+ * Contains: Profile, Account, Appearance, Subscriptions, Developer tabs.
  */
 import { cn, Modal, ModalBody, ModalContent, ModalHeader } from '@shadowob/ui'
 import { useNavigate } from '@tanstack/react-router'
-import { Bell, Code2, LogOut, Paintbrush, Rss, Shield, User } from 'lucide-react'
+import { Code2, LogOut, Paintbrush, Rss, Shield, User } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { disconnectSocket } from '../../lib/socket'
-import { useAuthStore } from '../../stores/auth.store'
+import { signOutAccount } from '../../lib/auth-session'
+import { showToast } from '../../lib/toast'
 import { AccountSettings } from './account'
 import { AppearanceSettings } from './appearance'
 import { ContentSubscriptionsSettings } from './content-subscriptions'
 import { DeveloperSettings } from './developer'
-import { NotificationSettings } from './notification'
 import { ProfileSettings } from './profile'
 
-export type SettingsModalTab =
-  | 'profile'
-  | 'account'
-  | 'appearance'
-  | 'notification'
-  | 'subscriptions'
-  | 'developer'
+export type SettingsModalTab = 'profile' | 'account' | 'appearance' | 'subscriptions' | 'developer'
 
 const MODAL_TABS: {
   id: SettingsModalTab
@@ -35,11 +28,6 @@ const MODAL_TABS: {
     id: 'appearance',
     icon: Paintbrush,
     labelKey: 'settings.tabAppearance',
-  },
-  {
-    id: 'notification',
-    icon: Bell,
-    labelKey: 'settings.tabNotification',
   },
   {
     id: 'subscriptions',
@@ -64,7 +52,7 @@ export function SettingsModal({
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { logout } = useAuthStore()
+  const [signingOut, setSigningOut] = useState(false)
   const [activeTab, setActiveTab] = useState<SettingsModalTab>(initialTab)
   const activeTabMeta = MODAL_TABS.find((tab) => tab.id === activeTab) ?? MODAL_TABS[0]!
   const ActiveTabIcon = activeTabMeta.icon
@@ -123,10 +111,17 @@ export function SettingsModal({
             <div className="pt-3 mt-3 border-t border-border-subtle">
               <button
                 type="button"
-                onClick={() => {
-                  disconnectSocket()
-                  logout()
-                  navigate({ to: '/login' })
+                disabled={signingOut}
+                onClick={async () => {
+                  setSigningOut(true)
+                  try {
+                    await signOutAccount()
+                    await navigate({ to: '/login' })
+                  } catch {
+                    showToast(t('settings.signOutFailed'), 'error')
+                  } finally {
+                    setSigningOut(false)
+                  }
                 }}
                 className="w-full flex items-center gap-2.5 px-3 py-2 rounded-full text-[13px] font-bold text-text-muted hover:text-danger hover:bg-danger/10 transition-all duration-200"
               >
@@ -141,7 +136,6 @@ export function SettingsModal({
             {activeTab === 'profile' && <ProfileSettings />}
             {activeTab === 'account' && <AccountSettings />}
             {activeTab === 'appearance' && <AppearanceSettings />}
-            {activeTab === 'notification' && <NotificationSettings />}
             {activeTab === 'subscriptions' && <ContentSubscriptionsSettings />}
             {activeTab === 'developer' && <DeveloperSettings />}
           </div>

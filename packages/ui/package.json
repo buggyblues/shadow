@@ -7,6 +7,9 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./views/login": "./src/views/login/index.tsx",
+    "./views/invite-code": "./src/views/invite-code/index.tsx",
+    "./views/preferences": "./src/views/preferences.ts",
     "./components/*": "./src/components/*",
     "./components/ui/*": "./src/components/ui/*",
     "./components/ui/empty-state": {

@@ -52,11 +52,8 @@ function mockCommunityEconomyApi() {
     if (path === '/api/wallet') {
       return Promise.resolve({ id: 'wallet-1', balance: 500, frozenAmount: 0 })
     }
-    if (path.startsWith('/api/wallet/transactions/count')) {
-      return Promise.resolve({ count: 0 })
-    }
-    if (path.startsWith('/api/wallet/transactions')) {
-      return Promise.resolve([])
+    if (path.startsWith('/api/wallet/transactions?')) {
+      return Promise.resolve({ items: [], total: 0, nextOffset: null })
     }
     if (path === '/api/friends') {
       return Promise.resolve([

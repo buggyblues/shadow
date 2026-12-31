@@ -1,0 +1,1346 @@
+{
+  "groups": {
+    "fair/equal": {
+      "admission": {
+        "batchMs": [
+          121,
+          88,
+          108
+        ],
+        "connectMs": [
+          211,
+          179,
+          186
+        ],
+        "p95us": [
+          98107,
+          73687,
+          93277
+        ],
+        "p99us": [
+          102216,
+          74794,
+          94465
+        ]
+      },
+      "clients": 384,
+      "endMs": {
+        "p50": 2425,
+        "p95": 4624,
+        "p99": 4768
+      },
+      "files": [
+        "first-fair.jsonl",
+        "second-fair.jsonl",
+        "third-fair.jsonl"
+      ],
+      "meanComputerPeakMiB": 7.89,
+      "meanCpuSeconds": 0.0008,
+      "measuredCpuJobs": 96,
+      "nodeHoursPer1000": 0.04154,
+      "orders": [
+        "ABABABABABABABABABABABABABABABAB",
+        "BABABABABABABABABABABABABABABABA",
+        "ABABABABABABABABABABABABABABABAB"
+      ],
+      "refused": 288,
+      "rssMiB": {
+        "controller": [
+          23.871,
+          23.75,
+          23.75
+        ],
+        "node": [
+          5.625,
+          5.75,
+          5.875
+        ],
+        "scheduler": [
+          4.375,
+          4.5,
+          4.5
+        ]
+      },
+      "runMs": {
+        "p50": 122,
+        "p95": 143,
+        "p99": 146
+      },
+      "runs": 3,
+      "successes": 96,
+      "tenants": {
+        "alpha": {
+          "endMs": {
+            "p50": 2425,
+            "p95": 4624,
+            "p99": 4768
+          },
+          "meanCpuSeconds": 0.0004,
+          "measuredCpuJobs": 48,
+          "runMs": {
+            "p50": 122,
+            "p95": 143,
+            "p99": 144
+          },
+          "successes": 48,
+          "waitMs": {
+            "p50": 2314,
+            "p95": 4481,
+            "p99": 4661
+          }
+        },
+        "beta": {
+          "endMs": {
+            "p50": 2398,
+            "p95": 4573,
+            "p99": 4741
+          },
+          "meanCpuSeconds": 0.0013,
+          "measuredCpuJobs": 48,
+          "runMs": {
+            "p50": 122,
+            "p95": 144,
+            "p99": 146
+          },
+          "successes": 48,
+          "waitMs": {
+            "p50": 2284,
+            "p95": 4454,
+            "p99": 4595
+          }
+        }
+      },
+      "throughput": 6.6871,
+      "waitMs": {
+        "p50": 2314,
+        "p95": 4481,
+        "p99": 4661
+      },
+      "wallMs": 14356
+    },
+    "fair/weighted": {
+      "admission": {
+        "batchMs": [
+          115,
+          102,
+          76
+        ],
+        "connectMs": [
+          295,
+          169,
+          172
+        ],
+        "p95us": [
+          96281,
+          81939,
+          53352
+        ],
+        "p99us": [
+          97410,
+          82447,
+          54547
+        ]
+      },
+      "clients": 384,
+      "endMs": {
+        "p50": 2462,
+        "p95": 4640,
+        "p99": 4806
+      },
+      "files": [
+        "first-fair.jsonl",
+        "second-fair.jsonl",
+        "third-fair.jsonl"
+      ],
+      "meanComputerPeakMiB": 7.89,
+      "meanCpuSeconds": 0.0008,
+      "measuredCpuJobs": 96,
+      "nodeHoursPer1000": 0.04155,
+      "orders": [
+        "ABBABBABBABBABBABBABBABBAAAAAAAA",
+        "BABABBABBABBABBABBABBABBAAAAAAAA",
+        "ABBABBABBABBABBABBABBABBAAAAAAAA"
+      ],
+      "refused": 288,
+      "rssMiB": {
+        "controller": [
+          24.211,
+          24.223,
+          24.148
+        ],
+        "node": [
+          5.625,
+          5.75,
+          5.875
+        ],
+        "scheduler": [
+          4.375,
+          4.5,
+          4.5
+        ]
+      },
+      "runMs": {
+        "p50": 121,
+        "p95": 143,
+        "p99": 145
+      },
+      "runs": 3,
+      "successes": 96,
+      "tenants": {
+        "alpha": {
+          "endMs": {
+            "p50": 3345,
+            "p95": 4770,
+            "p99": 4806
+          },
+          "meanCpuSeconds": 0.0004,
+          "measuredCpuJobs": 48,
+          "runMs": {
+            "p50": 119,
+            "p95": 143,
+            "p99": 145
+          },
+          "successes": 48,
+          "waitMs": {
+            "p50": 3238,
+            "p95": 4660,
+            "p99": 4677
+          }
+        },
+        "beta": {
+          "endMs": {
+            "p50": 1808,
+            "p95": 3544,
+            "p99": 3550
+          },
+          "meanCpuSeconds": 0.0013,
+          "measuredCpuJobs": 48,
+          "runMs": {
+            "p50": 121,
+            "p95": 144,
+            "p99": 144
+          },
+          "successes": 48,
+          "waitMs": {
+            "p50": 1695,
+            "p95": 3419,
+            "p99": 3439
+          }
+        }
+      },
+      "throughput": 6.6857,
+      "waitMs": {
+        "p50": 2349,
+        "p95": 4515,
+        "p99": 4677
+      },
+      "wallMs": 14359
+    },
+    "fault/failover": {
+      "admission": {
+        "batchMs": [
+          113,
+          108,
+          112
+        ],
+        "connectMs": [
+          212,
+          192,
+          207
+        ],
+        "p95us": [
+          97842,
+          89878,
+          91268
+        ],
+        "p99us": [
+          99278,
+          90846,
+          92822
+        ]
+      },
+      "clients": 384,
+      "endMs": {
+        "p50": 12655,
+        "p95": 30279,
+        "p99": 33559
+      },
+      "files": [
+        "fourth-fault.jsonl",
+        "second-fault.jsonl",
+        "third-fault.jsonl"
+      ],
+      "meanComputerPeakMiB": 40.88,
+      "meanCpuSeconds": 1.2091,
+      "measuredCpuJobs": 75,
+      "nodeHoursPer1000": 0.28288,
+      "orders": [
+        "ABABAAAABBAABAAAABAABAABBBBBBBBB",
+        "ABABAAAABBAABAAAABBAAAABBBBBBBBB",
+        "BABAAAAABBAABAAAABBAAAABBBBBBBBB"
+      ],
+      "recovery": {
+        "controllerMs": [
+          4716,
+          3269,
+          3545
+        ],
+        "nodeMs": [
+          659,
+          389,
+          209
+        ],
+        "offlineMs": [
+          3021,
+          3022,
+          3020
+        ],
+        "schedulerMs": [
+          98,
+          89,
+          92
+        ]
+      },
+      "refused": null,
+      "rssMiB": {
+        "controller": [
+          24.5,
+          23.875,
+          24.0
+        ],
+        "node": [
+          6.75,
+          5.75,
+          5.625
+        ],
+        "scheduler": [
+          5.5,
+          4.375,
+          4.375
+        ]
+      },
+      "runMs": {
+        "p50": 3198,
+        "p95": 5061,
+        "p99": 7269
+      },
+      "runs": 3,
+      "successes": 96,
+      "tenants": {
+        "alpha": {
+          "endMs": {
+            "p50": 10227,
+            "p95": 16017,
+            "p99": 16728
+          },
+          "meanCpuSeconds": 0.7012,
+          "measuredCpuJobs": 36,
+          "runMs": {
+            "p50": 1527,
+            "p95": 3989,
+            "p99": 4257
+          },
+          "successes": 48,
+          "waitMs": {
+            "p50": 8829,
+            "p95": 14580,
+            "p99": 14654
+          }
+        },
+        "beta": {
+          "endMs": {
+            "p50": 19151,
+            "p95": 31710,
+            "p99": 33559
+          },
+          "meanCpuSeconds": 1.678,
+          "measuredCpuJobs": 39,
+          "runMs": {
+            "p50": 3446,
+            "p95": 6667,
+            "p99": 7269
+          },
+          "successes": 48,
+          "waitMs": {
+            "p50": 16162,
+            "p95": 28035,
+            "p99": 30304
+          }
+        }
+      },
+      "throughput": 0.9819,
+      "waitMs": {
+        "p50": 10875,
+        "p95": 26964,
+        "p99": 30304
+      },
+      "wallMs": 97765
+    },
+    "mixed/mixed_load": {
+      "admission": {
+        "batchMs": [
+          97
+        ],
+        "connectMs": [
+          174
+        ],
+        "p95us": [
+          82872
+        ],
+        "p99us": [
+          84364
+        ]
+      },
+      "clients": 128,
+      "endMs": {
+        "p50": 9653,
+        "p95": 29959,
+        "p99": 30970
+      },
+      "files": [
+        "fourth-mixed.jsonl"
+      ],
+      "meanComputerPeakMiB": 41.1,
+      "meanCpuSeconds": 1.2263,
+      "measuredCpuJobs": 32,
+      "nodeHoursPer1000": 0.26891,
+      "orders": [
+        "BABAAAAABBAAAAABABAAAABBBBBBBBBB"
+      ],
+      "refused": 96,
+      "rssMiB": {
+        "controller": [
+          24.91
+        ],
+        "node": [
+          6.875
+        ],
+        "scheduler": [
+          5.5
+        ]
+      },
+      "runMs": {
+        "p50": 1758,
+        "p95": 4265,
+        "p99": 4775
+      },
+      "runs": 1,
+      "successes": 32,
+      "tenants": {
+        "alpha": {
+          "endMs": {
+            "p50": 6293,
+            "p95": 12766,
+            "p99": 12766
+          },
+          "meanCpuSeconds": 0.6899,
+          "measuredCpuJobs": 16,
+          "runMs": {
+            "p50": 1535,
+            "p95": 1758,
+            "p99": 1758
+          },
+          "successes": 16,
+          "waitMs": {
+            "p50": 4852,
+            "p95": 11354,
+            "p99": 11354
+          }
+        },
+        "beta": {
+          "endMs": {
+            "p50": 16510,
+            "p95": 30970,
+            "p99": 30970
+          },
+          "meanCpuSeconds": 1.7627,
+          "measuredCpuJobs": 16,
+          "runMs": {
+            "p50": 3665,
+            "p95": 4775,
+            "p99": 4775
+          },
+          "successes": 16,
+          "waitMs": {
+            "p50": 13067,
+            "p95": 27519,
+            "p99": 27519
+          }
+        }
+      },
+      "throughput": 1.033,
+      "waitMs": {
+        "p50": 7912,
+        "p95": 26499,
+        "p99": 27519
+      },
+      "wallMs": 30979
+    },
+    "mixed/weighted_load": {
+      "admission": {
+        "batchMs": [
+          94
+        ],
+        "connectMs": [
+          189
+        ],
+        "p95us": [
+          74709
+        ],
+        "p99us": [
+          75960
+        ]
+      },
+      "clients": 128,
+      "endMs": {
+        "p50": 42352,
+        "p95": 75455,
+        "p99": 76717
+      },
+      "files": [
+        "fourth-mixed.jsonl"
+      ],
+      "meanComputerPeakMiB": 40.92,
+      "meanCpuSeconds": 1.1569,
+      "measuredCpuJobs": 32,
+      "nodeHoursPer1000": 0.66556,
+      "orders": [
+        "ABBABBABBABBABBABBABBABBAAAAAAAA"
+      ],
+      "refused": 96,
+      "rssMiB": {
+        "controller": [
+          24.746
+        ],
+        "node": [
+          6.875
+        ],
+        "scheduler": [
+          5.5
+        ]
+      },
+      "runMs": {
+        "p50": 1404,
+        "p95": 3549,
+        "p99": 3688
+      },
+      "runs": 1,
+      "successes": 32,
+      "tenants": {
+        "alpha": {
+          "endMs": {
+            "p50": 58866,
+            "p95": 76717,
+            "p99": 76717
+          },
+          "meanCpuSeconds": 0.6297,
+          "measuredCpuJobs": 16,
+          "runMs": {
+            "p50": 1296,
+            "p95": 1404,
+            "p99": 1404
+          },
+          "successes": 16,
+          "waitMs": {
+            "p50": 57563,
+            "p95": 75457,
+            "p99": 75457
+          }
+        },
+        "beta": {
+          "endMs": {
+            "p50": 32924,
+            "p95": 65766,
+            "p99": 65766
+          },
+          "meanCpuSeconds": 1.684,
+          "measuredCpuJobs": 16,
+          "runMs": {
+            "p50": 3427,
+            "p95": 3688,
+            "p99": 3688
+          },
+          "successes": 16,
+          "waitMs": {
+            "p50": 29413,
+            "p95": 62275,
+            "p99": 62275
+          }
+        }
+      },
+      "throughput": 0.4174,
+      "waitMs": {
+        "p50": 41140,
+        "p95": 74096,
+        "p99": 75457
+      },
+      "wallMs": 76673
+    },
+    "reversed/mixed_load": {
+      "admission": {
+        "batchMs": [
+          87
+        ],
+        "connectMs": [
+          219
+        ],
+        "p95us": [
+          64944
+        ],
+        "p99us": [
+          65826
+        ]
+      },
+      "clients": 128,
+      "endMs": {
+        "p50": 9066,
+        "p95": 27569,
+        "p99": 28011
+      },
+      "files": [
+        "fourth-reversed.jsonl"
+      ],
+      "meanComputerPeakMiB": 41.22,
+      "meanCpuSeconds": 1.1316,
+      "measuredCpuJobs": 32,
+      "nodeHoursPer1000": 0.24336,
+      "orders": [
+        "BABABBBBAABBBBBBAABBBBAAAAAAAAAA"
+      ],
+      "refused": 96,
+      "rssMiB": {
+        "controller": [
+          24.898
+        ],
+        "node": [
+          6.75
+        ],
+        "scheduler": [
+          5.75
+        ]
+      },
+      "runMs": {
+        "p50": 1656,
+        "p95": 4001,
+        "p99": 4208
+      },
+      "runs": 1,
+      "successes": 32,
+      "tenants": {
+        "alpha": {
+          "endMs": {
+            "p50": 15196,
+            "p95": 28011,
+            "p99": 28011
+          },
+          "meanCpuSeconds": 1.616,
+          "measuredCpuJobs": 16,
+          "runMs": {
+            "p50": 3316,
+            "p95": 4208,
+            "p99": 4208
+          },
+          "successes": 16,
+          "waitMs": {
+            "p50": 11880,
+            "p95": 24695,
+            "p99": 24695
+          }
+        },
+        "beta": {
+          "endMs": {
+            "p50": 6121,
+            "p95": 11947,
+            "p99": 11947
+          },
+          "meanCpuSeconds": 0.6473,
+          "measuredCpuJobs": 16,
+          "runMs": {
+            "p50": 1441,
+            "p95": 1656,
+            "p99": 1656
+          },
+          "successes": 16,
+          "waitMs": {
+            "p50": 4611,
+            "p95": 10523,
+            "p99": 10523
+          }
+        }
+      },
+      "throughput": 1.1414,
+      "waitMs": {
+        "p50": 7574,
+        "p95": 24300,
+        "p99": 24695
+      },
+      "wallMs": 28035
+    },
+    "reversed/weighted_load": {
+      "admission": {
+        "batchMs": [
+          96
+        ],
+        "connectMs": [
+          186
+        ],
+        "p95us": [
+          79518
+        ],
+        "p99us": [
+          80575
+        ]
+      },
+      "clients": 128,
+      "endMs": {
+        "p50": 34780,
+        "p95": 74154,
+        "p99": 77635
+      },
+      "files": [
+        "fourth-reversed.jsonl"
+      ],
+      "meanComputerPeakMiB": 41.02,
+      "meanCpuSeconds": 1.1701,
+      "measuredCpuJobs": 32,
+      "nodeHoursPer1000": 0.67396,
+      "orders": [
+        "ABBABBABBABBABBABBABBABBAAAAAAAA"
+      ],
+      "refused": 96,
+      "rssMiB": {
+        "controller": [
+          24.746
+        ],
+        "node": [
+          6.75
+        ],
+        "scheduler": [
+          5.75
+        ]
+      },
+      "runMs": {
+        "p50": 1503,
+        "p95": 3673,
+        "p99": 3710
+      },
+      "runs": 1,
+      "successes": 32,
+      "tenants": {
+        "alpha": {
+          "endMs": {
+            "p50": 47345,
+            "p95": 77635,
+            "p99": 77635
+          },
+          "meanCpuSeconds": 1.715,
+          "measuredCpuJobs": 16,
+          "runMs": {
+            "p50": 3449,
+            "p95": 3710,
+            "p99": 3710
+          },
+          "successes": 16,
+          "waitMs": {
+            "p50": 43635,
+            "p95": 74195,
+            "p99": 74195
+          }
+        },
+        "beta": {
+          "endMs": {
+            "p50": 25188,
+            "p95": 49890,
+            "p99": 49890
+          },
+          "meanCpuSeconds": 0.6251,
+          "measuredCpuJobs": 16,
+          "runMs": {
+            "p50": 1298,
+            "p95": 1503,
+            "p99": 1503
+          },
+          "successes": 16,
+          "waitMs": {
+            "p50": 23845,
+            "p95": 48582,
+            "p99": 48582
+          }
+        }
+      },
+      "throughput": 0.4122,
+      "waitMs": {
+        "p50": 31465,
+        "p95": 70670,
+        "p99": 74195
+      },
+      "wallMs": 77640
+    },
+    "runc/load": {
+      "admission": {
+        "batchMs": [
+          109,
+          92,
+          87
+        ],
+        "connectMs": [
+          265,
+          181,
+          178
+        ],
+        "p95us": [
+          84030,
+          72707,
+          68344
+        ],
+        "p99us": [
+          85161,
+          74035,
+          70238
+        ]
+      },
+      "clients": 384,
+      "endMs": {
+        "p50": 6339,
+        "p95": 11674,
+        "p99": 12198
+      },
+      "files": [
+        "first-runc.jsonl",
+        "second-runc.jsonl",
+        "third-runc.jsonl"
+      ],
+      "meanComputerPeakMiB": 32.03,
+      "meanCpuSeconds": 0.6175,
+      "measuredCpuJobs": 96,
+      "nodeHoursPer1000": 0.10336,
+      "orders": [
+        "BABABAABBAABABABBAABBAABBAABBAAB",
+        "BABABABABABABAABBAABBAABBAABBABA",
+        "BABABAABABABABABABABABABAABBAABB"
+      ],
+      "refused": 288,
+      "rssMiB": {
+        "controller": [
+          24.0,
+          23.871,
+          23.75
+        ],
+        "node": [
+          5.75,
+          5.75,
+          5.75
+        ],
+        "scheduler": [
+          4.125,
+          4.5,
+          4.25
+        ]
+      },
+      "runMs": {
+        "p50": 1403,
+        "p95": 1583,
+        "p99": 1687
+      },
+      "runs": 3,
+      "successes": 96,
+      "tenants": {
+        "alpha": {
+          "endMs": {
+            "p50": 6044,
+            "p95": 11674,
+            "p99": 11868
+          },
+          "meanCpuSeconds": 0.6165,
+          "measuredCpuJobs": 48,
+          "runMs": {
+            "p50": 1412,
+            "p95": 1582,
+            "p99": 1629
+          },
+          "successes": 48,
+          "waitMs": {
+            "p50": 4685,
+            "p95": 10243,
+            "p99": 10438
+          }
+        },
+        "beta": {
+          "endMs": {
+            "p50": 6339,
+            "p95": 11601,
+            "p99": 12198
+          },
+          "meanCpuSeconds": 0.6184,
+          "measuredCpuJobs": 48,
+          "runMs": {
+            "p50": 1397,
+            "p95": 1610,
+            "p99": 1687
+          },
+          "successes": 48,
+          "waitMs": {
+            "p50": 4991,
+            "p95": 10164,
+            "p99": 10645
+          }
+        }
+      },
+      "throughput": 2.6874,
+      "waitMs": {
+        "p50": 4991,
+        "p95": 10195,
+        "p99": 10645
+      },
+      "wallMs": 35722
+    },
+    "systrap/load": {
+      "admission": {
+        "batchMs": [
+          114,
+          120,
+          96
+        ],
+        "connectMs": [
+          233,
+          191,
+          183
+        ],
+        "p95us": [
+          97614,
+          91227,
+          73669
+        ],
+        "p99us": [
+          99218,
+          105316,
+          74601
+        ]
+      },
+      "clients": 384,
+      "endMs": {
+        "p50": 18146,
+        "p95": 33673,
+        "p99": 38164
+      },
+      "files": [
+        "first-systrap.jsonl",
+        "second-systrap.jsonl",
+        "third-systrap.jsonl"
+      ],
+      "meanComputerPeakMiB": 49.46,
+      "meanCpuSeconds": 1.7909,
+      "measuredCpuJobs": 96,
+      "nodeHoursPer1000": 0.29756,
+      "orders": [
+        "ABABABABBABAABBAABBAABBAABBAABBA",
+        "ABABBBAABABAABBABBAABBAABBAABBAA",
+        "ABABAABBABABBABABBAABBAABBAABBAA"
+      ],
+      "refused": 288,
+      "rssMiB": {
+        "controller": [
+          23.875,
+          23.75,
+          23.625
+        ],
+        "node": [
+          5.75,
+          5.75,
+          5.5
+        ],
+        "scheduler": [
+          4.125,
+          4.375,
+          4.375
+        ]
+      },
+      "runMs": {
+        "p50": 3798,
+        "p95": 5500,
+        "p99": 6096
+      },
+      "runs": 3,
+      "successes": 96,
+      "tenants": {
+        "alpha": {
+          "endMs": {
+            "p50": 18463,
+            "p95": 33673,
+            "p99": 38164
+          },
+          "meanCpuSeconds": 1.8158,
+          "measuredCpuJobs": 48,
+          "runMs": {
+            "p50": 4042,
+            "p95": 5385,
+            "p99": 5919
+          },
+          "successes": 48,
+          "waitMs": {
+            "p50": 15016,
+            "p95": 29825,
+            "p99": 33722
+          }
+        },
+        "beta": {
+          "endMs": {
+            "p50": 17854,
+            "p95": 32848,
+            "p99": 37818
+          },
+          "meanCpuSeconds": 1.7659,
+          "measuredCpuJobs": 48,
+          "runMs": {
+            "p50": 3730,
+            "p95": 5500,
+            "p99": 6096
+          },
+          "successes": 48,
+          "waitMs": {
+            "p50": 14323,
+            "p95": 27553,
+            "p99": 32856
+          }
+        }
+      },
+      "throughput": 0.9335,
+      "waitMs": {
+        "p50": 14444,
+        "p95": 29825,
+        "p99": 33722
+      },
+      "wallMs": 102837
+    }
+  },
+  "lifecycle": [
+    "fourth-lifecycle.jsonl",
+    "second-lifecycle.jsonl"
+  ],
+  "live": {
+    "flow1-live.ndjson": {
+      "batches": 8,
+      "counts": {
+        "alpha.accepted": 19,
+        "alpha.tenant_full": 1517,
+        "beta.accepted": 13,
+        "beta.tenant_full": 499
+      },
+      "endMs": {
+        "p50": 9015,
+        "p95": 21859,
+        "p99": 22098
+      },
+      "maxAdmissionP99us": 408205,
+      "maxRssMiB": {
+        "controller": 44.137,
+        "node": 6.625,
+        "scheduler": 5.5
+      },
+      "meanCpuSeconds": 1.0841,
+      "measuredCpuJobs": 32,
+      "minAdmissionP99us": 160320,
+      "peakSlots": 4,
+      "runMs": {
+        "p50": 2385,
+        "p95": 5848,
+        "p99": 5888
+      },
+      "successes": 32,
+      "tenants": {
+        "alpha": {
+          "endMs": {
+            "p50": 8794,
+            "p95": 11391,
+            "p99": 11391
+          },
+          "meanCpuSeconds": 0.6887,
+          "measuredCpuJobs": 19,
+          "runMs": {
+            "p50": 1846,
+            "p95": 2579,
+            "p99": 2579
+          },
+          "successes": 19,
+          "waitMs": {
+            "p50": 6876,
+            "p95": 9002,
+            "p99": 9002
+          }
+        },
+        "beta": {
+          "endMs": {
+            "p50": 17742,
+            "p95": 22098,
+            "p99": 22098
+          },
+          "meanCpuSeconds": 1.6618,
+          "measuredCpuJobs": 13,
+          "runMs": {
+            "p50": 3488,
+            "p95": 5888,
+            "p99": 5888
+          },
+          "successes": 13,
+          "waitMs": {
+            "p50": 14254,
+            "p95": 18737,
+            "p99": 18737
+          }
+        }
+      },
+      "waitMs": {
+        "p50": 7294,
+        "p95": 18623,
+        "p99": 18737
+      },
+      "wallMs": 29571
+    },
+    "flow1-swap.ndjson": {
+      "batches": 8,
+      "counts": {
+        "alpha.accepted": 12,
+        "alpha.tenant_full": 1524,
+        "beta.accepted": 20,
+        "beta.tenant_full": 492
+      },
+      "endMs": {
+        "p50": 8002,
+        "p95": 21452,
+        "p99": 21818
+      },
+      "maxAdmissionP99us": 413086,
+      "maxRssMiB": {
+        "controller": 43.656,
+        "node": 6.75,
+        "scheduler": 5.5
+      },
+      "meanCpuSeconds": 1.023,
+      "measuredCpuJobs": 32,
+      "minAdmissionP99us": 106208,
+      "peakSlots": 4,
+      "runMs": {
+        "p50": 2043,
+        "p95": 5778,
+        "p99": 5902
+      },
+      "successes": 32,
+      "tenants": {
+        "alpha": {
+          "endMs": {
+            "p50": 14964,
+            "p95": 21818,
+            "p99": 21818
+          },
+          "meanCpuSeconds": 1.6585,
+          "measuredCpuJobs": 12,
+          "runMs": {
+            "p50": 3558,
+            "p95": 5902,
+            "p99": 5902
+          },
+          "successes": 12,
+          "waitMs": {
+            "p50": 11114,
+            "p95": 18523,
+            "p99": 18523
+          }
+        },
+        "beta": {
+          "endMs": {
+            "p50": 7393,
+            "p95": 9097,
+            "p99": 9150
+          },
+          "meanCpuSeconds": 0.6417,
+          "measuredCpuJobs": 20,
+          "runMs": {
+            "p50": 1695,
+            "p95": 2449,
+            "p99": 2562
+          },
+          "successes": 20,
+          "waitMs": {
+            "p50": 5986,
+            "p95": 7709,
+            "p99": 7709
+          }
+        }
+      },
+      "waitMs": {
+        "p50": 6089,
+        "p95": 18075,
+        "p99": 18523
+      },
+      "wallMs": 26186
+    },
+    "flow2-live.ndjson": {
+      "batches": 8,
+      "counts": {
+        "alpha.accepted": 20,
+        "alpha.tenant_full": 1516,
+        "beta.accepted": 12,
+        "beta.tenant_full": 500
+      },
+      "endMs": {
+        "p50": 7917,
+        "p95": 21814,
+        "p99": 22443
+      },
+      "maxAdmissionP99us": 369849,
+      "maxRssMiB": {
+        "controller": 44.215,
+        "node": 6.875,
+        "scheduler": 5.625
+      },
+      "meanCpuSeconds": 1.0246,
+      "measuredCpuJobs": 32,
+      "minAdmissionP99us": 111935,
+      "peakSlots": 4,
+      "runMs": {
+        "p50": 1999,
+        "p95": 5533,
+        "p99": 5913
+      },
+      "successes": 32,
+      "tenants": {
+        "alpha": {
+          "endMs": {
+            "p50": 7711,
+            "p95": 10253,
+            "p99": 10258
+          },
+          "meanCpuSeconds": 0.6466,
+          "measuredCpuJobs": 20,
+          "runMs": {
+            "p50": 1691,
+            "p95": 2325,
+            "p99": 2352
+          },
+          "successes": 20,
+          "waitMs": {
+            "p50": 6128,
+            "p95": 7933,
+            "p99": 7933
+          }
+        },
+        "beta": {
+          "endMs": {
+            "p50": 14907,
+            "p95": 22443,
+            "p99": 22443
+          },
+          "meanCpuSeconds": 1.6546,
+          "measuredCpuJobs": 12,
+          "runMs": {
+            "p50": 3663,
+            "p95": 5913,
+            "p99": 5913
+          },
+          "successes": 12,
+          "waitMs": {
+            "p50": 11201,
+            "p95": 19040,
+            "p99": 19040
+          }
+        }
+      },
+      "waitMs": {
+        "p50": 6226,
+        "p95": 18614,
+        "p99": 19040
+      },
+      "wallMs": 28958
+    },
+    "flow2-swap.ndjson": {
+      "batches": 8,
+      "counts": {
+        "alpha.accepted": 12,
+        "alpha.tenant_full": 1524,
+        "beta.accepted": 19,
+        "beta.tenant_full": 493
+      },
+      "endMs": {
+        "p50": 10523,
+        "p95": 23579,
+        "p99": 24331
+      },
+      "maxAdmissionP99us": 338401,
+      "maxRssMiB": {
+        "controller": 43.891,
+        "node": 6.5,
+        "scheduler": 5.375
+      },
+      "meanCpuSeconds": 1.1651,
+      "measuredCpuJobs": 31,
+      "minAdmissionP99us": 131018,
+      "peakSlots": 4,
+      "runMs": {
+        "p50": 2311,
+        "p95": 5701,
+        "p99": 6073
+      },
+      "successes": 31,
+      "tenants": {
+        "alpha": {
+          "endMs": {
+            "p50": 17102,
+            "p95": 24331,
+            "p99": 24331
+          },
+          "meanCpuSeconds": 1.8202,
+          "measuredCpuJobs": 12,
+          "runMs": {
+            "p50": 3939,
+            "p95": 6073,
+            "p99": 6073
+          },
+          "successes": 12,
+          "waitMs": {
+            "p50": 11826,
+            "p95": 20737,
+            "p99": 20737
+          }
+        },
+        "beta": {
+          "endMs": {
+            "p50": 9127,
+            "p95": 11056,
+            "p99": 11056
+          },
+          "meanCpuSeconds": 0.7514,
+          "measuredCpuJobs": 19,
+          "runMs": {
+            "p50": 1989,
+            "p95": 2598,
+            "p99": 2598
+          },
+          "successes": 19,
+          "waitMs": {
+            "p50": 6739,
+            "p95": 9255,
+            "p99": 9255
+          }
+        }
+      },
+      "waitMs": {
+        "p50": 7893,
+        "p95": 20005,
+        "p99": 20737
+      },
+      "wallMs": 28273
+    }
+  },
+  "readyMs": {
+    "runc": [
+      566,
+      569,
+      654
+    ],
+    "systrap": [
+      849,
+      745,
+      746
+    ]
+  }
+}

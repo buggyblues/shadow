@@ -33,7 +33,7 @@ const POSTGRES_CONFIG = {
 const MINIO_CONFIG = {
   user: 'minioadmin',
   password: 'minioadmin',
-  service: 'minio',
+  service: 'objects',
   endpoint: 'http://localhost:9000',
   // Support custom container name for direct docker run
   container: process.env.MINIO_CONTAINER || null,
@@ -164,9 +164,9 @@ function exportMinio(dist) {
   fs.mkdirSync(usersDir, { recursive: true })
 
   // Check if minio is running
-  if (!isContainerRunning('minio')) {
-    console.error('\x1b[31m✖ MinIO container is not running\x1b[0m')
-    console.log('  Start it with: docker compose up -d minio')
+  if (!isContainerRunning(MINIO_CONFIG.service)) {
+    console.error('\x1b[31m✖ Object storage is not running\x1b[0m')
+    console.log('  Start it with: docker compose up -d objects')
     console.log('  Or for direct docker run:')
     console.log(
       '  MINIO_CONTAINER=name MINIO_PORT=9000 node scripts/docker.mjs export minio --dist ./backups',
@@ -425,9 +425,9 @@ function importMinio(dist) {
   }
 
   // Check if minio is running
-  if (!isContainerRunning('minio')) {
-    console.error('\x1b[31m✖ MinIO container is not running\x1b[0m')
-    console.log('  Start it with: docker compose up -d minio')
+  if (!isContainerRunning(MINIO_CONFIG.service)) {
+    console.error('\x1b[31m✖ Object storage is not running\x1b[0m')
+    console.log('  Start it with: docker compose up -d objects')
     console.log('  Or set MINIO_CONTAINER and MINIO_PORT env vars for direct docker run')
     process.exit(1)
   }

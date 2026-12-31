@@ -7,9 +7,9 @@
  *   1. REST API — auth, messages, reactions, threads, channels, servers
  *   2. Socket.IO — real-time events, room joins, typing, presence
  *   3. Integration — send via REST, receive via Socket; send via Socket, verify via REST
- *   4. Friendships, Notifications, Search, Invites
+ *   4. Friendships, Search, Invites
  *
- * Requires: docker compose postgres running on localhost:5432
+ * Set DATABASE_URL to an isolated PostgreSQL database with the SQL migrations applied.
  */
 
 import { createServer } from 'node:http'
@@ -20,11 +20,10 @@ import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { Server as SocketIOServer } from 'socket.io'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createApp } from '../src/app'
-import { type AppContainer, createAppContainer } from '../src/container'
+import { createApp } from '../src/bootstrap/application'
+import { type AppContainer, createAppContainer } from '../src/bootstrap/services'
 import type { Database } from '../src/db'
 import * as schema from '../src/db/schema'
-import { signAccessToken } from '../src/lib/jwt'
 import { setupWebSocket } from '../src/ws'
 
 /* ═══════════════════════════════════════════════════════
@@ -38,6 +37,7 @@ let db: Database
 let container: AppContainer
 let httpServer: ReturnType<typeof createServer>
 let io: SocketIOServer
+let stopNotificationCenter: (() => Promise<void>) | undefined
 let baseUrl: string
 
 // Test identities
@@ -88,7 +88,7 @@ beforeAll(async () => {
     cors: { origin: '*' },
     transports: ['websocket'],
   })
-  setupWebSocket(io, container)
+  stopNotificationCenter = await setupWebSocket(io, container)
   container.register({ io: asValue(io) })
 
   // Start server on random port
@@ -110,11 +110,8 @@ beforeAll(async () => {
   })
   userId = user1!.id
   await db.update(schema.users).set({ isAdmin: true }).where(eq(schema.users.id, userId))
-  userToken = signAccessToken({
-    userId,
-    email: user1!.email,
-    username: user1!.username,
-  })
+  userToken = (await container.resolve('accountCredentials').createSessionTokens(user1!))
+    .accessToken
 
   const user2 = await userDao.create({
     email: `sdk-e2e-2-${ts}@test.local`,
@@ -122,11 +119,8 @@ beforeAll(async () => {
     passwordHash: 'not-used',
   })
   user2Id = user2!.id
-  user2Token = signAccessToken({
-    userId: user2Id,
-    email: user2!.email,
-    username: user2!.username,
-  })
+  user2Token = (await container.resolve('accountCredentials').createSessionTokens(user2!))
+    .accessToken
 
   // Create a server and channel
   const channelService = container.resolve('channelService')
@@ -170,6 +164,7 @@ afterAll(async () => {
   socket2?.disconnect()
   // Give handlers time to process disconnect events before closing IO/DB
   await new Promise((r) => setTimeout(r, 200))
+  await stopNotificationCenter?.()
   io?.close()
   httpServer?.close()
   await new Promise((r) => setTimeout(r, 100))
@@ -186,7 +181,6 @@ describe('SDK Constants', () => {
     expect(CLIENT_EVENTS.MESSAGE_SEND).toBe('message:send')
     expect(SERVER_EVENTS.MESSAGE_NEW).toBe('message:new')
     expect(SERVER_EVENTS.REACTION_ADD).toBe('reaction:add')
-    expect(SERVER_EVENTS.NOTIFICATION_NEW).toBe('notification:new')
   })
 })
 
@@ -266,8 +260,8 @@ describe('ShadowClient REST API', () => {
   })
 
   it('sendHeartbeat() succeeds for agent', async () => {
-    const agentService = container.resolve('agentService')
-    const agent = await agentService.create({
+    const botService = container.resolve('botService')
+    const agent = await botService.create({
       name: 'SDK Test Bot',
       username: `sdktestbot_${Date.now().toString(36)}`,
       kernelType: 'openclaw',
@@ -275,7 +269,7 @@ describe('ShadowClient REST API', () => {
       ownerId: userId,
     })
 
-    const tokenResult = await agentService.generateToken(agent.id, userId)
+    const tokenResult = await botService.generateToken(agent.id, userId)
     const botClient = new ShadowClient(baseUrl, tokenResult.token)
 
     const result = await botClient.sendHeartbeat(agent.id)
@@ -283,7 +277,7 @@ describe('ShadowClient REST API', () => {
   })
 
   it('interactive block: send → click button → echo arrives with values', async () => {
-    // Buddy posts an interactive block
+    // Bot posts an interactive block
     const block = {
       id: `ia_${Date.now().toString(36)}`,
       kind: 'buttons' as const,
@@ -587,7 +581,7 @@ describe('ShadowClient Friendships', () => {
 
   it('sendFriendRequest() sends a request', async () => {
     const me2 = await client2.getMe()
-    const result = await client.sendFriendRequest(me2.username)
+    const result = await client.sendFriendRequest(me2.id)
     expect(result).toBeDefined()
     friendRequestId = result.id
   })
@@ -618,43 +612,6 @@ describe('ShadowClient Friendships', () => {
     const f = friends[0]
     const result = await client.removeFriend(f.friendshipId)
     expect(result.success).toBe(true)
-  })
-})
-
-/* ═══════════════════════════════════════════════════════
-   Additional REST API Tests — Notifications
-   ═══════════════════════════════════════════════════════ */
-
-describe('ShadowClient Notifications (extended)', () => {
-  it('getUnreadCount() returns a count', async () => {
-    const result = await client.getUnreadCount()
-    expect(result).toHaveProperty('count')
-    expect(typeof result.count).toBe('number')
-  })
-
-  it('markAllNotificationsRead() succeeds', async () => {
-    const result = await client.markAllNotificationsRead()
-    expect(result.success).toBe(true)
-  })
-
-  it('getNotificationPreferences() returns preferences', async () => {
-    const prefs = await client.getNotificationPreferences()
-    expect(prefs).toHaveProperty('strategy')
-  })
-
-  it('updateNotificationPreferences() updates strategy', async () => {
-    const updated = await client.updateNotificationPreferences({
-      strategy: 'mention_only',
-    })
-    expect(updated.strategy).toBe('mention_only')
-
-    // Reset
-    await client.updateNotificationPreferences({ strategy: 'all' })
-  })
-
-  it('getScopedUnread() returns scoped readouts', async () => {
-    const scoped = await client.getScopedUnread()
-    expect(scoped).toBeDefined()
   })
 })
 
@@ -696,13 +653,14 @@ describe('ShadowClient Search', () => {
   it('searchMessages() returns results', async () => {
     // First send a message with unique content
     await client.sendMessage(channelId, 'Unique search term xyz123')
-    // Small delay for indexing
-    await new Promise((r) => setTimeout(r, 300))
     const result = await client.searchMessages({
       q: 'xyz123',
       serverId,
     })
-    expect(result.messages).toBeDefined()
+    expect(result.messages).toContainEqual(
+      expect.objectContaining({ content: 'Unique search term xyz123' }),
+    )
+    expect(result.nextOffset).toBeNull()
   })
 })
 
@@ -759,12 +717,12 @@ describe('ShadowClient Pins & Reactions', () => {
     const msg = await client.sendMessage(channelId, 'Pin me!')
     msgId = msg.id
 
-    await client.pinMessage(msgId, channelId)
-    const pinned = await client.getPinnedMessages(channelId)
+    await client.pinMessage(channelId, msgId)
+    const { messages: pinned } = await client.getPinnedMessages(channelId)
     expect(pinned.some((m: { id: string }) => m.id === msgId)).toBe(true)
 
-    await client.unpinMessage(msgId, channelId)
-    const pinned2 = await client.getPinnedMessages(channelId)
+    await client.unpinMessage(channelId, msgId)
+    const { messages: pinned2 } = await client.getPinnedMessages(channelId)
     expect(pinned2.some((m: { id: string }) => m.id === msgId)).toBe(false)
   })
 
@@ -809,7 +767,12 @@ describe('ShadowClient Server Members', () => {
 
   it('listServers() returns user servers', async () => {
     const servers = await client.listServers()
-    expect(servers.length).toBeGreaterThanOrEqual(1)
+    const entry = servers.find((item) => item.server.id === serverId)
+    expect(entry).toMatchObject({
+      server: { id: serverId },
+      member: { serverId, userId, role: 'owner' },
+    })
+    expect(entry).not.toHaveProperty('id')
   })
 
   it('discoverServers() is accessible', async () => {

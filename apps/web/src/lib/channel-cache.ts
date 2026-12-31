@@ -22,14 +22,6 @@ interface ChannelBootstrapCache<TChannel extends ChannelCacheItem = ChannelCache
     id?: string | null
     slug?: string | null
   } | null
-  buddyInboxes?: BuddyInboxCacheEntry<TChannel>[]
-}
-
-interface BuddyInboxCacheEntry<TChannel extends ChannelCacheItem = ChannelCacheItem> {
-  agent?: {
-    id?: string | null
-  } | null
-  channel?: TChannel | null
 }
 
 const CHANNEL_COLLECTION_PREFIXES = ['channels', 'server-index-channels'] as const
@@ -117,28 +109,6 @@ function sameChannelSnapshot(
   })
 }
 
-function getInboxSignature(entry: unknown) {
-  const inbox = entry as {
-    agent?: { id?: string | null } | null
-    channel?: ChannelCacheItem | null
-    canManage?: boolean
-  }
-  return [
-    inbox.agent?.id ?? '',
-    inbox.channel?.id ?? '',
-    inbox.channel?.isArchived ? '1' : '0',
-    inbox.channel?.updatedAt ?? '',
-    inbox.canManage ? '1' : '0',
-  ].join(':')
-}
-
-function sameInboxSnapshot(current: readonly unknown[] | undefined, next: readonly unknown[]) {
-  if (!current || current.length !== next.length) return false
-  return current.every(
-    (entry, index) => getInboxSignature(entry) === getInboxSignature(next[index]),
-  )
-}
-
 function bootstrapMatchesServerOrChannel(
   bootstrap: ChannelBootstrapCache,
   serverKeys: ReadonlySet<string>,
@@ -147,7 +117,6 @@ function bootstrapMatchesServerOrChannel(
   if (channelId) {
     if (bootstrap.channel?.id === channelId) return true
     if (bootstrap.channels?.some((channel) => channel.id === channelId)) return true
-    if (bootstrap.buddyInboxes?.some((entry) => entry.channel?.id === channelId)) return true
   }
 
   if (serverKeys.size === 0) return false
@@ -204,18 +173,6 @@ export function seedServerChannelSnapshot<TChannel extends ChannelCacheItem>(
   for (const queryKey of channelCollectionQueryKeys(serverKeys)) {
     queryClient.setQueryData<TChannel[]>(queryKey, (current) =>
       sameChannelSnapshot(current, channels) ? current : channels.slice(),
-    )
-  }
-}
-
-export function seedBuddyInboxSnapshot<TInbox>(
-  queryClient: QueryClient,
-  serverKeys: readonly string[],
-  inboxes: readonly TInbox[],
-) {
-  for (const serverKey of serverKeys) {
-    queryClient.setQueryData<TInbox[]>(['buddy-inboxes', serverKey], (current) =>
-      sameInboxSnapshot(current, inboxes) ? current : inboxes.slice(),
     )
   }
 }
@@ -291,79 +248,21 @@ export function patchChannelAcrossCachedCollections<TChannel extends ChannelCach
   )
 }
 
-export function upsertBuddyInboxChannel<TChannel extends ChannelCacheItem>(
-  queryClient: QueryClient,
-  serverKeys: readonly string[],
-  agentId: string,
-  channel: TChannel,
-) {
-  for (const serverKey of serverKeys) {
-    queryClient.setQueryData<BuddyInboxCacheEntry<TChannel>[]>(
-      ['buddy-inboxes', serverKey],
-      (current) => {
-        if (!current?.length) return current
-        let found = false
-        const next = current.map((entry) => {
-          if (entry.agent?.id !== agentId) return entry
-          found = true
-          return { ...entry, channel }
-        })
-        return found ? next : current
-      },
-    )
-  }
-
-  queryClient.setQueriesData<ChannelBootstrapCache<TChannel>>(
-    { queryKey: ['channel-bootstrap'] },
-    (current) => {
-      if (!current || !bootstrapMatchesServerOrChannel(current, new Set(serverKeys), channel.id)) {
-        return current
-      }
-      if (!current.buddyInboxes?.length) return current
-
-      let found = false
-      const buddyInboxes = current.buddyInboxes.map((entry) => {
-        if (entry.agent?.id !== agentId) return entry
-        found = true
-        return { ...entry, channel }
-      })
-
-      return found ? { ...current, buddyInboxes } : current
-    },
-  )
-  queryClient.setQueryData<TChannel>(['channel', channel.id], (current) =>
-    current ? ({ ...current, ...channel, id: current.id } as TChannel) : channel,
-  )
-}
-
 export function invalidateServerChannelState(
   queryClient: QueryClient,
   serverKeys: readonly string[],
   options: {
     includeChannelLists?: boolean
-    includeBuddyInboxes?: boolean
     includeBootstrap?: boolean
   } = {},
 ) {
-  const {
-    includeChannelLists = true,
-    includeBuddyInboxes = false,
-    includeBootstrap = true,
-  } = options
+  const { includeChannelLists = true, includeBootstrap = true } = options
 
   if (includeChannelLists) {
     const queryKeys =
       serverKeys.length > 0
         ? channelCollectionQueryKeys(serverKeys)
         : CHANNEL_COLLECTION_PREFIXES.map((prefix) => [prefix] as const)
-    for (const queryKey of queryKeys) {
-      void queryClient.invalidateQueries({ queryKey })
-    }
-  }
-
-  if (includeBuddyInboxes) {
-    const queryKeys =
-      serverKeys.length > 0 ? serverKeys.map((serverKey) => ['buddy-inboxes', serverKey]) : []
     for (const queryKey of queryKeys) {
       void queryClient.invalidateQueries({ queryKey })
     }

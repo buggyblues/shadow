@@ -1,4 +1,4 @@
-import { InviteCodeDialog, type InviteCodeDialogText } from '@shadowob/views/invite-code'
+import { InviteCodeDialog, type InviteCodeDialogText } from '@shadowob/ui/views/invite-code'
 import type { TFunction } from 'i18next'
 import type React from 'react'
 import { useEffect, useMemo, useState } from 'react'

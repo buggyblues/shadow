@@ -1,0 +1,57 @@
+{
+    "test": "studio-picker",
+    "transport": "fastify.inject",
+    "identity": "fixture",
+    "studioDataHost": true,
+    "fullComposer": true,
+    "invalidHostHidden": true,
+    "liveCloud": true,
+    "nonEditorDenied": true,
+    "writeDenied": true,
+    "widths": [
+        {
+            "width": 320,
+            "firstListMs": 2550,
+            "hostCommand": true,
+            "automatic": true,
+            "approval": true,
+            "action": "create",
+            "readOnlyTask": true,
+            "requiresExplicitAttachment": true,
+            "reopened": true,
+            "unbind": true,
+            "fits": true
+        },
+        {
+            "width": 412,
+            "firstListMs": 2421,
+            "hostCommand": true,
+            "automatic": true,
+            "approval": true,
+            "action": "reuse",
+            "readOnlyTask": true,
+            "requiresExplicitAttachment": true,
+            "reopened": true,
+            "unbind": true,
+            "fits": true
+        },
+        {
+            "width": 920,
+            "firstListMs": 2138,
+            "hostCommand": true,
+            "automatic": true,
+            "approval": true,
+            "action": "reuse",
+            "readOnlyTask": true,
+            "requiresExplicitAttachment": true,
+            "reopened": true,
+            "unbind": true,
+            "fits": true
+        }
+    ],
+    "projectCapVisible": true,
+    "computerProvisioned": true,
+    "localDraftHint": true,
+    "noDraftSent": true,
+    "retriedSameApproval": true
+}

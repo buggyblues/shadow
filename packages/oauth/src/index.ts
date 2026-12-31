@@ -11,7 +11,7 @@ export {
 } from './authorization'
 export { ShadowOAuth } from './client'
 export type {
-  ShadowOAuthBuddy,
+  ShadowOAuthBot,
   ShadowOAuthChannel,
   ShadowOAuthCommerceEntitlementAccess,
   ShadowOAuthCommerceEntitlementRedeemInput,

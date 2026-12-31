@@ -1,0 +1,17 @@
+{
+    "expiryOneLine": true,
+    "guardedRecovery": true,
+    "live": true,
+    "localized": true,
+    "navVisible": true,
+    "noOverflow": true,
+    "olderWindowRefused": true,
+    "sameOrigin": true,
+    "secondSessionIntact": true,
+    "test": "shared-memory-console",
+    "widths": [
+        1320,
+        390,
+        320
+    ]
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ChannelService } from '../src/services/channel.service'
+import { ChannelService } from '../src/modules/messaging/services/channel.service'
 
 type ChannelServiceDeps = ConstructorParameters<typeof ChannelService>[0]
 
@@ -27,7 +27,7 @@ function makeChannel(input: { id: string; name: string; isPrivate?: boolean }) {
 
 function setup(overrides: Partial<ChannelServiceDeps> = {}) {
   const channelDao = {
-    create: vi.fn(),
+    createForMember: vi.fn(),
     findByServerId: vi.fn().mockResolvedValue([]),
     findByServerIdAndNamePrefix: vi.fn().mockResolvedValue([]),
     findDirectChannelsForUser: vi.fn().mockResolvedValue([]),
@@ -55,8 +55,10 @@ function setup(overrides: Partial<ChannelServiceDeps> = {}) {
 
 describe('ChannelService.create', () => {
   it('allows a regular Space member to create a channel', async () => {
-    const { channelDao, channelMemberDao, policyService, service } = setup()
-    channelDao.create.mockResolvedValue(makeChannel({ id: 'channel-1', name: 'member-channel' }))
+    const { channelDao, policyService, service } = setup()
+    channelDao.createForMember.mockResolvedValue(
+      makeChannel({ id: 'channel-1', name: 'member-channel' }),
+    )
 
     const channel = await service.create(
       'server-1',
@@ -65,7 +67,10 @@ describe('ChannelService.create', () => {
     )
 
     expect(policyService.requireServerRole).toHaveBeenCalledWith('user-1', 'server-1', 'member')
-    expect(channelMemberDao.add).toHaveBeenCalledWith('channel-1', 'user-1')
+    expect(channelDao.createForMember).toHaveBeenCalledWith(
+      expect.objectContaining({ serverId: 'server-1', name: 'member-channel' }),
+      'user-1',
+    )
     expect(channel.name).toBe('member-channel')
   })
 })
@@ -206,9 +211,9 @@ describe('ChannelService.listDirectChannels', () => {
                 attachmentCount: 0,
                 attachmentPreviews: [],
                 author: {
-                  id: 'buddy-1',
-                  username: 'buddy',
-                  displayName: 'Buddy',
+                  id: 'bot-1',
+                  username: 'bot',
+                  displayName: 'Bot',
                 },
               },
               memberPreviews: [],
@@ -224,9 +229,9 @@ describe('ChannelService.listDirectChannels', () => {
         kind: 'dm',
         name: 'Direct Message',
         otherUser: {
-          id: 'buddy-1',
-          username: 'buddy',
-          displayName: 'Buddy',
+          id: 'bot-1',
+          username: 'bot',
+          displayName: 'Bot',
           avatarUrl: null,
           status: 'online',
           isBot: true,
@@ -242,8 +247,26 @@ describe('ChannelService.listDirectChannels', () => {
       lastMessagePreview: {
         id: 'message-1',
         content: 'latest direct message',
-        author: { id: 'buddy-1', username: 'buddy' },
+        author: { id: 'bot-1', username: 'bot' },
       },
     })
+  })
+})
+
+describe('Channel member authority', () => {
+  it('distinguishes a genuinely empty channel from a failed database read', async () => {
+    const getMembers = vi
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(new Error('DB unavailable'))
+    const serverMembers = vi.fn()
+    const { service } = setup({
+      channelMemberDao: { getMembers } as never,
+      serverService: { getMembers: serverMembers } as never,
+    })
+    const members = () => service.getChannelMembers('ch', 'srv', { channel: { kind: 'server' } })
+    await expect(members()).resolves.toEqual([])
+    await expect(members()).rejects.toThrow('DB unavailable')
+    expect(serverMembers).not.toHaveBeenCalled()
   })
 })

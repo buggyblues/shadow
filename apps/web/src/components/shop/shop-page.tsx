@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { spaceProducts } from '../../lib/shop-api'
 import { fetchApi } from '../../lib/api'
 import {
   type EntitlementOwnership,
@@ -452,8 +453,7 @@ function FavoriteProducts({
 
   const { data: productsData, isLoading } = useQuery({
     queryKey: ['shop-products', serverId],
-    queryFn: () =>
-      fetchApi<{ products: Product[]; total: number }>(`/api/servers/${serverId}/shop/products`),
+    queryFn: ({ signal }) => spaceProducts(serverId, {}, signal),
   })
 
   const { data: entitlements = [] } = useQuery({
@@ -461,7 +461,7 @@ function FavoriteProducts({
     queryFn: () => fetchApi<EntitlementOwnership[]>('/api/entitlements'),
   })
 
-  const products = (productsData?.products || []).filter((p) => favoriteIds.includes(p.id))
+  const products = (productsData || []).filter((p) => favoriteIds.includes(p.id))
 
   if (isLoading) {
     return (
@@ -591,10 +591,7 @@ function ShopBrowse({
 
   const { data: productsData, isLoading: isProductsLoading } = useQuery({
     queryKey: ['shop-products', serverId, activeCategoryId],
-    queryFn: () =>
-      fetchApi<{ products: Product[]; total: number }>(
-        `/api/servers/${serverId}/shop/products${activeCategoryId ? `?categoryId=${activeCategoryId}` : ''}`,
-      ),
+    queryFn: ({ signal }) => spaceProducts(serverId, { categoryId: activeCategoryId }, signal),
   })
 
   const { data: entitlements = [] } = useQuery({
@@ -603,7 +600,7 @@ function ShopBrowse({
   })
 
   const categories = categoriesData || []
-  const products = productsData?.products || []
+  const products = productsData || []
 
   // Filter + sort
   const filtered = useMemo(() => {

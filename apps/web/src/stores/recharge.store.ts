@@ -3,13 +3,8 @@ import { create } from 'zustand'
 export type RechargeStep = 'select' | 'pay' | 'success'
 export type RechargeTier = string
 export type RechargeContext = {
-  source: 'wallet' | 'cloud-computer' | 'chat' | 'shop'
-  cloudComputerId?: string
-  cloudComputerName?: string
-  hourlyCost?: number
-  resumeAfterPayment?: boolean
+  source: 'wallet' | 'chat' | 'shop'
 }
-export type RechargeFollowUpStatus = 'idle' | 'running' | 'succeeded' | 'failed'
 
 interface RechargeState {
   isOpen: boolean
@@ -23,8 +18,6 @@ interface RechargeState {
   usdCents: number
   loading: boolean
   context: RechargeContext | null
-  followUpStatus: RechargeFollowUpStatus
-  followUpError: string | null
 
   openModal: () => void
   openModalWithContext: (context: RechargeContext) => void
@@ -40,7 +33,6 @@ interface RechargeState {
     usdCents: number
   }) => void
   setLoading: (v: boolean) => void
-  setFollowUp: (status: RechargeFollowUpStatus, error?: string | null) => void
   reset: () => void
 }
 
@@ -56,8 +48,6 @@ const initialState = {
   usdCents: 0,
   loading: false,
   context: null as RechargeContext | null,
-  followUpStatus: 'idle' as RechargeFollowUpStatus,
-  followUpError: null as string | null,
 }
 
 export const useRechargeStore = create<RechargeState>((set) => ({
@@ -69,8 +59,6 @@ export const useRechargeStore = create<RechargeState>((set) => ({
       step: 'select',
       selectedTier: '3000',
       context: { source: 'wallet' },
-      followUpStatus: 'idle',
-      followUpError: null,
     }),
   openModalWithContext: (context) =>
     set({
@@ -78,8 +66,6 @@ export const useRechargeStore = create<RechargeState>((set) => ({
       step: 'select',
       selectedTier: '3000',
       context,
-      followUpStatus: 'idle',
-      followUpError: null,
     }),
   closeModal: () => set(initialState),
   setStep: (step) => set({ step }),
@@ -94,6 +80,5 @@ export const useRechargeStore = create<RechargeState>((set) => ({
       usdCents: info.usdCents,
     }),
   setLoading: (loading) => set({ loading }),
-  setFollowUp: (followUpStatus, followUpError = null) => set({ followUpStatus, followUpError }),
   reset: () => set(initialState),
 }))

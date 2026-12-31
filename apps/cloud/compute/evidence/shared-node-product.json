@@ -1,0 +1,693 @@
+{
+    "arch": "aarch64",
+    "cgroupVerified": true,
+    "cleaned": true,
+    "cpuMilli": 500,
+    "cpus": 2,
+    "docker": "29.5.2",
+    "driver": "native",
+    "hostCount": 1,
+    "kernel": "6.8.0-117-generic",
+    "memoryMiB": 224,
+    "networkNone": true,
+    "nonRoot": true,
+    "pids": 140,
+    "privateFilesystem": true,
+    "queueReplayedOnce": true,
+    "ramMiB": 1455,
+    "receiptScoped": true,
+    "revocationClosed": true,
+    "runcDenied": true,
+    "runsc": "release-20261226.0",
+    "runscGuestVerified": true,
+    "runtime": "systrap",
+    "sameGuests": true,
+    "sameNameIsolated": true,
+    "terminalReconnected": true,
+    "test": "shared-node",
+    "trials": [
+        {
+            "batches": [
+                {
+                    "clients": 48,
+                    "elapsedMs": 855,
+                    "perSecond": 56.14,
+                    "phase": "dual",
+                    "resources": {
+                        "north": {
+                            "cpuUs": 36735,
+                            "endBytes": 11505664,
+                            "peakBytes": 12017664,
+                            "startBytes": 9875456,
+                            "throttledPeriods": 0
+                        },
+                        "south": {
+                            "cpuUs": 41393,
+                            "endBytes": 11350016,
+                            "peakBytes": 11874304,
+                            "startBytes": 10149888,
+                            "throttledPeriods": 0
+                        }
+                    },
+                    "results": {
+                        "north": {
+                            "backpressure": 10,
+                            "completionMs": [
+                                141,
+                                177,
+                                187,
+                                201,
+                                213,
+                                240,
+                                249,
+                                260,
+                                272,
+                                288,
+                                299,
+                                309,
+                                320,
+                                338,
+                                719,
+                                754,
+                                764,
+                                774,
+                                784,
+                                794,
+                                807,
+                                820,
+                                843,
+                                851
+                            ],
+                            "count": 24,
+                            "p50": 309,
+                            "p95": 843,
+                            "p99": 851
+                        },
+                        "south": {
+                            "backpressure": 10,
+                            "completionMs": [
+                                73,
+                                172,
+                                188,
+                                196,
+                                206,
+                                235,
+                                249,
+                                261,
+                                273,
+                                284,
+                                296,
+                                305,
+                                316,
+                                335,
+                                749,
+                                759,
+                                769,
+                                780,
+                                790,
+                                801,
+                                816,
+                                839,
+                                847,
+                                855
+                            ],
+                            "count": 24,
+                            "p50": 305,
+                            "p95": 847,
+                            "p99": 855
+                        }
+                    }
+                },
+                {
+                    "clients": 24,
+                    "elapsedMs": 714,
+                    "perSecond": 33.61,
+                    "phase": "quiet",
+                    "resources": {
+                        "north": {
+                            "cpuUs": 91,
+                            "endBytes": 11517952,
+                            "peakBytes": 12042240,
+                            "startBytes": 11517952,
+                            "throttledPeriods": 0
+                        },
+                        "south": {
+                            "cpuUs": 41232,
+                            "endBytes": 11456512,
+                            "peakBytes": 11980800,
+                            "startBytes": 11378688,
+                            "throttledPeriods": 0
+                        }
+                    },
+                    "results": {
+                        "south": {
+                            "backpressure": 10,
+                            "completionMs": [
+                                74,
+                                87,
+                                95,
+                                103,
+                                113,
+                                120,
+                                127,
+                                133,
+                                140,
+                                148,
+                                157,
+                                163,
+                                169,
+                                175,
+                                642,
+                                651,
+                                661,
+                                669,
+                                676,
+                                684,
+                                693,
+                                700,
+                                707,
+                                714
+                            ],
+                            "count": 24,
+                            "p50": 163,
+                            "p95": 707,
+                            "p99": 714
+                        }
+                    }
+                },
+                {
+                    "clients": 24,
+                    "elapsedMs": 729,
+                    "neighbor": {
+                        "cpuMilli": 500,
+                        "endBytes": 120430592,
+                        "intervalMs": 3998,
+                        "throttledPeriods": 40
+                    },
+                    "perSecond": 32.92,
+                    "phase": "busy",
+                    "resources": {
+                        "north": {
+                            "cpuUs": 369917,
+                            "endBytes": 120426496,
+                            "peakBytes": 120946688,
+                            "startBytes": 120426496,
+                            "throttledPeriods": 7
+                        },
+                        "south": {
+                            "cpuUs": 40618,
+                            "endBytes": 11153408,
+                            "peakBytes": 12029952,
+                            "startBytes": 11120640,
+                            "throttledPeriods": 0
+                        }
+                    },
+                    "results": {
+                        "south": {
+                            "backpressure": 11,
+                            "completionMs": [
+                                93,
+                                105,
+                                114,
+                                123,
+                                131,
+                                142,
+                                147,
+                                153,
+                                162,
+                                169,
+                                176,
+                                182,
+                                192,
+                                644,
+                                651,
+                                660,
+                                667,
+                                674,
+                                683,
+                                693,
+                                703,
+                                710,
+                                722,
+                                729
+                            ],
+                            "count": 24,
+                            "p50": 182,
+                            "p95": 722,
+                            "p99": 729
+                        }
+                    },
+                    "revocationToCloseMs": 575
+                }
+            ],
+            "onlineMs": 205,
+            "restart": {
+                "bothReadBackMs": 1401,
+                "reconnectedMs": 739,
+                "replayed": 2
+            }
+        },
+        {
+            "batches": [
+                {
+                    "clients": 48,
+                    "elapsedMs": 867,
+                    "perSecond": 55.36,
+                    "phase": "dual",
+                    "resources": {
+                        "north": {
+                            "cpuUs": 34592,
+                            "endBytes": 11538432,
+                            "peakBytes": 12054528,
+                            "startBytes": 9809920,
+                            "throttledPeriods": 0
+                        },
+                        "south": {
+                            "cpuUs": 35393,
+                            "endBytes": 11329536,
+                            "peakBytes": 11907072,
+                            "startBytes": 10211328,
+                            "throttledPeriods": 0
+                        }
+                    },
+                    "results": {
+                        "north": {
+                            "backpressure": 11,
+                            "completionMs": [
+                                168,
+                                179,
+                                189,
+                                209,
+                                220,
+                                232,
+                                241,
+                                250,
+                                262,
+                                271,
+                                280,
+                                289,
+                                311,
+                                753,
+                                766,
+                                778,
+                                790,
+                                805,
+                                818,
+                                831,
+                                840,
+                                849,
+                                857,
+                                866
+                            ],
+                            "count": 24,
+                            "p50": 289,
+                            "p95": 857,
+                            "p99": 866
+                        },
+                        "south": {
+                            "backpressure": 11,
+                            "completionMs": [
+                                164,
+                                178,
+                                188,
+                                213,
+                                224,
+                                236,
+                                246,
+                                257,
+                                267,
+                                276,
+                                286,
+                                305,
+                                314,
+                                755,
+                                767,
+                                783,
+                                797,
+                                812,
+                                825,
+                                834,
+                                843,
+                                853,
+                                861,
+                                867
+                            ],
+                            "count": 24,
+                            "p50": 305,
+                            "p95": 861,
+                            "p99": 867
+                        }
+                    }
+                },
+                {
+                    "clients": 24,
+                    "elapsedMs": 714,
+                    "perSecond": 33.61,
+                    "phase": "quiet",
+                    "resources": {
+                        "north": {
+                            "cpuUs": 167,
+                            "endBytes": 11563008,
+                            "peakBytes": 12087296,
+                            "startBytes": 11563008,
+                            "throttledPeriods": 0
+                        },
+                        "south": {
+                            "cpuUs": 37564,
+                            "endBytes": 11264000,
+                            "peakBytes": 12103680,
+                            "startBytes": 11337728,
+                            "throttledPeriods": 0
+                        }
+                    },
+                    "results": {
+                        "south": {
+                            "backpressure": 11,
+                            "completionMs": [
+                                91,
+                                96,
+                                104,
+                                113,
+                                119,
+                                125,
+                                133,
+                                139,
+                                149,
+                                156,
+                                164,
+                                171,
+                                178,
+                                639,
+                                651,
+                                659,
+                                665,
+                                672,
+                                679,
+                                687,
+                                695,
+                                702,
+                                708,
+                                714
+                            ],
+                            "count": 24,
+                            "p50": 171,
+                            "p95": 708,
+                            "p99": 714
+                        }
+                    }
+                },
+                {
+                    "clients": 24,
+                    "elapsedMs": 815,
+                    "neighbor": {
+                        "cpuMilli": 501,
+                        "endBytes": 120188928,
+                        "intervalMs": 4093,
+                        "throttledPeriods": 41
+                    },
+                    "perSecond": 29.45,
+                    "phase": "busy",
+                    "resources": {
+                        "north": {
+                            "cpuUs": 404651,
+                            "endBytes": 120188928,
+                            "peakBytes": 120516608,
+                            "startBytes": 120180736,
+                            "throttledPeriods": 8
+                        },
+                        "south": {
+                            "cpuUs": 50252,
+                            "endBytes": 11505664,
+                            "peakBytes": 12275712,
+                            "startBytes": 11476992,
+                            "throttledPeriods": 0
+                        }
+                    },
+                    "results": {
+                        "south": {
+                            "backpressure": 10,
+                            "completionMs": [
+                                183,
+                                214,
+                                226,
+                                236,
+                                246,
+                                258,
+                                276,
+                                290,
+                                309,
+                                319,
+                                327,
+                                335,
+                                344,
+                                355,
+                                701,
+                                741,
+                                759,
+                                768,
+                                778,
+                                787,
+                                795,
+                                802,
+                                808,
+                                815
+                            ],
+                            "count": 24,
+                            "p50": 335,
+                            "p95": 808,
+                            "p99": 815
+                        }
+                    },
+                    "revocationToCloseMs": 574
+                }
+            ],
+            "onlineMs": 211,
+            "restart": {
+                "bothReadBackMs": 1596,
+                "reconnectedMs": 925,
+                "replayed": 2
+            }
+        },
+        {
+            "batches": [
+                {
+                    "clients": 48,
+                    "elapsedMs": 839,
+                    "perSecond": 57.21,
+                    "phase": "dual",
+                    "resources": {
+                        "north": {
+                            "cpuUs": 40241,
+                            "endBytes": 11137024,
+                            "peakBytes": 11665408,
+                            "startBytes": 9568256,
+                            "throttledPeriods": 0
+                        },
+                        "south": {
+                            "cpuUs": 37345,
+                            "endBytes": 11468800,
+                            "peakBytes": 11993088,
+                            "startBytes": 10149888,
+                            "throttledPeriods": 0
+                        }
+                    },
+                    "results": {
+                        "north": {
+                            "backpressure": 9,
+                            "completionMs": [
+                                107,
+                                152,
+                                189,
+                                201,
+                                215,
+                                230,
+                                240,
+                                250,
+                                264,
+                                274,
+                                283,
+                                293,
+                                308,
+                                335,
+                                344,
+                                700,
+                                743,
+                                760,
+                                774,
+                                787,
+                                796,
+                                806,
+                                815,
+                                837
+                            ],
+                            "count": 24,
+                            "p50": 293,
+                            "p95": 815,
+                            "p99": 837
+                        },
+                        "south": {
+                            "backpressure": 9,
+                            "completionMs": [
+                                114,
+                                168,
+                                193,
+                                202,
+                                212,
+                                225,
+                                235,
+                                245,
+                                259,
+                                268,
+                                278,
+                                289,
+                                304,
+                                331,
+                                341,
+                                721,
+                                755,
+                                766,
+                                778,
+                                790,
+                                802,
+                                811,
+                                828,
+                                839
+                            ],
+                            "count": 24,
+                            "p50": 289,
+                            "p95": 828,
+                            "p99": 839
+                        }
+                    }
+                },
+                {
+                    "clients": 24,
+                    "elapsedMs": 750,
+                    "perSecond": 32.0,
+                    "phase": "quiet",
+                    "resources": {
+                        "north": {
+                            "cpuUs": 138,
+                            "endBytes": 11141120,
+                            "peakBytes": 11665408,
+                            "startBytes": 11141120,
+                            "throttledPeriods": 0
+                        },
+                        "south": {
+                            "cpuUs": 43830,
+                            "endBytes": 11177984,
+                            "peakBytes": 11993088,
+                            "startBytes": 11341824,
+                            "throttledPeriods": 0
+                        }
+                    },
+                    "results": {
+                        "south": {
+                            "backpressure": 11,
+                            "completionMs": [
+                                89,
+                                106,
+                                114,
+                                123,
+                                131,
+                                139,
+                                147,
+                                155,
+                                164,
+                                173,
+                                180,
+                                188,
+                                196,
+                                641,
+                                662,
+                                671,
+                                682,
+                                693,
+                                702,
+                                713,
+                                722,
+                                735,
+                                742,
+                                750
+                            ],
+                            "count": 24,
+                            "p50": 188,
+                            "p95": 742,
+                            "p99": 750
+                        }
+                    }
+                },
+                {
+                    "clients": 24,
+                    "elapsedMs": 764,
+                    "neighbor": {
+                        "cpuMilli": 504,
+                        "endBytes": 120201216,
+                        "intervalMs": 4036,
+                        "throttledPeriods": 40
+                    },
+                    "perSecond": 31.41,
+                    "phase": "busy",
+                    "resources": {
+                        "north": {
+                            "cpuUs": 383476,
+                            "endBytes": 120201216,
+                            "peakBytes": 120463360,
+                            "startBytes": 120119296,
+                            "throttledPeriods": 7
+                        },
+                        "south": {
+                            "cpuUs": 47411,
+                            "endBytes": 11206656,
+                            "peakBytes": 12177408,
+                            "startBytes": 11608064,
+                            "throttledPeriods": 0
+                        }
+                    },
+                    "results": {
+                        "south": {
+                            "backpressure": 10,
+                            "completionMs": [
+                                75,
+                                121,
+                                130,
+                                141,
+                                151,
+                                159,
+                                167,
+                                175,
+                                184,
+                                193,
+                                202,
+                                210,
+                                216,
+                                223,
+                                671,
+                                681,
+                                696,
+                                704,
+                                720,
+                                731,
+                                742,
+                                749,
+                                756,
+                                764
+                            ],
+                            "count": 24,
+                            "p50": 210,
+                            "p95": 756,
+                            "p99": 764
+                        }
+                    },
+                    "revocationToCloseMs": 532
+                }
+            ],
+            "onlineMs": 199,
+            "restart": {
+                "bothReadBackMs": 2148,
+                "reconnectedMs": 1466,
+                "replayed": 2
+            }
+        }
+    ]
+}

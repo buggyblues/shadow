@@ -192,7 +192,3 @@ widget. See [Server Desktop Layout](./server-desktop-layout.md).
   authorization, data errors, and each declared surface.
 - Use the full Space App UI when the feature needs arbitrary DOM/CSS/JS, navigation,
   file uploads, or rich interaction.
-
-The Travel integration contains a complete exchange-rate example in
-`integrations/travel/server/src/lib/manifest.ts` and its command handler in
-`integrations/travel/server/src/handlers/commands.handler.ts`.

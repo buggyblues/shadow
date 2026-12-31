@@ -1,0 +1,201 @@
+import { Command } from 'commander'
+import { getClient } from '../utils/client.js'
+import { type OutputOptions, output, outputError, outputSuccess } from '../utils/output.js'
+
+export function createBotsCommand(): Command {
+  const bots = new Command('bots').description('Bot management commands')
+
+  bots
+    .command('list')
+    .description('List your bots')
+    .option('--profile <name>', 'Profile to use')
+    .option('--json', 'Output as JSON')
+    .action(async (options: { profile?: string; json?: boolean }) => {
+      try {
+        const client = await getClient(options.profile)
+        const agents = await client.listBots()
+        output(agents, { json: options.json })
+      } catch (error) {
+        outputError(error instanceof Error ? error.message : String(error), { json: options.json })
+        process.exit(1)
+      }
+    })
+
+  bots
+    .command('get')
+    .description('Get bot details')
+    .argument('<bot-id>', 'Bot ID')
+    .option('--profile <name>', 'Profile to use')
+    .option('--json', 'Output as JSON')
+    .action(async (botId: string, options: { profile?: string; json?: boolean }) => {
+      try {
+        const client = await getClient(options.profile)
+        const agent = await client.getBot(botId)
+        output(agent, { json: options.json })
+      } catch (error) {
+        outputError(error instanceof Error ? error.message : String(error), { json: options.json })
+        process.exit(1)
+      }
+    })
+
+  bots
+    .command('create')
+    .description('Create a new bot')
+    .requiredOption('--name <name>', 'Bot name')
+    .requiredOption('--username <username>', 'Bot username')
+    .option('--avatar-url <url>', 'Avatar URL')
+    .option('--profile <name>', 'Profile to use')
+    .option('--json', 'Output as JSON')
+    .action(
+      async (options: {
+        name: string
+        username: string
+        avatarUrl?: string
+        profile?: string
+        json?: boolean
+      }) => {
+        try {
+          const client = await getClient(options.profile)
+          const agent = await client.createBot({
+            name: options.name,
+            username: options.username,
+            avatarUrl: options.avatarUrl,
+          })
+          output(agent, { json: options.json })
+        } catch (error) {
+          outputError(error instanceof Error ? error.message : String(error), {
+            json: options.json,
+          })
+          process.exit(1)
+        }
+      },
+    )
+
+  bots
+    .command('update')
+    .description('Update a bot')
+    .argument('<bot-id>', 'Bot ID')
+    .option('--name <name>', 'New name')
+    .option('--avatar-url <url>', 'New avatar URL')
+    .option('--profile <name>', 'Profile to use')
+    .option('--json', 'Output as JSON')
+    .action(
+      async (
+        botId: string,
+        options: {
+          name?: string
+          avatarUrl?: string
+          profile?: string
+          json?: boolean
+        },
+      ) => {
+        try {
+          const client = await getClient(options.profile)
+          const agent = await client.updateBot(botId, {
+            name: options.name,
+            avatarUrl: options.avatarUrl,
+          })
+          output(agent, { json: options.json })
+        } catch (error) {
+          outputError(error instanceof Error ? error.message : String(error), {
+            json: options.json,
+          })
+          process.exit(1)
+        }
+      },
+    )
+
+  bots
+    .command('delete')
+    .description('Delete a bot')
+    .argument('<bot-id>', 'Bot ID')
+    .option('--profile <name>', 'Profile to use')
+    .option('--json', 'Output as JSON')
+    .action(async (botId: string, options: { profile?: string; json?: boolean }) => {
+      try {
+        const client = await getClient(options.profile)
+        await client.deleteBot(botId)
+        const outputOpts: OutputOptions = { json: options.json }
+        outputSuccess('Bot deleted', outputOpts)
+      } catch (error) {
+        outputError(error instanceof Error ? error.message : String(error), { json: options.json })
+        process.exit(1)
+      }
+    })
+
+  bots
+    .command('start')
+    .description('Start a bot')
+    .argument('<bot-id>', 'Bot ID')
+    .option('--profile <name>', 'Profile to use')
+    .option('--json', 'Output as JSON')
+    .action(async (botId: string, options: { profile?: string; json?: boolean }) => {
+      try {
+        const client = await getClient(options.profile)
+        await client.updateBot(botId, { enabled: true })
+        const outputOpts: OutputOptions = { json: options.json }
+        outputSuccess('Bot started', outputOpts)
+      } catch (error) {
+        outputError(error instanceof Error ? error.message : String(error), { json: options.json })
+        process.exit(1)
+      }
+    })
+
+  bots
+    .command('stop')
+    .description('Stop a bot')
+    .argument('<bot-id>', 'Bot ID')
+    .option('--profile <name>', 'Profile to use')
+    .option('--json', 'Output as JSON')
+    .action(async (botId: string, options: { profile?: string; json?: boolean }) => {
+      try {
+        const client = await getClient(options.profile)
+        await client.updateBot(botId, { enabled: false })
+        const outputOpts: OutputOptions = { json: options.json }
+        outputSuccess('Bot stopped', outputOpts)
+      } catch (error) {
+        outputError(error instanceof Error ? error.message : String(error), { json: options.json })
+        process.exit(1)
+      }
+    })
+
+  bots
+    .command('token')
+    .description('Generate a new token for a bot')
+    .argument('<bot-id>', 'Bot ID')
+    .option('--profile <name>', 'Profile to use')
+    .option('--json', 'Output as JSON')
+    .action(async (botId: string, options: { profile?: string; json?: boolean }) => {
+      try {
+        const client = await getClient(options.profile)
+        const result = await client.rotateBotCredential(botId)
+        if (options.json) {
+          output(result, { json: true })
+        } else {
+          console.log(result.token)
+        }
+      } catch (error) {
+        outputError(error instanceof Error ? error.message : String(error), { json: options.json })
+        process.exit(1)
+      }
+    })
+
+  bots
+    .command('config')
+    .description('Get bot remote config')
+    .argument('<bot-id>', 'Bot ID')
+    .option('--profile <name>', 'Profile to use')
+    .option('--json', 'Output as JSON')
+    .action(async (botId: string, options: { profile?: string; json?: boolean }) => {
+      try {
+        const client = await getClient(options.profile)
+        const config = await client.getBotConfig(botId)
+        output(config, { json: options.json })
+      } catch (error) {
+        outputError(error instanceof Error ? error.message : String(error), { json: options.json })
+        process.exit(1)
+      }
+    })
+
+  return bots
+}

@@ -32,22 +32,10 @@ export interface ServerDesktopLayoutSpaceAppItem {
   hidden?: boolean
 }
 
-export interface ServerDesktopLayoutBuddyInboxItem {
-  id: string
-  kind: 'buddy-inbox'
-  agentId: string
-  channelId?: string | null
-  title?: string
-  x: number
-  y: number
-  hidden?: boolean
-}
-
 export type ServerDesktopLayoutItem =
   | ServerDesktopLayoutWorkspaceItem
   | ServerDesktopLayoutBuiltinAppItem
   | ServerDesktopLayoutSpaceAppItem
-  | ServerDesktopLayoutBuddyInboxItem
 
 export interface ServerDesktopStickyNoteWidget {
   id: string
@@ -62,8 +50,6 @@ export interface ServerDesktopStickyNoteWidget {
   updatedAt?: string
 }
 
-export type ServerDesktopChatInputWidgetMode = 'chat' | 'tasks'
-
 export interface ServerDesktopChatInputWidget {
   id: string
   kind: 'chat-input'
@@ -73,8 +59,7 @@ export interface ServerDesktopChatInputWidget {
   widthCells: number
   heightCells: number
   rotation?: number
-  defaultAgentId?: string | null
-  inboxViewMode: ServerDesktopChatInputWidgetMode
+  defaultBotId?: string | null
   placeholder?: string
   completionItems?: string[]
   updatedAt?: string

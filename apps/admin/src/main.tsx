@@ -1,4 +1,5 @@
 import './styles/globals.css'
+import './lib/i18n'
 import {
   createRootRoute,
   createRoute,
@@ -28,7 +29,7 @@ const dashboardRoute = createRoute({
   component: DashboardPage,
 })
 
-// Redirect /config and /templates to root (everything is now in the dashboard)
+// The dashboard owns all admin views.
 const redirectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/$',

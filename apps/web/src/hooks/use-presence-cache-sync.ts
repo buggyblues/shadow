@@ -1,6 +1,6 @@
 import {
   applyPresenceChangeToRuntime,
-  getBuddyPresenceExpiresAt,
+  getBotPresenceExpiresAt,
   normalizeUserStatus,
   type PresenceChangePayload,
   type PresenceSnapshotPayload,
@@ -28,11 +28,7 @@ type MemberLike = {
   status?: string | null
   isBot?: boolean | null
   user?: UserLike | null
-  agent?: AgentLike | null
-}
-
-type BuddyInboxLike = {
-  agent?: (AgentLike & { user?: UserLike | null }) | null
+  bot?: AgentLike | null
 }
 
 type DirectChannelLike = {
@@ -40,8 +36,8 @@ type DirectChannelLike = {
 }
 
 type UserProfileLike = UserLike & {
-  agent?: AgentLike | null
-  ownedAgents?: Array<AgentLike & { userId?: string | null; botUser?: UserLike | null }>
+  bot?: AgentLike | null
+  ownedBots?: Array<AgentLike & { userId?: string | null; botUser?: UserLike | null }>
 }
 
 function patchMember<T extends MemberLike>(
@@ -53,13 +49,13 @@ function patchMember<T extends MemberLike>(
   const userId = member.userId ?? user?.id
   if (!userId || userId !== update.userId) return member
 
-  const isBot = user?.isBot ?? member.isBot ?? Boolean(member.agent)
+  const isBot = user?.isBot ?? member.isBot ?? Boolean(member.bot)
   const runtime = applyPresenceChangeToRuntime(
     {
       userStatus: user?.status ?? member.status,
       isBot,
-      agentStatus: member.agent?.status,
-      lastHeartbeat: member.agent?.lastHeartbeat,
+      botStatus: member.bot?.status,
+      lastHeartbeat: member.bot?.lastHeartbeat,
     },
     update,
     { observedAt },
@@ -69,16 +65,16 @@ function patchMember<T extends MemberLike>(
     ...member,
     status: runtime.userStatus,
     user: user ? { ...user, status: runtime.userStatus } : user,
-    agent:
-      member.agent && isBot
+    bot:
+      member.bot && isBot
         ? {
-            ...member.agent,
-            ...(runtime.agentStatus !== undefined ? { status: runtime.agentStatus } : {}),
+            ...member.bot,
+            ...(runtime.botStatus !== undefined ? { status: runtime.botStatus } : {}),
             ...(runtime.lastHeartbeat !== undefined
               ? { lastHeartbeat: runtime.lastHeartbeat }
               : {}),
           }
-        : member.agent,
+        : member.bot,
   }
 }
 
@@ -98,42 +94,6 @@ function patchMemberArray<T extends MemberLike>(
     return patched
   })
   return changed ? next : items
-}
-
-function patchBuddyInboxArray<T extends BuddyInboxLike>(
-  entries: T[] | undefined,
-  updates: Map<string, PresenceChangePayload>,
-  observedAt: string,
-) {
-  if (!entries || updates.size === 0) return entries
-  let changed = false
-  const next = entries.map((entry) => {
-    const agent = entry.agent
-    const userId = agent?.user?.id
-    const update = (userId ? updates.get(userId) : undefined) ?? updates.get(agent?.id ?? '')
-    if (!agent || !update) return entry
-    const runtime = applyPresenceChangeToRuntime(
-      {
-        userStatus: agent.user?.status,
-        isBot: true,
-        agentStatus: agent.status,
-        lastHeartbeat: agent.lastHeartbeat,
-      },
-      update,
-      { observedAt },
-    )
-    changed = true
-    return {
-      ...entry,
-      agent: {
-        ...agent,
-        ...(runtime.agentStatus !== undefined ? { status: runtime.agentStatus } : {}),
-        ...(runtime.lastHeartbeat !== undefined ? { lastHeartbeat: runtime.lastHeartbeat } : {}),
-        user: agent.user ? { ...agent.user, status: runtime.userStatus } : agent.user,
-      },
-    }
-  })
-  return changed ? next : entries
 }
 
 function patchDirectChannels<T extends DirectChannelLike>(
@@ -176,9 +136,9 @@ function patchProfile<T extends UserProfileLike>(
     const runtime = applyPresenceChangeToRuntime(
       {
         userStatus: profile.status,
-        isBot: Boolean(profile.agent),
-        agentStatus: profile.agent?.status,
-        lastHeartbeat: profile.agent?.lastHeartbeat,
+        isBot: Boolean(profile.bot),
+        botStatus: profile.bot?.status,
+        lastHeartbeat: profile.bot?.lastHeartbeat,
       },
       ownUpdate,
       { observedAt },
@@ -186,21 +146,21 @@ function patchProfile<T extends UserProfileLike>(
     next = {
       ...next,
       status: runtime.userStatus,
-      agent: profile.agent
+      bot: profile.bot
         ? {
-            ...profile.agent,
-            ...(runtime.agentStatus !== undefined ? { status: runtime.agentStatus } : {}),
+            ...profile.bot,
+            ...(runtime.botStatus !== undefined ? { status: runtime.botStatus } : {}),
             ...(runtime.lastHeartbeat !== undefined
               ? { lastHeartbeat: runtime.lastHeartbeat }
               : {}),
           }
-        : profile.agent,
+        : profile.bot,
     }
   }
 
-  if (profile.ownedAgents?.length) {
+  if (profile.ownedBots?.length) {
     let changed = false
-    const ownedAgents = profile.ownedAgents.map((agent) => {
+    const ownedBots = profile.ownedBots.map((agent) => {
       const userId = agent.userId ?? agent.botUser?.id
       const update = userId ? updates.get(userId) : undefined
       if (!update) return agent
@@ -208,7 +168,7 @@ function patchProfile<T extends UserProfileLike>(
         {
           userStatus: agent.botUser?.status,
           isBot: true,
-          agentStatus: agent.status,
+          botStatus: agent.status,
           lastHeartbeat: agent.lastHeartbeat,
         },
         update,
@@ -217,12 +177,12 @@ function patchProfile<T extends UserProfileLike>(
       changed = true
       return {
         ...agent,
-        ...(runtime.agentStatus !== undefined ? { status: runtime.agentStatus } : {}),
+        ...(runtime.botStatus !== undefined ? { status: runtime.botStatus } : {}),
         ...(runtime.lastHeartbeat !== undefined ? { lastHeartbeat: runtime.lastHeartbeat } : {}),
         botUser: agent.botUser ? { ...agent.botUser, status: runtime.userStatus } : agent.botUser,
       }
     })
-    if (changed) next = { ...next, ownedAgents }
+    if (changed) next = { ...next, ownedBots }
   }
 
   return next === profile ? profile : next
@@ -249,12 +209,6 @@ export function usePresenceCacheSync() {
       queryClient.setQueriesData<MemberLike[]>(
         { queryKey: ['server-members-for-invite'] },
         (current) => patchMemberArray(current, updates, observedAt),
-      )
-      queryClient.setQueriesData<BuddyInboxLike[]>({ queryKey: ['server-inboxes'] }, (current) =>
-        patchBuddyInboxArray(current, updates, observedAt),
-      )
-      queryClient.setQueriesData<BuddyInboxLike[]>({ queryKey: ['buddy-inboxes'] }, (current) =>
-        patchBuddyInboxArray(current, updates, observedAt),
       )
       queryClient.setQueriesData<DirectChannelLike[]>(
         { queryKey: ['direct-channels'] },
@@ -289,7 +243,7 @@ export function usePresenceCacheSync() {
 
       const expiresAt =
         update.expiresAt ??
-        (update.status === 'online' ? getBuddyPresenceExpiresAt(update.lastHeartbeat) : null)
+        (update.status === 'online' ? getBotPresenceExpiresAt(update.lastHeartbeat) : null)
       if (update.status !== 'online' || !expiresAt) return
 
       const delayMs = new Date(expiresAt).getTime() - Date.now()
@@ -338,8 +292,6 @@ export function usePresenceCacheSync() {
 
   useSocketEvent('connect', () => {
     queryClient.invalidateQueries({ queryKey: ['direct-channels'] })
-    queryClient.invalidateQueries({ queryKey: ['server-inboxes'] })
-    queryClient.invalidateQueries({ queryKey: ['buddy-inboxes'] })
   })
 
   useEffect(() => {

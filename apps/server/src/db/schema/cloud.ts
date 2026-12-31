@@ -81,7 +81,6 @@ export const cloudActivityTypeEnum = pgEnum('cloud_activity_type', [
   'template_approved',
   'template_rejected',
   'billing_deduct',
-  'diy_generate',
 ])
 
 // ─── Tables ─────────────────────────────────────────────────────────────────
@@ -687,19 +686,19 @@ export const cloudRestoreJobs = pgTable(
 )
 
 /**
- * Latest usage snapshot reported by a running Shadow Buddy.
+ * Latest usage snapshot reported by a running Bot.
  *
  * The Cloud SaaS dashboard reads this table only; it must not exec into
  * OpenClaw pods to compute costs on demand.
  */
-export const cloudAgentUsageSnapshots = pgTable(
+export const cloudBotUsageSnapshots = pgTable(
   'cloud_agent_usage_snapshots',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    agentId: uuid('agent_id')
+    botId: uuid('agent_id')
       .notNull()
       .references(() => agents.id, { onDelete: 'cascade' }),
-    agentUserId: uuid('agent_user_id')
+    botUserId: uuid('agent_user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     ownerId: uuid('owner_id')
@@ -732,13 +731,13 @@ export const cloudAgentUsageSnapshots = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({
-    cloudAgentUsageSnapshotsAgentIdUniqueIdx: uniqueIndex(
+    cloudBotUsageSnapshotsBotIdUniqueIdx: uniqueIndex(
       'cloud_agent_usage_snapshots_agent_id_unique_idx',
-    ).on(t.agentId),
-    cloudAgentUsageSnapshotsOwnerIdIdx: index('cloud_agent_usage_snapshots_owner_id_idx').on(
+    ).on(t.botId),
+    cloudBotUsageSnapshotsOwnerIdIdx: index('cloud_agent_usage_snapshots_owner_id_idx').on(
       t.ownerId,
     ),
-    cloudAgentUsageSnapshotsUpdatedAtIdx: index('cloud_agent_usage_snapshots_updated_at_idx').on(
+    cloudBotUsageSnapshotsUpdatedAtIdx: index('cloud_agent_usage_snapshots_updated_at_idx').on(
       t.updatedAt,
     ),
   }),

@@ -1,693 +1,301 @@
-/**
- * P2P Rental System — End-to-End Tests
- *
- * Tests the complete rental lifecycle against a real PostgreSQL database:
- *   1. Listing CRUD (create, browse, update, toggle, delete)
- *   2. Contract signing & lifecycle
- *   3. Usage recording & billing
- *   4. Cost estimation
- *   5. Contract termination
- *   6. Violation reporting
- *   7. My Rentals queries (as tenant & owner)
- *
- * Requires: docker compose postgres running on localhost:5432
- */
+import { randomUUID } from 'node:crypto'
+import { eq } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import { db } from '../src/db'
+import { messages, rentalContracts } from '../src/db/schema'
+import { rentalFixture } from './fixtures/rentals'
 
-import { drizzle } from 'drizzle-orm/postgres-js'
-import { Hono } from 'hono'
-import postgres from 'postgres'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { type AppContainer, createAppContainer } from '../src/container'
-import type { Database } from '../src/db'
-import * as schema from '../src/db/schema'
-import { createRentalHandler } from '../src/handlers/rental.handler'
-import { signAccessToken } from '../src/lib/jwt'
-
-/* ══════════════════════════════════════════════════════════
-   Setup
-   ══════════════════════════════════════════════════════════ */
-
-const TEST_DB_URL = process.env.DATABASE_URL ?? 'postgresql://shadow:shadow@127.0.0.1:5432/shadow'
-
-let sql: ReturnType<typeof postgres>
-let db: Database
-let container: AppContainer
-let app: Hono
-
-// Test identities
-let ownerUserId: string
-let tenantUserId: string
-let ownerToken: string
-let tenantToken: string
-let agentBuddyUserId: string
-let agentId: string
-
-// IDs tracked across tests
-let listingId: string
-let draftListingId: string
-let contractId: string
-let contractNo: string
-
-/* ── Helper: make HTTP request through Hono ── */
-
-async function req(
-  method: string,
-  path: string,
-  opts?: { token?: string; body?: unknown; query?: Record<string, string> },
-) {
-  let url = `http://localhost${path}`
-  if (opts?.query) {
-    const params = new URLSearchParams(opts.query)
-    url += `?${params.toString()}`
-  }
-
-  const init: RequestInit = { method }
-  const headers: Record<string, string> = {}
-  if (opts?.token) headers.Authorization = `Bearer ${opts.token}`
-  if (opts?.body) {
-    headers['Content-Type'] = 'application/json'
-    init.body = JSON.stringify(opts.body)
-  }
-  init.headers = headers
-
-  return app.request(url, init)
-}
-
-async function json<T = unknown>(res: Response): Promise<T> {
-  return res.json() as Promise<T>
-}
-
-/* ── Setup & Teardown ── */
-
-beforeAll(async () => {
-  sql = postgres(TEST_DB_URL, { max: 5 })
-  db = drizzle(sql, { schema })
-  container = createAppContainer(db)
-
-  app = new Hono()
-  app.onError((error, c) => {
-    const message = error instanceof Error ? error.message : 'Internal Server Error'
-    const status = (error as { status?: number }).status ?? 500
-    return c.json({ error: message }, status as 400)
-  })
-  app.route('/api', createRentalHandler(container))
-
-  // Create test users directly in DB
-  const userDao = container.resolve('userDao')
-  const agentDao = container.resolve('agentDao')
-  const ts = Date.now()
-
-  const owner = await userDao.create({
-    email: `rental-owner-${ts}@test.local`,
-    username: `rentalowner${ts}`,
-    passwordHash: 'not-used',
-  })
-  ownerUserId = owner!.id
-
-  const tenant = await userDao.create({
-    email: `rental-tenant-${ts}@test.local`,
-    username: `rentaltenant${ts}`,
-    passwordHash: 'not-used',
-  })
-  tenantUserId = tenant!.id
-
-  ownerToken = signAccessToken({
-    userId: ownerUserId,
-    email: owner!.email,
-    username: owner!.username,
-  })
-  tenantToken = signAccessToken({
-    userId: tenantUserId,
-    email: tenant!.email,
-    username: tenant!.username,
-  })
-
-  // Give the tenant some balance for deposits and rental
-  const walletService = container.resolve('walletService')
-  await walletService.topUp(tenantUserId, 10000, 'Test balance for rental E2E')
-
-  const botUser = await agentDao.createBotUser({
-    username: `rentalbot${ts}`,
-    displayName: 'Rental Test Bot',
-  })
-  agentBuddyUserId = botUser!.id
-
-  const agent = await agentDao.create({
-    userId: agentBuddyUserId,
-    kernelType: 'docker',
-    config: { buddyMode: 'shareable', allowedServerIds: [] },
-    ownerId: ownerUserId,
-  })
-  agentId = agent!.id
-}, 30_000)
-
-afterAll(async () => {
-  try {
-    const { users } = schema
-    const { eq, inArray } = await import('drizzle-orm')
-
-    // Clean rental data
-    const { agentListings, rentalContracts, rentalUsageRecords, rentalViolations, agents } = schema
-    if (contractId) {
-      await db.delete(rentalViolations).where(eq(rentalViolations.contractId, contractId))
-      await db.delete(rentalUsageRecords).where(eq(rentalUsageRecords.contractId, contractId))
-      await db.delete(rentalContracts).where(eq(rentalContracts.id, contractId))
+describe.runIf(process.env.DATABASE_URL)(
+  'Marketplace and Bot access over the mounted service',
+  () => {
+    const { container, persons, send, bot, to, emit } = rentalFixture()
+    const catalog = '/api/marketplace/listings'
+    const contracts = '/api/marketplace/contracts'
+    const mine = '/api/marketplace/my-listings'
+    const publish = async (extra: Record<string, unknown> = {}) =>
+      send(
+        persons.owner.token,
+        catalog,
+        'POST',
+        {
+          title: 'Rental ' + randomUUID(),
+          deviceTier: 'high_end',
+          osType: 'linux',
+          botId: bot.botId,
+          listingStatus: 'active',
+          baseDailyRate: 20,
+          messageFee: 1,
+          depositAmount: 50,
+          ...extra,
+        },
+        201,
+      )
+    const chat = (token: string) => send(token, '/api/bots/' + bot.botId + '/chat-access')
+    const relation = async (token: string) => {
+      const contacts = await send(token, '/api/friends')
+      return contacts.find((row: { user: { id: string } }) => row.user.id === bot.id)
     }
-
-    // Delete all listings by owner
-    if (ownerUserId) {
-      await db.delete(agentListings).where(eq(agentListings.ownerId, ownerUserId))
+    const accept = async (id: string, token = persons.tenant.token, durationHours = 24) => {
+      const quoted = await send(token, catalog + '/' + id + '/quote?durationHours=' + durationHours)
+      return {
+        listingId: id,
+        quoteId: quoted.quoteId,
+        durationHours,
+        agreedToTerms: true,
+        idempotencyKey: randomUUID(),
+      }
     }
+    const end = (id: string, token = persons.tenant.token) =>
+      send(token, contracts + '/' + id + '/terminate', 'POST', {
+        idempotencyKey: randomUUID(),
+        reason: 'Finished',
+      })
+    const remove = (id: string) => send(persons.owner.token, catalog + '/' + id, 'DELETE')
 
-    if (agentId) {
-      await db.delete(agents).where(eq(agents.id, agentId))
-    }
-
-    // Delete wallets
-    const { wallets } = schema
-    if (tenantUserId) await db.delete(wallets).where(eq(wallets.userId, tenantUserId))
-    if (ownerUserId) await db.delete(wallets).where(eq(wallets.userId, ownerUserId))
-
-    // Delete users
-    const userIds = [ownerUserId, tenantUserId, agentBuddyUserId].filter(Boolean)
-    if (userIds.length > 0) {
-      await db.delete(users).where(inArray(users.id, userIds))
-    }
-  } catch (e) {
-    console.warn('Cleanup warning:', e)
-  }
-  await sql.end()
-})
-
-/* ══════════════════════════════════════════════════════════
-   Tests
-   ══════════════════════════════════════════════════════════ */
-
-describe('P2P Rental E2E', () => {
-  /* ─────── 1. Create Listing ─────── */
-
-  it('should create an active listing', async () => {
-    const res = await req('POST', '/api/marketplace/listings', {
-      token: ownerToken,
-      body: {
-        title: 'High-end Mac Studio Dev Environment',
-        description: 'Full-stack development with M2 Ultra',
-        skills: ['Web Development', 'Python', 'DevOps'],
-        guidelines: 'No crypto mining, no web scraping',
-        deviceTier: 'high_end',
-        osType: 'macos',
-        hourlyRate: 15,
-        dailyRate: 300,
-        monthlyRate: 7000,
-        premiumMarkup: 10,
-        depositAmount: 200,
+    it('allows anonymous reads of public terms and checks ownership on drafts, publishing and deletion', async () => {
+      const owner = persons.owner.token,
+        tenant = persons.tenant.token
+      await send('', catalog, 'POST', {}, 401)
+      await send('', mine, 'GET', undefined, 401)
+      await send(
+        tenant,
+        catalog,
+        'POST',
+        { title: 'Missing Bot', baseDailyRate: 5, messageFee: 0, listingStatus: 'active' },
+        400,
+      )
+      const listing = await publish({ listingStatus: 'draft', botId: undefined })
+      const path = catalog + '/' + listing.id
+      expect((await send(owner, mine)).items).toContainEqual(listing)
+      await send('', path, 'GET', undefined, 404)
+      await send(owner, path, 'PUT', { listingStatus: 'active' }, 400)
+      await send(tenant, path, 'PUT', { baseDailyRate: 1 }, 403)
+      await send(tenant, path, 'DELETE', undefined, 403)
+      await send(owner, path, 'PUT', {
+        botId: bot.botId,
+        baseDailyRate: 11,
         listingStatus: 'active',
-        agentId,
-      },
+      })
+      const offer = await send('', path)
+      expect(offer).toMatchObject({ id: listing.id, baseDailyRate: 11, botId: bot.botId })
+      expect(
+        (await send('', catalog + '?keyword=' + encodeURIComponent(listing.title))).items,
+      ).toEqual([offer])
+      expect(offer).not.toHaveProperty('deviceInfo')
+      expect(offer).not.toHaveProperty('hourlyRate')
+      await send(owner, path, 'PUT', { listingStatus: 'paused' })
+      await send('', path, 'GET', undefined, 404)
+      await remove(listing.id)
+      expect((await send(owner, mine)).items).toEqual([])
+    })
+    it('paginates by a stable order and filters on daily price, device, keywords and all requested tags', async () => {
+      const keyword = randomUUID()
+      const rows = await Promise.all(
+        [50, 20, 30].map((baseDailyRate) =>
+          publish({ title: keyword + ' ' + baseDailyRate, baseDailyRate, tags: ['media', 'text'] }),
+        ),
+      )
+      const filter =
+        catalog +
+        '?keyword=' +
+        keyword +
+        '&sortBy=price-asc&deviceTier=high_end&osType=linux,macos&tags=media&tags=text'
+      const first = await send('', filter + '&limit=2')
+      expect(first.items.map((r: { baseDailyRate: number }) => r.baseDailyRate)).toEqual([20, 30])
+      expect(first.nextOffset).toBe(2)
+      expect(await send('', filter + '&offset=2&limit=2')).toMatchObject({
+        items: [{ id: rows[0].id }],
+        nextOffset: null,
+      })
+      expect((await send('', filter + '&maxPrice=35&minPrice=21')).items).toHaveLength(1)
+      for (const query of ['tags=missing', 'deviceTier=low_end', 'maxPrice=19', 'osType=windows'])
+        expect((await send('', catalog + '?keyword=' + keyword + '&' + query)).items).toEqual([])
+      for (const query of [
+        'limit=501',
+        'sortBy=bad',
+        'search=legacy',
+        'minPrice=-1',
+        'deviceTier=unknown',
+      ])
+        await send('', catalog + '?' + query, 'GET', undefined, 400)
+      for (const row of rows) await remove(row.id)
+    })
+    it('requires the exact quote, duration, terms and replay key and removes obsolete writes', async () => {
+      const { owner, tenant, other } = persons
+      const listing = await publish()
+      const path = catalog + '/' + listing.id
+      await send(owner.token, path + '/quote?durationHours=24', 'GET', undefined, 400)
+      await send(tenant.token, path + '/quote?durationHours=0', 'GET', undefined, 400)
+      await send(tenant.token, path + '/estimate?hours=24', 'GET', undefined, 404)
+      await send(owner.token, path + '/toggle', 'PUT', { isListed: false }, 404)
+      const body = await accept(listing.id)
+      for (const key of Object.keys(body))
+        await send(tenant.token, contracts, 'POST', { ...body, [key]: undefined }, 400)
+      for (const change of [{ hours: 24 }, { agreedToTerms: false }, { quoteId: 'bad' }])
+        await send(tenant.token, contracts, 'POST', { ...body, ...change }, 400)
+      await send(owner.token, contracts, 'POST', body, 400)
+      await send(other.token, contracts, 'POST', body, 409)
+      await send(tenant.token, contracts, 'POST', { ...body, durationHours: 48 }, 409)
+      const quoteAgain = await accept(listing.id, other.token)
+      const contract = await send(tenant.token, contracts, 'POST', body, 201)
+      expect(await send(tenant.token, contracts, 'POST', body, 201)).toEqual(contract)
+      await send(other.token, contracts, 'POST', quoteAgain, 409)
+      await send(other.token, contracts + '/' + contract.id, 'GET', undefined, 404)
+      await send(
+        other.token,
+        contracts + '/' + contract.id + '/terminate',
+        'POST',
+        { idempotencyKey: randomUUID() },
+        404,
+      )
+      await send(
+        tenant.token,
+        contracts + '/' + contract.id + '/usage',
+        'POST',
+        { startedAt: new Date().toISOString(), durationMinutes: 5, usageEventId: randomUUID() },
+        403,
+      )
+      await send(owner.token, path, 'DELETE', undefined, 400)
+      expect(
+        (await send('', catalog + '?keyword=' + encodeURIComponent(listing.title))).items,
+      ).toEqual([])
+      for (const [actor, role] of [
+        [tenant, 'tenant'],
+        [owner, 'owner'],
+      ] as const) {
+        expect(
+          (await send(actor.token, contracts + '?role=' + role + '&status=active')).items,
+        ).toContainEqual(contract)
+        expect(await send(actor.token, contracts + '/' + contract.id)).toMatchObject({
+          contract: { ...contract, botUserId: bot.id },
+          reports: [],
+        })
+      }
+      const report = {
+        violationType: 'other',
+        description: 'Service interrupted',
+        idempotencyKey: randomUUID(),
+      }
+      await send(tenant.token, contracts + '/' + contract.id + '/violate', 'POST', report, 404)
+      const filed = await send(
+        tenant.token,
+        contracts + '/' + contract.id + '/report',
+        'POST',
+        report,
+        201,
+      )
+      expect(
+        await send(tenant.token, contracts + '/' + contract.id + '/report', 'POST', report, 201),
+      ).toEqual(filed)
+      expect((await send(owner.token, contracts + '/' + contract.id)).reports).toEqual([filed])
+      expect((await end(contract.id)).status).toBe('completed')
+      await remove(listing.id)
     })
 
-    expect(res.status).toBe(201)
-    const data = await json<{ id: string; title: string; listingStatus: string }>(res)
-    expect(data.id).toBeDefined()
-    expect(data.title).toBe('High-end Mac Studio Dev Environment')
-    listingId = data.id
-  })
-
-  it('should create a draft listing', async () => {
-    const res = await req('POST', '/api/marketplace/listings', {
-      token: ownerToken,
-      body: {
-        title: 'Budget Linux Server',
-        description: 'Basic development environment',
-        deviceTier: 'low_end',
-        osType: 'linux',
-        hourlyRate: 5,
-        listingStatus: 'draft',
-      },
+    it('aligns owner, renter, contacts, chat and direct-message events across pause and termination', async () => {
+      const { owner, tenant, other } = persons
+      await send(owner.token, '/api/bots/' + other.id + '/chat-access', 'GET', undefined, 404)
+      expect((await container.resolve('agentDao').findById(bot.botId))?.userId).toBe(bot.id)
+      const listing = await publish()
+      expect(await relation(tenant.token)).toBeUndefined()
+      expect(await relation(owner.token)).toMatchObject({
+        source: 'owned_bot',
+        botStatus: 'listed',
+      })
+      expect(await chat(tenant.token)).toMatchObject({ canChat: false, reason: 'listed' })
+      expect(await chat(owner.token)).toEqual({ canChat: true, role: 'owner' })
+      const contract = await send(tenant.token, contracts, 'POST', await accept(listing.id), 201)
+      expect(await relation(tenant.token)).toMatchObject({
+        source: 'rented_bot',
+        botId: bot.botId,
+        rentalExpiresAt: contract.expiresAt,
+      })
+      expect(await chat(tenant.token)).toMatchObject({
+        canChat: true,
+        role: 'tenant',
+        rental: { contractId: contract.id },
+      })
+      expect(await chat(other.token)).toEqual({ canChat: false, reason: 'rented_out' })
+      expect(await chat(owner.token)).toEqual({ canChat: true, role: 'owner' })
+      const paused = await send(owner.token, catalog + '/' + listing.id, 'PUT', {
+        listingStatus: 'paused',
+      })
+      expect(paused).toMatchObject({ isRented: true, listingStatus: 'paused' })
+      expect((await send(owner.token, mine)).items).toContainEqual(paused)
+      expect(await relation(owner.token)).toMatchObject({
+        source: 'owned_bot',
+        botStatus: 'rented_out',
+      })
+      const dm = '/api/channels/dm'
+      to.mockClear()
+      emit.mockClear()
+      const open = () => send(tenant.token, dm, 'POST', { userId: bot.id }, 201)
+      const channel = await open()
+      expect(channel).toMatchObject({ kind: 'dm', serverId: null })
+      expect([channel.dmUserAId, channel.dmUserBId].sort()).toEqual([tenant.id, bot.id].sort())
+      expect((await open()).id).toBe(channel.id)
+      expect(to).toHaveBeenCalledWith('user:' + bot.id)
+      for (const created of [true, false])
+        expect(emit).toHaveBeenCalledWith('channel:member-added', {
+          channelId: channel.id,
+          created,
+        })
+      await db
+        .insert(messages)
+        .values({ channelId: channel.id, authorId: bot.id, content: 'Latest Bot update' })
+      expect(await send(tenant.token, dm)).toContainEqual(
+        expect.objectContaining({
+          id: channel.id,
+          lastMessagePreview: expect.objectContaining({
+            content: 'Latest Bot update',
+            author: expect.objectContaining({ id: bot.id }),
+          }),
+        }),
+      )
+      expect(await end(contract.id)).toMatchObject({ status: 'completed', effective: false })
+      expect(await relation(tenant.token)).toBeUndefined()
+      expect(await relation(owner.token)).toMatchObject({
+        source: 'owned_bot',
+        botStatus: 'available',
+      })
+      expect(await chat(tenant.token)).toEqual({ canChat: false, reason: 'expired' })
+      expect(await chat(owner.token)).toEqual({ canChat: true, role: 'owner' })
+      await remove(listing.id)
     })
-
-    expect(res.status).toBe(201)
-    const data = await json<{ id: string }>(res)
-    draftListingId = data.id
-  })
-
-  it('should reject listing creation without authentication', async () => {
-    const res = await req('POST', '/api/marketplace/listings', {
-      body: {
-        title: 'Should fail',
-        hourlyRate: 10,
-      },
+    it('revokes use before the expiry worker runs, returns the deposit once, then allows an explicit relist', async () => {
+      const { owner, tenant } = persons
+      const listing = await publish()
+      const path = catalog + '/' + listing.id
+      const wallet = async () =>
+        (await container.resolve('walletService').getWallet(tenant.id)).balance
+      const before = await wallet()
+      const contract = await send(tenant.token, contracts, 'POST', await accept(listing.id), 201)
+      expect(await wallet()).toBe(before - 71)
+      await db
+        .update(rentalContracts)
+        .set({ expiresAt: new Date(Date.now() - 60000) })
+        .where(eq(rentalContracts.id, contract.id))
+      expect(await relation(tenant.token)).toBeUndefined()
+      expect((await chat(tenant.token)).canChat).toBe(false)
+      expect((await send(tenant.token, contracts + '/' + contract.id)).contract.effective).toBe(
+        false,
+      )
+      await send(tenant.token, path + '/quote?durationHours=1', 'GET', undefined, 404)
+      const close = () => container.resolve('rentalService').terminateExpiredContracts()
+      expect((await Promise.all([close(), close()])).flat()).toContainEqual({
+        contractId: contract.id,
+        success: true,
+      })
+      expect(await wallet()).toBe(before - 21)
+      expect((await send(owner.token, mine)).items).toContainEqual(
+        expect.objectContaining({ id: listing.id, listingStatus: 'paused', isRented: false }),
+      )
+      await send('', path, 'GET', undefined, 404)
+      expect(await chat(tenant.token)).toEqual({ canChat: false, reason: 'expired' })
+      await send(owner.token, path, 'PUT', { listingStatus: 'active' })
+      expect((await send('', path)).id).toBe(listing.id)
+      expect((await accept(listing.id)).quoteId).toMatch(/^[\da-f]{64}$/)
+      await remove(listing.id)
     })
-    expect(res.status).toBe(401)
-  })
-
-  /* ─────── 2. Browse & Search Listings ─────── */
-
-  it('should browse marketplace listings', async () => {
-    const res = await req('GET', '/api/marketplace/listings', {
-      token: ownerToken,
-      query: { limit: '10' },
-    })
-
-    expect(res.status).toBe(200)
-    const data = await json<{ listings: unknown[]; total: number }>(res)
-    expect(data.listings).toBeDefined()
-    expect(data.total).toBeGreaterThanOrEqual(1)
-  })
-
-  it('should filter by device tier', async () => {
-    const res = await req('GET', '/api/marketplace/listings', {
-      token: ownerToken,
-      query: { deviceTier: 'high_end', limit: '10' },
-    })
-
-    expect(res.status).toBe(200)
-    const data = await json<{ listings: { deviceTier: string }[] }>(res)
-    for (const l of data.listings) {
-      expect(l.deviceTier).toBe('high_end')
-    }
-  })
-
-  it('should search by keyword', async () => {
-    const res = await req('GET', '/api/marketplace/listings', {
-      token: ownerToken,
-      query: { keyword: 'Mac Studio', limit: '10' },
-    })
-
-    expect(res.status).toBe(200)
-    const data = await json<{ listings: { title: string }[] }>(res)
-    expect(data.listings.length).toBeGreaterThanOrEqual(1)
-  })
-
-  /* ─────── 3. Get Listing Detail ─────── */
-
-  it('should get listing detail and increment view count', async () => {
-    const res = await req('GET', `/api/marketplace/listings/${listingId}`, {
-      token: tenantToken,
-    })
-
-    expect(res.status).toBe(200)
-    const data = await json<{ id: string; viewCount: number; title: string }>(res)
-    expect(data.id).toBe(listingId)
-    expect(data.viewCount).toBeGreaterThanOrEqual(1)
-  })
-
-  /* ─────── 4. Update Listing ─────── */
-
-  it('should update a listing', async () => {
-    const res = await req('PUT', `/api/marketplace/listings/${listingId}`, {
-      token: ownerToken,
-      body: {
-        description: 'Updated: Full-stack M2 Ultra with 192GB RAM',
-        hourlyRate: 18,
-      },
-    })
-
-    expect(res.status).toBe(200)
-    const data = await json<{ hourlyRate: number }>(res)
-    expect(data.hourlyRate).toBe(18)
-  })
-
-  it('should reject update from non-owner', async () => {
-    const res = await req('PUT', `/api/marketplace/listings/${listingId}`, {
-      token: tenantToken,
-      body: { hourlyRate: 1 },
-    })
-    expect(res.status).toBe(403)
-  })
-
-  /* ─────── 5. Toggle Listing ─────── */
-
-  it('should pause a listing', async () => {
-    const res = await req('PUT', `/api/marketplace/listings/${listingId}/toggle`, {
-      token: ownerToken,
-      body: { isListed: false },
-    })
-
-    expect(res.status).toBe(200)
-  })
-
-  it('should resume a listing', async () => {
-    const res = await req('PUT', `/api/marketplace/listings/${listingId}/toggle`, {
-      token: ownerToken,
-      body: { isListed: true },
-    })
-
-    expect(res.status).toBe(200)
-  })
-
-  /* ─────── 5b. Delist own listing (toggle isListed false) ─────── */
-
-  it('should delist own active listing', async () => {
-    const res = await req('PUT', `/api/marketplace/listings/${listingId}/toggle`, {
-      token: ownerToken,
-      body: { isListed: false },
-    })
-    expect(res.status).toBe(200)
-    const data = await json<{ isListed: boolean }>(res)
-    expect(data.isListed).toBe(false)
-
-    // Verify it no longer appears in browse results
-    const browseRes = await req('GET', '/api/marketplace/listings', {
-      query: { limit: '100' },
-    })
-    expect(browseRes.status).toBe(200)
-    const browseData = await json<{ listings: { id: string }[] }>(browseRes)
-    const found = browseData.listings.find((l) => l.id === listingId)
-    expect(found).toBeUndefined()
-
-    // Re-list it for subsequent tests
-    const relistRes = await req('PUT', `/api/marketplace/listings/${listingId}/toggle`, {
-      token: ownerToken,
-      body: { isListed: true },
-    })
-    expect(relistRes.status).toBe(200)
-  })
-
-  it('should reject delist from non-owner', async () => {
-    const res = await req('PUT', `/api/marketplace/listings/${listingId}/toggle`, {
-      token: tenantToken,
-      body: { isListed: false },
-    })
-    expect(res.status).toBe(403)
-  })
-
-  /* ─────── 5c. Browse pagination ─────── */
-
-  it('should paginate browse results with limit and offset', async () => {
-    const res1 = await req('GET', '/api/marketplace/listings', {
-      query: { limit: '1', offset: '0' },
-    })
-    expect(res1.status).toBe(200)
-    const page1 = await json<{ listings: { id: string }[]; total: number }>(res1)
-    expect(page1.listings.length).toBeLessThanOrEqual(1)
-    expect(page1.total).toBeGreaterThanOrEqual(1)
-
-    // With offset beyond total, should return empty
-    const res2 = await req('GET', '/api/marketplace/listings', {
-      query: { limit: '10', offset: '9999' },
-    })
-    expect(res2.status).toBe(200)
-    const page2 = await json<{ listings: unknown[]; total: number }>(res2)
-    expect(page2.listings.length).toBe(0)
-    expect(page2.total).toBeGreaterThanOrEqual(1)
-  })
-
-  /* ─────── 6. Cost Estimation ─────── */
-
-  it('should estimate rental cost', async () => {
-    const res = await req('GET', `/api/marketplace/listings/${listingId}/estimate`, {
-      token: tenantToken,
-      query: { hours: '10' },
-    })
-
-    expect(res.status).toBe(200)
-    const data = await json<{
-      rentalCost: number
-      electricityCost: number
-      platformFee: number
-      deposit: number
-      totalEstimate: number
-    }>(res)
-    expect(data.rentalCost).toBeGreaterThan(0)
-    expect(data.electricityCost).toBeGreaterThan(0)
-    expect(data.platformFee).toBeGreaterThan(0)
-    expect(data.deposit).toBeGreaterThan(0)
-    expect(data.totalEstimate).toBeGreaterThan(0)
-  })
-
-  it('should reject estimate with invalid hours', async () => {
-    const res = await req('GET', `/api/marketplace/listings/${listingId}/estimate`, {
-      token: tenantToken,
-      query: { hours: '0' },
-    })
-    expect(res.status).toBe(400)
-  })
-
-  /* ─────── 7. Sign Contract ─────── */
-
-  it('should sign a rental contract', async () => {
-    const res = await req('POST', '/api/marketplace/contracts', {
-      token: tenantToken,
-      body: {
-        listingId,
-        durationHours: 24,
-        agreedToTerms: true,
-      },
-    })
-
-    expect(res.status).toBe(201)
-    const data = await json<{
-      id: string
-      contractNo: string
-      tenantId: string
-      ownerId: string
-      status: string
-    }>(res)
-    expect(data.contractNo).toBeDefined()
-    expect(data.tenantId).toBe(tenantUserId)
-    expect(data.ownerId).toBe(ownerUserId)
-    contractId = data.id
-    contractNo = data.contractNo
-  })
-
-  it('should reject renting own listing', async () => {
-    const res = await req('POST', '/api/marketplace/contracts', {
-      token: ownerToken,
-      body: {
-        listingId,
-        durationHours: 10,
-      },
-    })
-    expect(res.status).toBeGreaterThanOrEqual(400)
-  })
-
-  /* ─────── 8. Get Contracts ─────── */
-
-  it('should get contracts as tenant', async () => {
-    const res = await req('GET', '/api/marketplace/contracts', {
-      token: tenantToken,
-      query: { role: 'tenant' },
-    })
-
-    expect(res.status).toBe(200)
-    const data = await json<{ contracts?: unknown[]; length?: number }>(res)
-    // The response might be an array or an object with a contracts field
-    const contracts = Array.isArray(data) ? data : (data.contracts ?? [])
-    expect(contracts.length).toBeGreaterThanOrEqual(1)
-  })
-
-  it('should get contracts as owner', async () => {
-    const res = await req('GET', '/api/marketplace/contracts', {
-      token: ownerToken,
-      query: { role: 'owner' },
-    })
-
-    expect(res.status).toBe(200)
-  })
-
-  it('should get contract detail', async () => {
-    const res = await req('GET', `/api/marketplace/contracts/${contractId}`, {
-      token: tenantToken,
-    })
-
-    expect(res.status).toBe(200)
-    const data = await json<{ id: string; contractNo: string }>(res)
-    expect(data.id).toBe(contractId)
-  })
-
-  it('should reject contract detail for unrelated user', async () => {
-    // Create a third user
-    const userDao = container.resolve('userDao')
-    const ts = Date.now()
-    const third = await userDao.create({
-      email: `rental-third-${ts}@test.local`,
-      username: `rentalthird${ts}`,
-      passwordHash: 'not-used',
-    })
-    const thirdToken = signAccessToken({
-      userId: third!.id,
-      email: third!.email,
-      username: third!.username,
-    })
-
-    const res = await req('GET', `/api/marketplace/contracts/${contractId}`, {
-      token: thirdToken,
-    })
-    expect(res.status).toBe(403)
-
-    // Cleanup
-    const { users } = schema
-    const { eq } = await import('drizzle-orm')
-    await db.delete(users).where(eq(users.id, third!.id))
-  })
-
-  /* ─────── 8b. Browse excludes actively-rented listings ─────── */
-
-  it('should exclude actively-rented listings from browse results', async () => {
-    // The listing was rented in test 7 (sign contract), so it should NOT appear in browse
-    const res = await req('GET', '/api/marketplace/listings', {
-      query: { limit: '100' },
-    })
-    expect(res.status).toBe(200)
-    const data = await json<{ listings: { id: string }[] }>(res)
-    const found = data.listings.find((l) => l.id === listingId)
-    expect(found).toBeUndefined()
-  })
-
-  /* ─────── 8c. Duplicate rental prevention (409) ─────── */
-
-  it('should reject signing a contract for an already-rented listing', async () => {
-    // Create a second tenant to try renting the same listing
-    const userDao = container.resolve('userDao')
-    const ts = Date.now()
-    const secondTenant = await userDao.create({
-      email: `rental-tenant2-${ts}@test.local`,
-      username: `rentaltenant2${ts}`,
-      passwordHash: 'not-used',
-    })
-    const secondTenantToken = signAccessToken({
-      userId: secondTenant!.id,
-      email: secondTenant!.email,
-      username: secondTenant!.username,
-    })
-
-    // Give the second tenant balance
-    const walletService = container.resolve('walletService')
-    await walletService.topUp(secondTenant!.id, 10000, 'Test balance for duplicate rental')
-
-    const res = await req('POST', '/api/marketplace/contracts', {
-      token: secondTenantToken,
-      body: {
-        listingId,
-        durationHours: 10,
-        agreedToTerms: true,
-      },
-    })
-    expect(res.status).toBe(409)
-
-    // Cleanup
-    const { users, wallets } = schema
-    const { eq } = await import('drizzle-orm')
-    await db.delete(wallets).where(eq(wallets.userId, secondTenant!.id))
-    await db.delete(users).where(eq(users.id, secondTenant!.id))
-  })
-
-  /* ─────── 8d. Contract APIs include agentUserId ─────── */
-
-  it('should include agentUserId in contract list response', async () => {
-    const res = await req('GET', '/api/marketplace/contracts', {
-      token: tenantToken,
-      query: { role: 'tenant' },
-    })
-    expect(res.status).toBe(200)
-    const data = await json<{ contracts: { id: string; agentUserId: string | null }[] }>(res)
-    const contract = data.contracts.find((c) => c.id === contractId)
-    expect(contract).toBeDefined()
-    // agentUserId may be null if listing has no agentId, but the field must be present
-    expect(contract).toHaveProperty('agentUserId')
-  })
-
-  it('should include agentUserId in contract detail response', async () => {
-    const res = await req('GET', `/api/marketplace/contracts/${contractId}`, {
-      token: tenantToken,
-    })
-    expect(res.status).toBe(200)
-    const data = await json<{ id: string; agentUserId: string | null }>(res)
-    expect(data.id).toBe(contractId)
-    expect(data).toHaveProperty('agentUserId')
-  })
-
-  /* ─────── 9. Record Usage ─────── */
-
-  it('should reject usage sessions from normal user tokens', async () => {
-    const now = new Date()
-    const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000)
-
-    const res = await req('POST', `/api/marketplace/contracts/${contractId}/usage`, {
-      token: ownerToken,
-      body: {
-        startedAt: oneHourAgo.toISOString(),
-        endedAt: now.toISOString(),
-        durationMinutes: 60,
-        tokensConsumed: 5000,
-      },
-    })
-
-    expect(res.status).toBe(403)
-    const data = await json<{ ok: boolean; error: string }>(res)
-    expect(data.ok).toBe(false)
-    expect(data.error).toContain('bound agent')
-  })
-
-  /* ─────── 10. My Listings ─────── */
-
-  it('should get all my listings as owner (including rented & draft)', async () => {
-    const res = await req('GET', '/api/marketplace/my-listings', {
-      token: ownerToken,
-    })
-
-    expect(res.status).toBe(200)
-    const data = await json<{
-      listings: { id: string; isRented?: boolean; activeTenantId?: string | null }[]
-    }>(res)
-    const listings = data.listings
-    // My-listings filters out rented and draft listings
-    const rentedListing = listings.find((l) => l.id === listingId)
-    expect(rentedListing).toBeUndefined()
-
-    const draftListing = listings.find((l) => l.id === draftListingId)
-    expect(draftListing).toBeUndefined()
-  })
-
-  /* ─────── 11. Report Violation ─────── */
-
-  it('should report a contract violation', async () => {
-    const res = await req('POST', `/api/marketplace/contracts/${contractId}/violate`, {
-      token: ownerToken,
-      body: {
-        violationType: 'terms_violation',
-        description: 'E2E test violation',
-      },
-    })
-
-    expect(res.status).toBe(201)
-    const data = await json<{ id: string; violationType: string }>(res)
-    expect(data.violationType).toBe('terms_violation')
-  })
-
-  /* ─────── 12. Terminate Contract ─────── */
-
-  it('should terminate a contract', async () => {
-    const res = await req('POST', `/api/marketplace/contracts/${contractId}/terminate`, {
-      token: tenantToken,
-      body: {
-        reason: 'E2E test termination',
-      },
-    })
-
-    expect(res.status).toBe(200)
-    const data = await json<{ status: string }>(res)
-    // After termination the status should change
-    expect(['completed', 'cancelled']).toContain(data.status)
-  })
-
-  /* ─────── 13. Delete Listing ─────── */
-
-  it('should delete a draft listing', async () => {
-    const res = await req('DELETE', `/api/marketplace/listings/${draftListingId}`, {
-      token: ownerToken,
-    })
-
-    expect(res.status).toBe(200)
-    const data = await json<{ ok: boolean }>(res)
-    expect(data.ok).toBe(true)
-  })
-
-  it('should reject delete from non-owner', async () => {
-    const res = await req('DELETE', `/api/marketplace/listings/${listingId}`, {
-      token: tenantToken,
-    })
-    expect(res.status).toBe(403)
-  })
-})
+  },
+)

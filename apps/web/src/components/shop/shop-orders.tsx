@@ -14,7 +14,12 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { fetchApi } from '../../lib/api'
+import {
+  spaceOrders,
+  buyerAction,
+  orderReviews as readReviews,
+  writeReview,
+} from '../../lib/shop-api'
 import { showToast } from '../../lib/toast'
 import { useShopStore } from '../../stores/shop.store'
 import { PriceDisplay } from './ui/currency'
@@ -237,10 +242,7 @@ export function ShopOrders({ serverId, onOpenProduct }: ShopOrdersProps) {
   }, [lastOrderId])
   const { data: orders = [] } = useQuery({
     queryKey: ['shop-orders', serverId, statusFilter],
-    queryFn: () =>
-      fetchApi<Order[]>(
-        `/api/servers/${serverId}/shop/orders${statusFilter ? `?status=${statusFilter}` : ''}`,
-      ),
+    queryFn: ({ signal }) => spaceOrders<Order>(serverId, 'buyer', statusFilter, signal),
   })
 
   useEffect(() => {
@@ -253,17 +255,13 @@ export function ShopOrders({ serverId, onOpenProduct }: ShopOrdersProps) {
     expandedOrder && orders.some((o) => o.id === expandedOrder) ? expandedOrder : null
 
   const { data: expandedReviews = [] } = useQuery({
-    queryKey: ['shop-order-reviews', serverId, effectiveExpandedOrder],
-    queryFn: () =>
-      fetchApi<OrderReview[]>(
-        `/api/servers/${serverId}/shop/orders/${effectiveExpandedOrder}/reviews`,
-      ),
+    queryKey: ['order-reviews', effectiveExpandedOrder],
+    queryFn: () => readReviews<OrderReview>(effectiveExpandedOrder!),
     enabled: Boolean(effectiveExpandedOrder),
   })
 
   const cancelOrder = useMutation({
-    mutationFn: (orderId: string) =>
-      fetchApi(`/api/servers/${serverId}/shop/orders/${orderId}/cancel`, { method: 'POST' }),
+    mutationFn: (orderId: string) => buyerAction(orderId, 'cancel'),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['shop-orders', serverId] })
       queryClient.invalidateQueries({ queryKey: ['wallet'] })
@@ -273,8 +271,7 @@ export function ShopOrders({ serverId, onOpenProduct }: ShopOrdersProps) {
   })
 
   const confirmOrder = useMutation({
-    mutationFn: (orderId: string) =>
-      fetchApi(`/api/servers/${serverId}/shop/orders/${orderId}/complete`, { method: 'POST' }),
+    mutationFn: (orderId: string) => buyerAction(orderId, 'complete'),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['shop-orders', serverId] })
       queryClient.invalidateQueries({ queryKey: ['wallet'] })
@@ -284,22 +281,16 @@ export function ShopOrders({ serverId, onOpenProduct }: ShopOrdersProps) {
   })
 
   const submitReview = useMutation({
-    mutationFn: (data: {
+    mutationFn: ({
+      orderId,
+      ...data
+    }: {
       orderId: string
       productId: string
       rating: number
       content?: string
       isAnonymous?: boolean
-    }) =>
-      fetchApi(`/api/servers/${serverId}/shop/orders/${data.orderId}/review`, {
-        method: 'POST',
-        body: JSON.stringify({
-          productId: data.productId,
-          rating: data.rating,
-          content: data.content,
-          isAnonymous: data.isAnonymous,
-        }),
-      }),
+    }) => writeReview(orderId, data),
     onSuccess: (review, vars) => {
       setReviewingOrder(null)
       setReviewRating(5)
@@ -311,7 +302,7 @@ export function ShopOrders({ serverId, onOpenProduct }: ShopOrdersProps) {
         [vars.orderId]: [...(prev[vars.orderId] || []), review as OrderReview],
       }))
       queryClient.invalidateQueries({ queryKey: ['shop-orders', serverId] })
-      queryClient.invalidateQueries({ queryKey: ['shop-order-reviews', serverId, vars.orderId] })
+      queryClient.invalidateQueries({ queryKey: ['order-reviews', vars.orderId] })
       showToast(t('shop.reviewSubmitted'), 'success')
     },
     onError: (err: Error) => showToast(err.message || t('shop.reviewSubmitFailed'), 'error'),

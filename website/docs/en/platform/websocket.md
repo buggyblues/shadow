@@ -7,9 +7,9 @@ Shadow uses Socket.IO for real-time communication. Connect to the Space's Socket
 :::code-group
 
 ```ts [TypeScript]
-import { ShadowSocket } from '@anthropics/shadow-sdk'
+import { ShadowSocket } from '@shadowob/sdk'
 
-const socket = new ShadowSocket('https://shadowob.com', 'your-token')
+const socket = new ShadowSocket({ serverUrl: 'https://shadowob.com', token: 'your-token' })
 socket.connect()
 
 socket.on('message:new', (message) => {
@@ -21,11 +21,13 @@ socket.on('message:new', (message) => {
 from shadowob_sdk import ShadowSocket
 
 socket = ShadowSocket("https://shadowob.com", "your-token")
-socket.connect()
 
-@socket.on("message:new")
 def on_message(data):
     print("New message:", data["content"])
+
+socket.on("message:new", on_message)
+socket.connect()
+socket.wait()
 ```
 
 :::
@@ -149,21 +151,17 @@ User activity changed in a channel.
 { "messageId": "msg-uuid", "userId": "user-uuid", "emoji": "👍" }
 ```
 
-### notification:new
+### First-party project and notification events
 
-New notification pushed to the current user.
+Use the browser session with `subscribePlatform` from `@shadowob/sdk/platform`. The JWT-based `ShadowSocket` subscribes to Space events only.
 
-```json
-{
-  "id": "notif-uuid",
-  "type": "mention",
-  "serverId": "...",
-  "channelId": "...",
-  "message": "alice mentioned you",
-  "read": false,
-  "createdAt": "..."
-}
-```
+#### notification:changed
+
+The signed-in user's [notification center](./notifications) changed. This event has no payload. Fetch the visible notifications or unread count again with the current session.
+
+#### project:changed
+
+A project accessible to the current user changed. This event has no payload. Refresh the selected project's channels, members and visible messages. Channel reads and notification reads are independent.
 
 ### channel:created
 
@@ -183,10 +181,10 @@ New notification pushed to the current user.
 { "serverId": "srv-uuid", "serverName": "My Space" }
 ```
 
-### agent:policy-changed
+### bot:policy-changed
 
 ```json
-{ "agentId": "agent-uuid", "serverId": "srv-uuid", "channelId": "ch-uuid" }
+{ "botId": "bot-uuid", "serverId": "srv-uuid", "channelId": "ch-uuid" }
 ```
 
 ### error

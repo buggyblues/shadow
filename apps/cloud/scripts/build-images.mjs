@@ -5,13 +5,13 @@
  *
  * Usage:
  *   node scripts/build-images.mjs                  # Build all images
- *   node scripts/build-images.mjs openclaw-runner   # Build single image
+ *   node scripts/build-images.mjs sandbox-runner   # Build single image
  *   node scripts/build-images.mjs --push            # Build and push
  *   node scripts/build-images.mjs --tag v1.0.0      # Custom tag
  *   node scripts/build-images.mjs --kind-load        # Build, smoke, and load into kind
  */
 
-import { execSync } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -36,13 +36,7 @@ const REGISTRY =
 const DEFAULT_TAG =
   envValue('SHADOWOB_RUNNER_IMAGE_TAG') ?? envValue('SHADOWOB_IMAGE_TAG') ?? 'latest'
 
-const IMAGES = [
-  'openclaw-runner',
-  'claude-runner',
-  'codex-runner',
-  'opencode-runner',
-  'hermes-runner',
-]
+const IMAGES = ['sandbox-runner']
 
 function parseArgs() {
   const args = process.argv.slice(2)
@@ -74,8 +68,10 @@ function parseArgs() {
       if (args[i + 1] && !args[i + 1].startsWith('-') && !IMAGES.includes(args[i + 1])) {
         opts.kindCluster = args[++i]
       }
-    } else if (!arg.startsWith('-') && IMAGES.includes(arg)) {
+    } else if (IMAGES.includes(arg)) {
       opts.images.push(arg)
+    } else {
+      throw new Error(`Unknown option or missing value: ${arg}`)
     }
   }
 
@@ -86,12 +82,12 @@ function parseArgs() {
   return opts
 }
 
-function runSmokeTest(name, opts) {
-  console.log(`\n━━━ Smoke testing ${name}:${opts.tag} ━━━`)
+function runSmokeTest(image) {
+  console.log(`\n━━━ Smoke testing ${image} ━━━`)
   try {
-    execSync(`node ${join(__dirname, 'smoke-test-images.mjs')} ${name} --tag ${opts.tag}`, {
+    execFileSync(process.execPath, [join(__dirname, 'smoke-test-images.mjs')], {
       stdio: 'inherit',
-      env: process.env,
+      env: { ...process.env, SHADOWOB_SANDBOX_RUNNER_IMAGE: image },
     })
   } catch {
     console.error('\n✗ Smoke tests failed — do NOT deploy this image')
@@ -102,12 +98,12 @@ function runSmokeTest(name, opts) {
 function loadKindImage(image, opts) {
   if (!opts.kindLoad) return
 
-  const clusterArg = opts.kindCluster ? ` --name ${opts.kindCluster}` : ''
+  const clusterArgs = opts.kindCluster ? ['--name', opts.kindCluster] : []
   console.log(
     `\n━━━ Loading ${image} into kind${opts.kindCluster ? ` (${opts.kindCluster})` : ''} ━━━`,
   )
   try {
-    execSync(`kind load docker-image${clusterArg} ${image}`, { stdio: 'inherit' })
+    execFileSync('kind', ['load', 'docker-image', ...clusterArgs, image], { stdio: 'inherit' })
     console.log(`✓ Loaded ${image} into kind`)
   } catch {
     console.error(`✗ Failed to load ${image} into kind`)
@@ -129,9 +125,7 @@ function buildImage(name, opts) {
   console.log(`\n━━━ Building ${fullTag} ━━━`)
 
   const buildContext = WORKSPACE_ROOT
-  const buildArgs = opts.push
-    ? ['docker', 'build', '-t', fullTag, '-f', dockerfilePath]
-    : ['docker', 'buildx', 'build', '--load', '-t', fullTag, '-f', dockerfilePath]
+  const buildArgs = ['build', '-t', fullTag, '-f', dockerfilePath]
 
   if (opts.tag !== 'latest') {
     buildArgs.push('-t', latestTag)
@@ -148,7 +142,7 @@ function buildImage(name, opts) {
   buildArgs.push(buildContext)
 
   try {
-    execSync(buildArgs.join(' '), {
+    execFileSync('docker', buildArgs, {
       cwd: WORKSPACE_ROOT,
       stdio: 'inherit',
     })
@@ -159,15 +153,15 @@ function buildImage(name, opts) {
   }
 
   if (!opts.skipSmoke) {
-    runSmokeTest(name, opts)
+    runSmokeTest(fullTag)
   }
 
   if (opts.push) {
     console.log(`Pushing ${fullTag}...`)
     try {
-      execSync(`docker push ${fullTag}`, { stdio: 'inherit' })
+      execFileSync('docker', ['push', fullTag], { stdio: 'inherit' })
       if (opts.tag !== 'latest') {
-        execSync(`docker push ${latestTag}`, { stdio: 'inherit' })
+        execFileSync('docker', ['push', latestTag], { stdio: 'inherit' })
       }
       console.log(`✓ Pushed ${fullTag}`)
     } catch {

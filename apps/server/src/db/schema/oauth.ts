@@ -1,4 +1,14 @@
-import { boolean, index, jsonb, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
+import {
+  boolean,
+  index,
+  uniqueIndex,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core'
 import { users } from './users'
 
 /* ──────────────── OAuth Apps (Provider) ──────────────── */
@@ -121,6 +131,7 @@ export const oauthConsents = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({
+    consentUnique: uniqueIndex('oauth_consent_user_app').on(t.userId, t.appId),
     oauthConsentsUserIdIdx: index('oauth_consents_user_id_idx').on(t.userId),
     oauthConsentsAppIdIdx: index('oauth_consents_app_id_idx').on(t.appId),
   }),

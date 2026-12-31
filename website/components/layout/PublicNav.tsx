@@ -1,4 +1,4 @@
-import { useI18n } from 'rspress/runtime'
+import { useI18n } from '@rspress/core/runtime'
 
 /* ─── Base URL helper (prepends DOCS_BASE in Docker builds) ─── */
 function getBase(): string {

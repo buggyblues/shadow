@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   applyPresenceChangeToRuntime,
-  getBuddyPresenceExpiresAt,
-  normalizeBuddyPresenceStatus,
+  getBotPresenceExpiresAt,
+  normalizeBotPresenceStatus,
   normalizeUserStatus,
   resolvePresenceStatus,
 } from '../src/types'
@@ -17,14 +17,14 @@ describe('presence helpers', () => {
     expect(normalizeUserStatus(null)).toBe('offline')
   })
 
-  it('supports derived busy status for Buddy runtime presence', () => {
-    expect(normalizeBuddyPresenceStatus('online', { busy: true })).toBe('busy')
-    expect(normalizeBuddyPresenceStatus('busy')).toBe('busy')
-    expect(normalizeBuddyPresenceStatus('idle')).toBe('idle')
-    expect(normalizeBuddyPresenceStatus('unknown')).toBe('offline')
+  it('supports derived busy status for Bot runtime presence', () => {
+    expect(normalizeBotPresenceStatus('online', { busy: true })).toBe('busy')
+    expect(normalizeBotPresenceStatus('busy')).toBe('busy')
+    expect(normalizeBotPresenceStatus('idle')).toBe('idle')
+    expect(normalizeBotPresenceStatus('unknown')).toBe('offline')
   })
 
-  it('resolves Buddy runtime status from agent heartbeat freshness', () => {
+  it('resolves Bot runtime status from agent heartbeat freshness', () => {
     const nowMs = Date.parse('2026-06-10T10:00:00.000Z')
     const freshHeartbeat = '2026-06-10T09:59:30.000Z'
     const staleHeartbeat = '2026-06-10T09:57:00.000Z'
@@ -32,7 +32,7 @@ describe('presence helpers', () => {
     expect(
       resolvePresenceStatus({
         isBot: true,
-        agentStatus: 'running',
+        botStatus: 'running',
         lastHeartbeat: freshHeartbeat,
         nowMs,
       }),
@@ -40,7 +40,7 @@ describe('presence helpers', () => {
     expect(
       resolvePresenceStatus({
         isBot: true,
-        agentStatus: 'running',
+        botStatus: 'running',
         lastHeartbeat: staleHeartbeat,
         nowMs,
       }),
@@ -49,12 +49,12 @@ describe('presence helpers', () => {
     expect(resolvePresenceStatus({ userStatus: 'online', busy: true, nowMs })).toBe('busy')
   })
 
-  it('does not use stale bot user status as Buddy online state', () => {
+  it('does not use stale bot user status as Bot online state', () => {
     expect(
       resolvePresenceStatus({
         isBot: true,
         userStatus: 'online',
-        agentStatus: 'stopped',
+        botStatus: 'stopped',
         lastHeartbeat: null,
       }),
     ).toBe('offline')
@@ -62,20 +62,20 @@ describe('presence helpers', () => {
       resolvePresenceStatus({
         isBot: true,
         userStatus: 'online',
-        agentStatus: 'running',
+        botStatus: 'running',
         lastHeartbeat: null,
       }),
     ).toBe('offline')
     expect(resolvePresenceStatus({ isBot: true, userStatus: 'online' })).toBe('offline')
   })
 
-  it('derives Buddy heartbeat expiry timestamps', () => {
-    expect(getBuddyPresenceExpiresAt('2026-06-10T09:59:30.000Z')).toBe('2026-06-10T10:01:00.000Z')
-    expect(getBuddyPresenceExpiresAt(null)).toBeNull()
-    expect(getBuddyPresenceExpiresAt('not-a-date')).toBeNull()
+  it('derives Bot heartbeat expiry timestamps', () => {
+    expect(getBotPresenceExpiresAt('2026-06-10T09:59:30.000Z')).toBe('2026-06-10T10:01:00.000Z')
+    expect(getBotPresenceExpiresAt(null)).toBeNull()
+    expect(getBotPresenceExpiresAt('not-a-date')).toBeNull()
   })
 
-  it('applies presence changes to user and Buddy runtime fields', () => {
+  it('applies presence changes to user and Bot runtime fields', () => {
     expect(
       applyPresenceChangeToRuntime(
         { userStatus: 'offline', isBot: false },
@@ -86,13 +86,13 @@ describe('presence helpers', () => {
 
     expect(
       applyPresenceChangeToRuntime(
-        { userStatus: 'offline', isBot: true, agentStatus: 'running', lastHeartbeat: null },
-        { userId: 'b1', status: 'online', agentId: 'a1' },
+        { userStatus: 'offline', isBot: true, botStatus: 'running', lastHeartbeat: null },
+        { userId: 'b1', status: 'online', botId: 'a1' },
         { observedAt: '2026-06-10T10:00:00.000Z' },
       ),
     ).toEqual({
       userStatus: 'online',
-      agentStatus: 'running',
+      botStatus: 'running',
       lastHeartbeat: '2026-06-10T10:00:00.000Z',
     })
 
@@ -101,26 +101,26 @@ describe('presence helpers', () => {
         {
           userStatus: 'online',
           isBot: true,
-          agentStatus: 'running',
+          botStatus: 'running',
           lastHeartbeat: '2026-06-10T10:00:00.000Z',
         },
-        { userId: 'b1', status: 'offline', agentId: 'a1', agentStatus: 'stopped' },
+        { userId: 'b1', status: 'offline', botId: 'a1', botStatus: 'stopped' },
       ),
     ).toEqual({
       userStatus: 'offline',
-      agentStatus: 'stopped',
+      botStatus: 'stopped',
       lastHeartbeat: null,
     })
 
     expect(
       applyPresenceChangeToRuntime(
-        { userStatus: 'offline', isBot: true, agentStatus: null, lastHeartbeat: null },
+        { userStatus: 'offline', isBot: true, botStatus: null, lastHeartbeat: null },
         { userId: 'b1', status: 'online' },
         { observedAt: '2026-06-10T10:00:00.000Z' },
       ),
     ).toEqual({
       userStatus: 'online',
-      agentStatus: null,
+      botStatus: null,
       lastHeartbeat: null,
     })
   })

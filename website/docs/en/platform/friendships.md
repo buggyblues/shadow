@@ -8,16 +8,16 @@ POST /api/friends/request
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `username` | string | Username of the user to add |
+| `userId` | UUID | Stable account ID from the creator or user profile |
 
 :::code-group
 
 ```ts [TypeScript]
-const request = await client.sendFriendRequest('bob')
+const request = await client.sendFriendRequest(creator.id)
 ```
 
 ```python [Python]
-request = client.send_friend_request("bob")
+request = client.send_friend_request(creator["id"])
 ```
 
 :::

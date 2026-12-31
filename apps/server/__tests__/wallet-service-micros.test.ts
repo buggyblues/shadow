@@ -1,12 +1,11 @@
 import type { Mocked } from 'vitest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { WalletDao } from '../src/dao/wallet.dao'
+import type { WalletDao } from '../src/modules/billing/data/wallet.dao'
 import type { Database } from '../src/db'
 import { wallets, walletTransactions, walletUsageAccruals } from '../src/db/schema'
-import { LedgerService } from '../src/services/ledger.service'
-import { WalletService } from '../src/services/wallet.service'
+import { LedgerService } from '../src/modules/billing/services/ledger.service'
 
-describe('WalletService micro-Shrimp settlement', () => {
+describe('LedgerService micro-Shrimp settlement', () => {
   const mockWallet = {
     id: 'wallet-1',
     userId: 'user-1',
@@ -24,19 +23,15 @@ describe('WalletService micro-Shrimp settlement', () => {
   } as unknown as Mocked<WalletDao>
 
   let mockDb: Mocked<Database>
-  let service: WalletService
+  let service: LedgerService
 
   beforeEach(() => {
     vi.clearAllMocks()
     mockWalletDao.getOrCreate.mockResolvedValue(mockWallet)
     mockDb = {} as Mocked<Database>
-    const ledgerService = new LedgerService({
+    service = new LedgerService({
       walletDao: mockWalletDao,
       db: mockDb,
-    })
-    service = new WalletService({
-      walletDao: mockWalletDao,
-      ledgerService,
     })
   })
 

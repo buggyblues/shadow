@@ -1,5 +1,5 @@
 import type { Context, Next } from 'hono'
-import { logger } from '../lib/logger'
+import { logger } from '../infrastructure/logger'
 
 export async function errorMiddleware(c: Context, next: Next): Promise<Response | undefined> {
   try {

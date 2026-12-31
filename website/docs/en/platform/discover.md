@@ -1,6 +1,6 @@
 # Discover
 
-The discover API surfaces popular and trending content — Spaces, channels, shops, Buddies, and public community resources — for users to explore.
+The discover API surfaces popular and trending content — Spaces, channels, shops, Bots, and public community resources — for users to explore.
 
 ## Discovery feed
 
@@ -12,7 +12,7 @@ Returns a ranked feed of popular Spaces, active channels, and public community c
 
 | Param | Type | Description |
 |-------|------|-------------|
-| `type` | string | Filter: `all`, `servers`, `channels`, `shops`, `buddies` |
+| `type` | string | Filter: `all`, `servers`, `channels`, `shops`, `bots` |
 | `limit` | number | Max results (default: 20) |
 | `offset` | number | Pagination offset |
 
@@ -42,12 +42,12 @@ shadowob discover feed --type servers --limit 20 --json
 GET /api/discover/search
 ```
 
-Search across public Spaces, channels, shops, Buddies, and public resources. No authentication required.
+Search across public Spaces, channels, shops, Bots, and public resources. No authentication required.
 
 | Param | Type | Required | Description |
 |-------|------|----------|-------------|
 | `q` | string | Yes | Search query (min 2 chars) |
-| `type` | string | No | `all`, `servers`, `channels`, `shops`, `buddies` |
+| `type` | string | No | `all`, `servers`, `channels`, `shops`, `bots` |
 | `limit` | number | No | Max results |
 
 :::code-group
@@ -75,7 +75,7 @@ shadowob discover search --query "gaming" --type servers --limit 10 --json
 GET /api/discover/business
 ```
 
-Returns the consumer-facing discovery aggregate for Buddies, services and content, shops, and public Spaces. Authentication is required.
+Returns the consumer-facing discovery aggregate for Bots, services and content, shops, and public Spaces. Authentication is required.
 
 | Param | Type | Required | Description |
 |-------|------|----------|-------------|
@@ -87,5 +87,5 @@ const discovery = await client.discoverCommerce({
   q: 'design',
   limit: 8,
 })
-// { buddies, products, shops, communities, totals }
+// { bots, products, shops, communities, totals }
 ```

@@ -8,13 +8,26 @@ import {
   settlementAccounts,
   settlementLines,
 } from '../src/db/schema'
-import { CommunityAssetService } from '../src/services/community-asset.service'
-import { GiftService } from '../src/services/gift.service'
-import { SettlementService } from '../src/services/settlement.service'
-import { TipService } from '../src/services/tip.service'
+import { GiftService } from '../src/modules/billing/services/gift.service'
+import { SettlementService } from '../src/modules/billing/services/settlement.service'
+import { TipService } from '../src/modules/billing/services/tip.service'
+import { CommunityAssetService } from '../src/modules/community/services/community-asset.service'
+
+function onceReceipt() {
+  return {
+    once: vi.fn(async (_tx: unknown, _command: unknown, work: () => Promise<string>) => work()),
+  }
+}
 
 function createTx(returningByTable: Map<unknown, unknown[]>, inserts: unknown[]) {
   return {
+    select: vi.fn((aggregate: unknown) => ({
+      from: (table: unknown) => ({
+        where: vi.fn(async () =>
+          aggregate ? [{ count: 0, amount: 0 }] : returningByTable.get(table),
+        ),
+      }),
+    })),
     insert: vi.fn((table: unknown) => ({
       values: vi.fn((data: unknown) => {
         inserts.push({ table, data })
@@ -39,22 +52,16 @@ describe('Community economy phase 2 tips', () => {
     const inserts: unknown[] = []
     const tx = createTx(new Map([[economyTips, [tip]]]), inserts)
     const db = {
-      select: vi.fn(() => ({
-        from: () => ({
-          where: vi.fn(async () => [{ count: 0, amount: 0 }]),
-        }),
-      })),
       transaction: vi.fn(async (fn: (txArg: unknown) => Promise<unknown>) => fn(tx)),
     }
     const ledgerService = { debit: vi.fn(async () => undefined) }
     const settlementService = { createLine: vi.fn(async () => ({ id: 'settlement-line-1' })) }
-    const economyIdempotencyService = {
-      getCompleted: vi.fn(async () => null),
-      begin: vi.fn(async () => undefined),
-      complete: vi.fn(async () => undefined),
-    }
+    const economyIdempotencyService = onceReceipt()
     const economyAuditService = { record: vi.fn(async () => undefined) }
-    const economyPolicyService = { authorize: vi.fn(async () => ({ ok: true })) }
+    const economyPolicyService = {
+      lockTransfer: vi.fn(),
+      authorize: vi.fn(async () => ({ ok: true })),
+    }
     const service = new TipService({
       db: db as any,
       ledgerService: ledgerService as any,
@@ -97,14 +104,15 @@ describe('Community economy phase 2 tips', () => {
       }),
       tx,
     )
-    expect(economyIdempotencyService.complete).toHaveBeenCalledWith(
+    expect(economyIdempotencyService.once).toHaveBeenCalledWith(
+      tx,
       expect.objectContaining({
         actorUserId: 'sender-1',
         key: 'tip-idempotency-key',
         action: 'economy.tip.send',
-        referenceId: tip.id,
+        request: expect.objectContaining({ recipientUserId: 'recipient-1' }),
       }),
-      tx,
+      expect.any(Function),
     )
   })
 
@@ -133,23 +141,21 @@ describe('Community economy phase 2 tips', () => {
   it('rejects tips that exceed daily service-layer limits', async () => {
     const previous = process.env.SHADOWOB_TIP_DAILY_COUNT_LIMIT
     process.env.SHADOWOB_TIP_DAILY_COUNT_LIMIT = '1'
-    const db = {
-      select: vi.fn(() => ({
-        from: () => ({
-          where: vi.fn(async () => [{ count: 1, amount: 0 }]),
-        }),
-      })),
-      transaction: vi.fn(),
+    const tx = {
+      select: () => ({ from: () => ({ where: async () => [{ count: 1, amount: 0 }] }) }),
+      insert: vi.fn(),
     }
+    const db = { transaction: vi.fn(async (fn) => fn(tx)) }
     const service = new TipService({
       db: db as any,
       ledgerService: {} as any,
       settlementService: {} as any,
-      economyPolicyService: { authorize: vi.fn(async () => ({ ok: true })) } as any,
-      economyAuditService: {} as any,
-      economyIdempotencyService: {
-        getCompleted: vi.fn(async () => null),
+      economyPolicyService: {
+        lockTransfer: vi.fn(),
+        authorize: vi.fn(async () => ({ ok: true })),
       } as any,
+      economyAuditService: {} as any,
+      economyIdempotencyService: onceReceipt() as any,
     })
 
     await expect(
@@ -160,7 +166,7 @@ describe('Community economy phase 2 tips', () => {
         idempotencyKey: 'tip-idempotency-key',
       }),
     ).rejects.toMatchObject({ code: 'TIP_DAILY_COUNT_LIMIT_EXCEEDED' })
-    expect(db.transaction).not.toHaveBeenCalled()
+    expect(tx.insert).not.toHaveBeenCalled()
     if (previous == null) delete process.env.SHADOWOB_TIP_DAILY_COUNT_LIMIT
     else process.env.SHADOWOB_TIP_DAILY_COUNT_LIMIT = previous
   })
@@ -181,20 +187,6 @@ describe('Community economy phase 2 gifts', () => {
     const inserts: unknown[] = []
     const tx = createTx(new Map([[economyGifts, [gift]]]), inserts)
     const db = {
-      select: vi
-        .fn()
-        .mockReturnValueOnce({
-          from: () => ({
-            where: () => ({
-              limit: vi.fn(async () => [{ economyStatus: 'normal' }]),
-            }),
-          }),
-        })
-        .mockReturnValueOnce({
-          from: () => ({
-            where: vi.fn(async () => [{ count: 0 }]),
-          }),
-        }),
       transaction: vi.fn(async (fn: (txArg: unknown) => Promise<unknown>) => fn(tx)),
     }
     const ledgerService = {
@@ -204,16 +196,15 @@ describe('Community economy phase 2 gifts', () => {
     const communityAssetService = {
       transferGrant: vi.fn(async () => assetGrant),
     }
-    const economyIdempotencyService = {
-      getCompleted: vi.fn(async () => null),
-      begin: vi.fn(async () => undefined),
-      complete: vi.fn(async () => undefined),
-    }
+    const economyIdempotencyService = onceReceipt()
     const service = new GiftService({
       db: db as any,
       ledgerService: ledgerService as any,
       communityAssetService: communityAssetService as any,
-      economyPolicyService: { authorize: vi.fn(async () => ({ ok: true })) } as any,
+      economyPolicyService: {
+        lockTransfer: vi.fn(),
+        authorize: vi.fn(async () => ({ ok: true })),
+      } as any,
       economyAuditService: { record: vi.fn(async () => undefined) } as any,
       economyIdempotencyService: economyIdempotencyService as any,
       settlementService: settlementService as any,
@@ -253,7 +244,7 @@ describe('Community economy phase 2 gifts', () => {
         grantId: 'source-grant-1',
         quantity: 2,
         referenceId: gift.id,
-        idempotencyKey: 'gift-idempotency-key:asset:0',
+        idempotencyKey: 'gift:' + gift.id + ':asset:0',
         actor: expect.objectContaining({ kind: 'user' }),
       }),
       tx,
@@ -269,37 +260,31 @@ describe('Community economy phase 2 gifts', () => {
         }),
       }),
     )
-    expect(economyIdempotencyService.complete).toHaveBeenCalledWith(
+    expect(economyIdempotencyService.once).toHaveBeenCalledWith(
+      tx,
       expect.objectContaining({
         actorUserId: 'sender-1',
         key: 'gift-idempotency-key',
         action: 'economy.gift.send',
-        referenceId: gift.id,
+        request: expect.objectContaining({ recipientUserId: 'recipient-1' }),
       }),
-      tx,
+      expect.any(Function),
     )
   })
 
   it('rejects gifts to economy-restricted recipients before mutating state', async () => {
-    const db = {
-      select: vi.fn(() => ({
-        from: () => ({
-          where: () => ({
-            limit: vi.fn(async () => [{ economyStatus: 'economy_restricted' }]),
-          }),
-        }),
-      })),
-      transaction: vi.fn(),
-    }
+    const tx = { insert: vi.fn() }
+    const db = { transaction: vi.fn(async (fn) => fn(tx)) }
+    const lockTransfer = vi.fn(async () => {
+      throw Object.assign(new Error('restricted'), { code: 'GIFT_RECIPIENT_ECONOMY_RESTRICTED' })
+    })
     const service = new GiftService({
       db: db as any,
       ledgerService: {} as any,
       communityAssetService: {} as any,
-      economyPolicyService: { authorize: vi.fn(async () => ({ ok: true })) } as any,
+      economyPolicyService: { lockTransfer, authorize: vi.fn(async () => ({ ok: true })) } as any,
       economyAuditService: {} as any,
-      economyIdempotencyService: {
-        getCompleted: vi.fn(async () => null),
-      } as any,
+      economyIdempotencyService: onceReceipt() as any,
       settlementService: {} as any,
     })
 
@@ -311,7 +296,7 @@ describe('Community economy phase 2 gifts', () => {
         idempotencyKey: 'gift-idempotency-key',
       }),
     ).rejects.toMatchObject({ code: 'GIFT_RECIPIENT_ECONOMY_RESTRICTED' })
-    expect(db.transaction).not.toHaveBeenCalled()
+    expect(tx.insert).not.toHaveBeenCalled()
   })
 })
 
@@ -349,13 +334,12 @@ describe('Community economy phase 2 settlements', () => {
     }
     const { db, updates } = createSettlementUpdateDb(line, 'available')
     Object.assign(db, {
-      select: vi.fn(() => ({
+      transaction: (callback: (tx: unknown) => unknown) => callback({ ...db }),
+      select: () => ({
         from: () => ({
-          where: () => ({
-            limit: vi.fn(async () => [line]),
-          }),
+          where: () => ({ orderBy: () => ({ limit: () => ({ for: async () => [line] }) }) }),
         }),
-      })),
+      }),
     })
     const service = new SettlementService({ db: db as any, ledgerService: {} as any })
 
@@ -379,26 +363,33 @@ describe('Community economy phase 2 settlements', () => {
       sellerUserId: 'seller-1',
       sourceType: 'order',
       sourceId: 'order-1',
+      shopId: 'shop-1',
+      grossAmount: 100,
+      platformFee: 10,
+      refundAmount: 0,
       netAmount: 90,
       status: 'held',
     }
     const { db, updates } = createSettlementUpdateDb(line, 'reversed')
     Object.assign(db, {
+      transaction: (callback: (tx: unknown) => unknown) => callback({ ...db }),
       select: vi.fn(() => ({
         from: () => ({
-          where: vi.fn(async () => [line]),
+          where: () => ({ for: vi.fn(async () => [line]) }),
         }),
       })),
     })
     const service = new SettlementService({ db: db as any, ledgerService: {} as any })
 
-    const reversed = await service.reverseLinesForSource({
-      sourceType: 'order',
-      sourceId: 'order-1',
+    const reversed = await service.reverseOrder({
+      orderId: 'order-1',
+      shopId: 'shop-1',
+      grossAmount: 100,
+      refundAmount: 100,
       reason: 'refund',
     })
 
-    expect(reversed).toHaveLength(1)
+    expect(reversed).toMatchObject({ id: line.id })
     expect(updates).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -426,7 +417,17 @@ describe('Community economy phase 2 assets', () => {
             expect(table).toBe(communityAssetTransferLogs)
             return {
               where: () => ({
-                limit: vi.fn(async () => [{ grantId: recipientGrant.id }]),
+                limit: vi.fn(async () => [
+                  {
+                    action: 'gift',
+                    quantity: 1,
+                    fromUserId: 'sender-1',
+                    toUserId: 'recipient-1',
+                    referenceType: 'gift',
+                    referenceId: 'gift-1',
+                    grantId: recipientGrant.id,
+                  },
+                ]),
               }),
             }
           },
@@ -449,14 +450,17 @@ describe('Community economy phase 2 assets', () => {
       economyAuditService: {} as any,
     })
 
-    const result = await service.transferGrant({
-      actorUserId: 'sender-1',
-      recipientUserId: 'recipient-1',
-      grantId: 'source-grant-1',
-      referenceType: 'gift',
-      referenceId: 'gift-1',
-      idempotencyKey: 'gift-idempotency-key:asset:0',
-    })
+    const result = await service.transferGrant(
+      {
+        actorUserId: 'sender-1',
+        recipientUserId: 'recipient-1',
+        grantId: 'source-grant-1',
+        referenceType: 'gift',
+        referenceId: 'gift-1',
+        idempotencyKey: 'gift-idempotency-key:asset:0',
+      },
+      { ...db } as any,
+    )
 
     expect(result).toBe(recipientGrant)
     expect(db.update).not.toHaveBeenCalled()
@@ -478,24 +482,20 @@ describe('Community economy phase 2 assets', () => {
     const lockedGrant = { ...sourceGrant, status: 'locked' }
     const inserts: unknown[] = []
     const db = {
+      execute: vi.fn(),
+      transaction: vi.fn(async (fn) => fn(db)),
       select: vi
         .fn()
         .mockReturnValueOnce({
           from: () => ({
-            where: () => ({
-              limit: vi.fn(async () => []),
-            }),
-          }),
-        })
-        .mockReturnValueOnce({
-          from: () => ({
             innerJoin: () => ({
               where: () => ({
-                limit: vi.fn(async () => [{ grant: sourceGrant, definition }]),
+                limit: () => ({ for: async () => [{ grant: sourceGrant, definition }] }),
               }),
             }),
           }),
-        }),
+        })
+        .mockReturnValueOnce({ from: () => ({ where: () => ({ limit: async () => [] }) }) }),
       update: vi.fn(() => ({
         set: vi.fn(() => ({
           where: vi.fn(() => ({
@@ -531,6 +531,7 @@ describe('Community economy phase 2 assets', () => {
         requiredScope: 'economy:assets:write',
         targetUserId: 'sender-1',
       }),
+      db,
     )
     expect(inserts).toContainEqual(
       expect.objectContaining({
@@ -538,14 +539,14 @@ describe('Community economy phase 2 assets', () => {
         data: expect.objectContaining({
           grantId: sourceGrant.id,
           action: 'lock',
-          idempotencyKey: 'asset-lock-idempotency-key',
+          idempotencyKey: expect.stringMatching(/^asset:[0-9a-f]{64}$/),
         }),
       }),
     )
     expect(economyAuditService.record).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'asset.lock',
-        idempotencyKey: 'asset-lock-idempotency-key',
+        idempotencyKey: expect.stringMatching(/^asset:[0-9a-f]{64}$/),
         result: 'succeeded',
       }),
       db,

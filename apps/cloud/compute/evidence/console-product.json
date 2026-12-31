@@ -1,0 +1,58 @@
+{
+  "test": "product-console",
+  "widths": [
+    {
+      "width": 1320,
+      "development": true,
+      "scenarios": true,
+      "customQuote": true,
+      "gallery": true,
+      "agentSelection": true,
+      "sshGuide": true,
+      "liveDetails": true,
+      "terminalFit": true,
+      "desktopDrawnMs": 8653,
+      "desktopAssets": {
+        "requests": 1,
+        "bytes": 188824,
+        "elapsedMs": 488
+      },
+      "desktopZoom": true,
+      "fileVerified": true,
+      "desktopInput": true,
+      "chat": true,
+      "publishedSnapshot": true,
+      "rollBack": true,
+      "autosave": true,
+      "resize": true,
+      "deleteGuard": true
+    },
+    {
+      "width": 390,
+      "development": true,
+      "scenarios": true,
+      "customQuote": true,
+      "gallery": true,
+      "agentSelection": true,
+      "sshGuide": true,
+      "liveDetails": true,
+      "terminalFit": true,
+      "desktopDrawnMs": 5484,
+      "desktopAssets": {
+        "requests": 1,
+        "bytes": 188824,
+        "elapsedMs": 460
+      },
+      "desktopZoom": true,
+      "fileVerified": true,
+      "desktopInput": true,
+      "chat": true,
+      "publishedSnapshot": true,
+      "rollBack": true,
+      "autosave": true,
+      "resize": true,
+      "deleteGuard": true
+    }
+  ],
+  "approvedDestinations": true
+}

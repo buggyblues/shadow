@@ -1,0 +1,20 @@
+{
+  "aggregateOnly": true,
+  "ambiguousRunNotRepeated": true,
+  "boundedLogs": true,
+  "coalescedSleep": true,
+  "detachedVerificationMs": 11733,
+  "duplicateTriggerDenied": true,
+  "failedHistory": true,
+  "interruptionVerifiedMs": 4880,
+  "intervalSeconds": 5,
+  "linkRejected": true,
+  "manualCancellation": true,
+  "noVolumeLeak": true,
+  "offlineReports": true,
+  "runtime": "runc",
+  "test": "schedule",
+  "timeoutEnforced": true,
+  "uniqueSlots": true,
+  "wakeVerifiedMs": 730
+}

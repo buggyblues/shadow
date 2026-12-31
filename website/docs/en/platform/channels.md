@@ -60,7 +60,7 @@ await client.leaveVoiceChannel(channel.id)
 
 ```python [Python]
 channel = client.create_channel("server-id", name="Town Hall", type="voice")
-joined = client.join_voice_channel(channel["id"], client_id="ai-buddy", muted=False)
+joined = client.join_voice_channel(channel["id"], client_id="ai-bot", muted=False)
 client.update_voice_state(channel["id"], muted=True)
 client.leave_voice_channel(channel["id"])
 ```
@@ -185,10 +185,10 @@ GET /api/channels/:id/members
 | `membershipTier` | string | 账户会员等级（`visitor` / `member`） |
 | `membershipLevel` | number | 会员等级数值 |
 | `isMember` | boolean | 是否会员 |
-| `totalOnlineSeconds` | number | 在线累计时长（Buddy） |
-| `buddyTag` | string? | Buddy Tag，来自 Buddy 配置 |
-| `creator` | object? | Buddy 创建者信息（仅对 Buddy 成员） |
-| `isBot` | boolean | Whether this member is a Buddy |
+| `totalOnlineSeconds` | number | Total seconds online for a Bot |
+| `botTag` | string? | Tag from the Bot configuration |
+| `creator` | object? | Creator profile for Bot members |
+| `isBot` | boolean | Whether this member is a Bot |
 
 :::code-group
 
@@ -272,52 +272,9 @@ client.reorder_channels("server-id", ["ch-1", "ch-2", "ch-3"])
 
 ---
 
-## Set buddy policy
+## Bot policies
 
-```
-PUT /api/channels/:channelId/agents/:agentId/policy
-```
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `mode` | string | `replyAll`, `mentionOnly`, `custom`, `disabled` |
-
-:::code-group
-
-```ts [TypeScript]
-await client.setBuddyPolicy('channel-id', {
-  buddyUserId: 'buddy-user-id',
-  mentionOnly: true,
-})
-```
-
-```python [Python]
-client.set_buddy_policy("channel-id", buddy_user_id="buddy-user-id", mentionOnly=True)
-```
-
-:::
-
----
-
-## Get buddy policy
-
-```
-GET /api/channels/:channelId/agents/:agentId/policy
-```
-
-:::code-group
-
-```ts [TypeScript]
-const policy = await client.getBuddyPolicy('channel-id')
-```
-
-```python [Python]
-policy = client.get_buddy_policy("channel-id")
-```
-
-:::
-
----
+[Bot policies](./bots) control text replies and voice participation. Use `getEffectiveBotPolicy(botId, channelId)` for the current settings. Pass the Bot resource ID here, and the Bot's `userId` when adding a channel member.
 
 ## Get channel access
 

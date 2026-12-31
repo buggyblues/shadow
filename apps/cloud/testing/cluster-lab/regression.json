@@ -1,0 +1,36 @@
+{
+  "accepted": 4,
+  "allReadyMs": 1738,
+  "clients": 256,
+  "decisionMs": 574,
+  "p95us": 105448,
+  "p99us": 118969,
+  "requests": 2048,
+  "rps": 3563,
+  "setupMs": 599,
+  "usage": [
+    {
+      "cpuTicks": 58,
+      "peakKiB": 42496,
+      "rssKiB": 42496
+    },
+    {
+      "cpuTicks": 10,
+      "peakKiB": 4864,
+      "rssKiB": 4864
+    },
+    {
+      "cpuTicks": 0,
+      "peakKiB": 5248,
+      "rssKiB": 5248
+    }
+  ],
+  "controllerReverifyMs": 518,
+  "nodeReverifyMs": 67,
+  "offlineMs": 1447,
+  "replayRecoveryMs": 269,
+  "retryResponses": 384,
+  "deleted": 4,
+  "meterClosed": 4,
+  "verified": true
+}

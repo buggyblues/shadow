@@ -1,23 +1,20 @@
+import { availableBots } from '../lib/bots'
 import { Badge, Button, cn, Input, Popover, PopoverContent, PopoverTrigger } from '@shadowob/ui'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Bell,
   Check,
-  CheckSquare,
   ChevronRight,
   Clock,
   LockKeyhole,
   MessageCircle,
-  Plus,
   Search,
-  Settings2,
   UserPlus,
   X,
 } from 'lucide-react'
-import { type MouseEvent, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { UserAvatar } from '../components/common/avatar'
-import { ContextMenu, type ContextMenuGroup } from '../components/common/context-menu'
 import { useSocketEvent } from '../hooks/use-socket'
 import { fetchApi } from '../lib/api'
 import { showToast } from '../lib/toast'
@@ -33,9 +30,9 @@ interface FriendUser {
 
 interface FriendEntry {
   friendshipId: string
-  source: 'friend' | 'owned_agent' | 'rented_agent'
+  source: 'friend' | 'owned_bot' | 'rented_bot'
   user: FriendUser
-  agentStatus?: 'available' | 'listed' | 'rented_out'
+  botStatus?: 'available' | 'listed' | 'rented_out'
   rentalExpiresAt?: string | null
   createdAt: string
 }
@@ -62,20 +59,8 @@ interface DirectChannelEntry {
   } | null
 }
 
-interface BuddyAgentEntry {
-  id: string
-  userId: string
-  config?: {
-    buddyMode?: 'private' | 'shareable'
-  } | null
-  botUser?: {
-    id: string
-  } | null
-}
-
 interface BuddyContactListEntry {
   key: string
-  agentId?: string
   channelId?: string
   user: FriendUser
   preview: string
@@ -99,15 +84,15 @@ export function UnifiedContactSidebar({
   onSelectChannel,
   onStartChatWithUser,
   filterMode = 'all',
-  onAddBuddy,
-  onConfigureBuddy,
+  request,
+  requestFocus,
 }: {
   activeDirectChannelId: string | null
   onSelectChannel: (id: string) => void
   onStartChatWithUser: (userId: string) => void
   filterMode?: 'all' | 'buddy' | 'friend'
-  onAddBuddy?: () => void
-  onConfigureBuddy?: (agentId: string) => void
+  request?: string
+  requestFocus?: string
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -115,13 +100,6 @@ export function UnifiedContactSidebar({
   const [showAddFriend, setShowAddFriend] = useState(false)
   const [addUsername, setAddUsername] = useState('')
   const [showOfflineBuddies, setShowOfflineBuddies] = useState(false)
-  const [selectedBuddyKeys, setSelectedBuddyKeys] = useState<Set<string>>(new Set())
-  const [buddySelectionAnchor, setBuddySelectionAnchor] = useState<string | null>(null)
-  const [buddyContextMenu, setBuddyContextMenu] = useState<{
-    x: number
-    y: number
-    contactKey: string
-  } | null>(null)
 
   /* ── Data ── */
   const { data: directChannels = [] } = useQuery({
@@ -135,8 +113,8 @@ export function UnifiedContactSidebar({
   })
 
   const { data: buddyAgents = [] } = useQuery({
-    queryKey: ['agents', 'include-rentals', 'dm-buddy-modes'],
-    queryFn: () => fetchApi<BuddyAgentEntry[]>('/api/agents?includeRentals=true'),
+    queryKey: ['bots', 'include-rentals'],
+    queryFn: availableBots,
   })
 
   const { data: pendingReceived = [] } = useQuery({
@@ -214,7 +192,7 @@ export function UnifiedContactSidebar({
   const pendingCount = pendingReceived.length
   const privateBuddyUserIds = new Set(
     buddyAgents
-      .filter((agent) => agent.config?.buddyMode !== 'shareable')
+      .filter((agent) => agent.config?.botMode !== 'shareable')
       .map((agent) => agent.botUser?.id ?? agent.userId),
   )
   const isPrivateBuddyUser = (user: { id: string; isBot: boolean } | null | undefined) =>
@@ -239,20 +217,11 @@ export function UnifiedContactSidebar({
   const showAddSuggestion = q && !visibleHasAnyResults
 
   const isPresenceOnline = (status: string) => ['online', 'idle', 'dnd'].includes(status)
-  const agentByUserId = new Map(
-    buddyAgents.flatMap((agent) => {
-      const userIds = [agent.botUser?.id, agent.userId].filter((userId): userId is string =>
-        Boolean(userId),
-      )
-      return userIds.map((userId) => [userId, agent] as const)
-    }),
-  )
   const buddyContacts: BuddyContactListEntry[] = [
     ...visibleDirectChannels.map((channel) => {
       const user = channel.otherUser as FriendUser
       return {
         key: `channel:${channel.id}`,
-        agentId: agentByUserId.get(user.id)?.id,
         channelId: channel.id,
         user,
         preview:
@@ -265,7 +234,6 @@ export function UnifiedContactSidebar({
     }),
     ...[...visibleOnlineFriends, ...visibleOfflineFriends].map((friend) => ({
       key: `user:${friend.user.id}`,
-      agentId: agentByUserId.get(friend.user.id)?.id,
       user: friend.user,
       preview: `@${friend.user.username}`,
       online: isPresenceOnline(friend.user.status),
@@ -273,22 +241,6 @@ export function UnifiedContactSidebar({
   ]
   const onlineBuddyContacts = buddyContacts.filter((contact) => contact.online)
   const offlineBuddyContacts = buddyContacts.filter((contact) => !contact.online)
-  const visibleBuddyContacts = [
-    ...onlineBuddyContacts,
-    ...(showOfflineBuddies || Boolean(q) ? offlineBuddyContacts : []),
-  ]
-
-  useEffect(() => {
-    const availableKeys = new Set(buddyContacts.map((contact) => contact.key))
-    setSelectedBuddyKeys((previous) => {
-      const next = new Set([...previous].filter((key) => availableKeys.has(key)))
-      return next.size === previous.size ? previous : next
-    })
-    setBuddySelectionAnchor((previous) =>
-      previous && availableKeys.has(previous) ? previous : null,
-    )
-  }, [directChannels, friends, buddyAgents])
-
   const openBuddyContact = (contact: BuddyContactListEntry) => {
     if (contact.channelId) {
       onSelectChannel(contact.channelId)
@@ -296,97 +248,6 @@ export function UnifiedContactSidebar({
     }
     onStartChatWithUser(contact.user.id)
   }
-
-  const selectBuddyRange = (fromKey: string | null, toKey: string) => {
-    const fromIndex = fromKey
-      ? visibleBuddyContacts.findIndex((contact) => contact.key === fromKey)
-      : -1
-    const toIndex = visibleBuddyContacts.findIndex((contact) => contact.key === toKey)
-    if (fromIndex < 0 || toIndex < 0) return new Set([toKey])
-    const start = Math.min(fromIndex, toIndex)
-    const end = Math.max(fromIndex, toIndex)
-    return new Set(visibleBuddyContacts.slice(start, end + 1).map((contact) => contact.key))
-  }
-
-  const handleBuddyClick = (
-    event: MouseEvent<HTMLButtonElement>,
-    contact: BuddyContactListEntry,
-  ) => {
-    setBuddyContextMenu(null)
-    if (event.shiftKey) {
-      setSelectedBuddyKeys(selectBuddyRange(buddySelectionAnchor, contact.key))
-      return
-    }
-    if (event.metaKey || event.ctrlKey) {
-      setSelectedBuddyKeys((previous) => {
-        const next = new Set(previous)
-        if (next.has(contact.key)) next.delete(contact.key)
-        else next.add(contact.key)
-        return next
-      })
-      setBuddySelectionAnchor(contact.key)
-      return
-    }
-    setSelectedBuddyKeys(new Set())
-    setBuddySelectionAnchor(contact.key)
-    openBuddyContact(contact)
-  }
-
-  const handleBuddyContextMenu = (
-    event: MouseEvent<HTMLButtonElement>,
-    contact: BuddyContactListEntry,
-  ) => {
-    event.preventDefault()
-    setBuddyContextMenu({ x: event.clientX, y: event.clientY, contactKey: contact.key })
-  }
-
-  const contextContact = buddyContextMenu
-    ? buddyContacts.find((contact) => contact.key === buddyContextMenu.contactKey)
-    : undefined
-  const contextSelection =
-    contextContact && selectedBuddyKeys.has(contextContact.key)
-      ? buddyContacts.filter((contact) => selectedBuddyKeys.has(contact.key))
-      : contextContact
-        ? [contextContact]
-        : []
-  const singleContextContact = contextSelection.length === 1 ? contextSelection[0] : undefined
-  const buddyContextMenuGroups: ContextMenuGroup[] = [
-    {
-      items: [
-        {
-          icon: MessageCircle,
-          label: t('dm.openConversation'),
-          disabled: !singleContextContact,
-          onClick: () => singleContextContact && openBuddyContact(singleContextContact),
-        },
-        {
-          icon: Settings2,
-          label: t('dm.configureBuddy'),
-          disabled: !singleContextContact?.agentId || !onConfigureBuddy,
-          onClick: () => {
-            if (singleContextContact?.agentId) onConfigureBuddy?.(singleContextContact.agentId)
-          },
-        },
-      ],
-    },
-    {
-      items: [
-        {
-          icon: CheckSquare,
-          label: t('dm.selectAllBuddies'),
-          disabled: visibleBuddyContacts.length === 0,
-          onClick: () =>
-            setSelectedBuddyKeys(new Set(visibleBuddyContacts.map((contact) => contact.key))),
-        },
-        {
-          icon: X,
-          label: t('dm.clearSelection'),
-          disabled: selectedBuddyKeys.size === 0,
-          onClick: () => setSelectedBuddyKeys(new Set()),
-        },
-      ],
-    },
-  ]
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
@@ -405,22 +266,10 @@ export function UnifiedContactSidebar({
             />
           </div>
 
-          {filterMode === 'buddy' ? (
-            onAddBuddy ? (
-              <button
-                type="button"
-                className="w-8 h-8 rounded-full flex items-center justify-center text-text-muted hover:text-primary hover:bg-primary/10 transition shrink-0"
-                aria-label={t('agentMgmt.newAgent')}
-                title={t('agentMgmt.newAgent')}
-                onClick={onAddBuddy}
-              >
-                <Plus size={17} />
-              </button>
-            ) : null
-          ) : (
+          {filterMode !== 'buddy' && (
             <>
               {/* Friend request notification */}
-              <FriendRequestBadge count={pendingCount} />
+              <FriendRequestBadge count={pendingCount} key={requestFocus} request={request} />
 
               {/* Add friend icon */}
               <Popover open={showAddFriend} onOpenChange={setShowAddFriend}>
@@ -487,27 +336,7 @@ export function UnifiedContactSidebar({
             ))}
           </div>
         ) : filterMode === 'buddy' ? (
-          <div
-            className="space-y-1 pt-1"
-            role="listbox"
-            aria-label={t('agentMgmt.myBuddies')}
-            aria-multiselectable="true"
-          >
-            {selectedBuddyKeys.size > 0 ? (
-              <div className="mx-1 mb-2 flex items-center justify-between rounded-xl border border-primary/20 bg-primary/8 px-2.5 py-2">
-                <span className="text-xs font-bold text-primary">
-                  {t('dm.selectedBuddies', { count: selectedBuddyKeys.size })}
-                </span>
-                <button
-                  type="button"
-                  className="rounded-lg px-2 py-1 text-xs font-bold text-text-muted transition hover:bg-white/8 hover:text-text-primary"
-                  onClick={() => setSelectedBuddyKeys(new Set())}
-                >
-                  {t('dm.clearSelection')}
-                </button>
-              </div>
-            ) : null}
-
+          <div className="space-y-1 pt-1" role="listbox" aria-label={t('agentMgmt.myBuddies')}>
             {onlineBuddyContacts.length > 0 ? (
               <div className="px-2.5 pb-1 pt-2 text-[11px] font-black uppercase tracking-[0.18em] text-text-muted/60">
                 {t('member.groupOnline')}
@@ -518,9 +347,7 @@ export function UnifiedContactSidebar({
                 key={contact.key}
                 contact={contact}
                 active={contact.channelId === activeDirectChannelId}
-                selected={selectedBuddyKeys.has(contact.key)}
-                onClick={(event) => handleBuddyClick(event, contact)}
-                onContextMenu={(event) => handleBuddyContextMenu(event, contact)}
+                onClick={() => openBuddyContact(contact)}
               />
             ))}
 
@@ -547,9 +374,7 @@ export function UnifiedContactSidebar({
                         key={contact.key}
                         contact={contact}
                         active={contact.channelId === activeDirectChannelId}
-                        selected={selectedBuddyKeys.has(contact.key)}
-                        onClick={(event) => handleBuddyClick(event, contact)}
-                        onContextMenu={(event) => handleBuddyContextMenu(event, contact)}
+                        onClick={() => openBuddyContact(contact)}
                       />
                     ))
                   : null}
@@ -615,7 +440,7 @@ export function UnifiedContactSidebar({
                         )}
                         {ch.otherUser?.isBot && (
                           <Badge variant="primary" size="sm">
-                            Buddy
+                            {t('common.buddy')}
                           </Badge>
                         )}
                       </div>
@@ -701,16 +526,6 @@ export function UnifiedContactSidebar({
           </div>
         )}
       </div>
-
-      {buddyContextMenu ? (
-        <ContextMenu
-          x={buddyContextMenu.x}
-          y={buddyContextMenu.y}
-          groups={buddyContextMenuGroups}
-          onClose={() => setBuddyContextMenu(null)}
-          minWidth={210}
-        />
-      ) : null}
     </div>
   )
 }
@@ -718,26 +533,21 @@ export function UnifiedContactSidebar({
 function BuddyContactItem({
   contact,
   active,
-  selected,
   onClick,
-  onContextMenu,
 }: {
   contact: BuddyContactListEntry
   active: boolean
-  selected: boolean
-  onClick: (event: MouseEvent<HTMLButtonElement>) => void
-  onContextMenu: (event: MouseEvent<HTMLButtonElement>) => void
+  onClick: () => void
 }) {
   return (
     <button
       type="button"
       role="option"
-      aria-selected={selected}
+      aria-selected={active}
       onClick={onClick}
-      onContextMenu={onContextMenu}
       className={cn(
         'group flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors',
-        active ? 'bg-primary/14' : selected ? 'bg-primary/[0.08]' : 'hover:bg-bg-tertiary/50',
+        active ? 'bg-primary/14' : 'hover:bg-bg-tertiary/50',
       )}
     >
       <div className="relative shrink-0">
@@ -765,11 +575,6 @@ function BuddyContactItem({
         </div>
         <div className="truncate text-xs text-text-muted">{contact.preview}</div>
       </div>
-      {selected ? (
-        <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary text-black">
-          <Check size={12} strokeWidth={3} />
-        </span>
-      ) : null}
     </button>
   )
 }
@@ -825,7 +630,7 @@ function FriendContactItem({
           )}
           {showBuddyMetadata && user.isBot && (
             <Badge variant="primary" size="sm">
-              Buddy
+              {t('common.buddy')}
             </Badge>
           )}
         </div>
@@ -838,10 +643,10 @@ function FriendContactItem({
 
 /* ──────────────── Friend Request Badge + Popover ──────────────── */
 
-function FriendRequestBadge({ count }: { count: number }) {
+function FriendRequestBadge({ count, request }: { count: number; request?: string }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(!!request)
 
   const { data: pendingReceived = [] } = useQuery({
     queryKey: ['friends-pending'],
@@ -856,6 +661,7 @@ function FriendRequestBadge({ count }: { count: number }) {
   const acceptRequest = useMutation({
     mutationFn: (id: string) => fetchApi(`/api/friends/${id}/accept`, { method: 'POST' }),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notification-center'] })
       queryClient.invalidateQueries({ queryKey: ['friends'] })
       queryClient.invalidateQueries({ queryKey: ['friends-pending'] })
       queryClient.invalidateQueries({ queryKey: ['direct-channels'] })
@@ -867,12 +673,13 @@ function FriendRequestBadge({ count }: { count: number }) {
     mutationFn: (id: string) => fetchApi(`/api/friends/${id}/reject`, { method: 'POST' }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['friends-pending'] })
+      queryClient.invalidateQueries({ queryKey: ['notification-center'] })
     },
   })
 
   const totalPending = pendingReceived.length + pendingSent.length
 
-  if (totalPending === 0 && count === 0) return null
+  if (!open && totalPending === 0 && count === 0) return null
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -899,43 +706,54 @@ function FriendRequestBadge({ count }: { count: number }) {
 
         {pendingReceived.length > 0 && (
           <div className="p-2 space-y-1">
-            {pendingReceived.map((f) => (
-              <div
-                key={f.friendshipId}
-                className="flex items-center gap-2.5 px-2 py-2 rounded-xl hover:bg-bg-tertiary/50 transition"
-              >
-                <UserAvatar
-                  userId={f.user.id}
-                  avatarUrl={f.user.avatarUrl}
-                  displayName={f.user.displayName ?? f.user.username}
-                  size="sm"
-                />
-                <div className="flex-1 min-w-0">
-                  <div className="font-bold text-text-primary text-sm truncate">
-                    {f.user.displayName ?? f.user.username}
+            {[...pendingReceived]
+              .sort(
+                (a, b) => Number(b.friendshipId === request) - Number(a.friendshipId === request),
+              )
+              .map((f) => (
+                <div
+                  key={f.friendshipId}
+                  className={cn(
+                    'flex items-center gap-2.5 px-2 py-2 rounded-xl hover:bg-bg-tertiary/50 transition',
+                    f.friendshipId === request && 'bg-primary/10',
+                  )}
+                >
+                  <UserAvatar
+                    userId={f.user.id}
+                    avatarUrl={f.user.avatarUrl}
+                    displayName={f.user.displayName ?? f.user.username}
+                    size="sm"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="font-bold text-text-primary text-sm truncate">
+                      {f.user.displayName ?? f.user.username}
+                    </div>
+                    <span className="text-text-muted text-xs">
+                      {t('friends.wantsToBeYourFriend')}
+                    </span>
                   </div>
-                  <span className="text-text-muted text-xs">
-                    {t('friends.wantsToBeYourFriend')}
-                  </span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      aria-label={t('notification.approve')}
+                      disabled={acceptRequest.isPending || rejectRequest.isPending}
+                      onClick={() => acceptRequest.mutate(f.friendshipId)}
+                      className="w-7 h-7 rounded-full bg-success/10 hover:bg-success/20 flex items-center justify-center text-success transition"
+                    >
+                      <Check size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={t('notification.reject')}
+                      disabled={acceptRequest.isPending || rejectRequest.isPending}
+                      onClick={() => rejectRequest.mutate(f.friendshipId)}
+                      className="w-7 h-7 rounded-full hover:bg-danger/10 flex items-center justify-center text-text-muted hover:text-danger transition"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => acceptRequest.mutate(f.friendshipId)}
-                    className="w-7 h-7 rounded-full bg-success/10 hover:bg-success/20 flex items-center justify-center text-success transition"
-                  >
-                    <Check size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => rejectRequest.mutate(f.friendshipId)}
-                    className="w-7 h-7 rounded-full hover:bg-danger/10 flex items-center justify-center text-text-muted hover:text-danger transition"
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-              </div>
-            ))}
+              ))}
           </div>
         )}
 

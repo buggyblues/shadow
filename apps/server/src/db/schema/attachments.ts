@@ -1,5 +1,7 @@
 import { index, integer, jsonb, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
+import type { WorkspaceManifest } from '../../lib/workspace-objects'
 import { messages } from './messages'
+import { users } from './users'
 import { workspaceNodes } from './workspaces'
 
 export type AttachmentKind = 'file' | 'image' | 'voice'
@@ -33,4 +35,18 @@ export const attachments = pgTable(
     attachmentsKindIdx: index('attachments_kind_idx').on(t.kind),
     attachmentsWorkspaceNodeIdIdx: index('attachments_workspace_node_id_idx').on(t.workspaceNodeId),
   }),
+)
+
+export const projectAttachmentObjects = pgTable(
+  'project_attachment_objects',
+  {
+    attachmentId: uuid('attachment_id')
+      .primaryKey()
+      .references(() => attachments.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    manifest: jsonb('manifest').$type<WorkspaceManifest>().notNull(),
+  },
+  (t) => [index('project_attachment_owner').on(t.userId)],
 )

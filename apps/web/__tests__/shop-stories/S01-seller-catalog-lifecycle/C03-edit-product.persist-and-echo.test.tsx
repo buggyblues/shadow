@@ -8,15 +8,16 @@ import { fetchApiMock, renderWithQuery, resetMocks, serverId } from '../_shared/
 describe('S01/C03 edit product persist and echo', () => {
   beforeEach(() => resetMocks())
 
-  it('编辑商品后应调用 PUT /shop/products/:id', async () => {
+  it('编辑商品后应调用 PUT /api/shops/s1/products/:id', async () => {
     fetchApiMock.mockImplementation((path: string, options?: RequestInit) => {
       if (String(path).includes('/shop/categories')) return Promise.resolve([])
       if (
-        String(path).includes('/shop/products') &&
+        String(path).includes('/api/shops/s1/products') &&
         (!options?.method || options.method === 'GET')
       ) {
         return Promise.resolve({
-          products: [
+          nextOffset: null,
+          items: [
             {
               id: 'p1',
               shopId: 's1',
@@ -37,7 +38,7 @@ describe('S01/C03 edit product persist and echo', () => {
           total: 1,
         })
       }
-      if (String(path).includes('/shop/products/p1') && options?.method === 'PUT')
+      if (String(path).includes('/api/shops/s1/products/p1') && options?.method === 'PUT')
         return Promise.resolve({ ok: true })
       return Promise.resolve({})
     })
@@ -51,7 +52,7 @@ describe('S01/C03 edit product persist and echo', () => {
     await waitFor(() => {
       expect(
         fetchApiMock.mock.calls.some(
-          (c) => String(c[0]).includes('/shop/products/p1') && c[1]?.method === 'PUT',
+          (c) => String(c[0]).includes('/api/shops/s1/products/p1') && c[1]?.method === 'PUT',
         ),
       ).toBe(true)
     })

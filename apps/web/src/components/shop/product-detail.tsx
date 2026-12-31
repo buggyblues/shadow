@@ -22,6 +22,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { spaceProduct, checkout, productReviews } from '../../lib/shop-api'
 import { fetchApi } from '../../lib/api'
 import { copyToClipboard } from '../../lib/clipboard'
 import {
@@ -40,14 +41,10 @@ import {
 } from '../../lib/desktop-pet-marketplace'
 import { showToast } from '../../lib/toast'
 import { OrderConfirm } from './order-confirm'
-import type { Product, ProductMediaItem, ServerSummary, Shop, SkuItem } from './shop-page'
+import type { Product, ServerSummary, Shop } from './shop-page'
 import { PriceDisplay } from './ui/currency'
 import { ProductVisual } from './ui/product-visual'
 import { ShopPanel } from './ui/shop-layout'
-
-function createIdempotencyKey(prefix: string) {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`
-}
 
 interface ProductDetailProps {
   serverId: string
@@ -57,19 +54,6 @@ interface ProductDetailProps {
   embedded?: boolean
   shop?: Shop | null
   server?: ServerSummary | null
-}
-
-interface Review {
-  id: string
-  userId: string
-  authorName?: string
-  isAnonymous?: boolean
-  rating: number
-  content?: string
-  images?: string[]
-  reply?: string
-  repliedAt?: string
-  createdAt: string
 }
 
 function firstEntitlementConfig(product?: Product | null) {
@@ -316,17 +300,13 @@ export function ProductDetail({
   const navigate = useNavigate()
 
   const { data: product, isLoading } = useQuery({
-    queryKey: ['shop-product', productId],
-    queryFn: () =>
-      fetchApi<Product & { media: ProductMediaItem[]; skus: SkuItem[] }>(
-        `/api/servers/${serverId}/shop/products/${productId}`,
-      ),
+    queryKey: ['shop-product', productId, serverId],
+    queryFn: () => spaceProduct(serverId, productId),
   })
 
   const { data: reviews } = useQuery({
     queryKey: ['product-reviews', productId],
-    queryFn: () =>
-      fetchApi<Review[]>(`/api/servers/${serverId}/shop/products/${productId}/reviews`),
+    queryFn: ({ signal }) => productReviews(productId, signal),
   })
 
   const { data: entitlements = [] } = useQuery({
@@ -402,7 +382,7 @@ export function ProductDetail({
       fetchApi<{
         channelId: string
         channelName: string
-        buddyUserId?: string | null
+        botUserId?: string | null
         buddyReady?: boolean
         buddyStatus?: 'running' | 'stopped' | 'error' | null
       }>(`/api/servers/${serverId}/shop/support`, {
@@ -421,7 +401,7 @@ export function ProductDetail({
         to: '/servers/$serverSlug/channels/$channelId',
         params: { serverSlug: serverId, channelId: res.channelId },
       })
-      if (res.buddyUserId) {
+      if (res.botUserId) {
         if (res.buddyReady) {
           showToast(t('shop.buddyReady'), 'success')
         } else {
@@ -469,16 +449,11 @@ export function ProductDetail({
     if ((!hasSpecs || !!selectedSkuId) && quantity === 1) {
       setBuyingNow(true)
       try {
-        const order = await fetchApi<CommercePurchaseOrder>(
-          `/api/servers/${serverId}/shop/orders`,
-          {
-            method: 'POST',
-            body: JSON.stringify({
-              idempotencyKey: createIdempotencyKey('shop-order'),
-              items: [{ productId: product.id, skuId: selectedSkuId ?? undefined, quantity }],
-            }),
-          },
-        )
+        const order = await checkout({
+          shopId: product.shopId,
+          expectedAmount: price * quantity,
+          items: [{ productId: product.id, skuId: selectedSkuId ?? undefined, quantity }],
+        })
         showToast(t('shop.purchaseSuccess'), 'success')
         queryClient.invalidateQueries({ queryKey: ['shop-orders', serverId] })
         queryClient.invalidateQueries({ queryKey: ['wallet'] })
@@ -1007,8 +982,7 @@ export function ProductDetail({
                             <p className="text-sm font-bold text-text-primary">
                               {review.isAnonymous
                                 ? t('shop.anonymousUser')
-                                : review.authorName ||
-                                  `${t('shop.userPrefix')}${review.userId.slice(0, 6)}`}
+                                : review.authorName || t('shop.anonymousUser')}
                             </p>
                             <div className="flex text-warning mt-0.5">
                               {[1, 2, 3, 4, 5].map((star) => (

@@ -29,7 +29,7 @@ describe('S05/C04 checkout success order created wallet updated', () => {
             unitPrice: 10,
           },
         ])
-      if (String(path).includes('/shop/orders') && options?.method === 'POST')
+      if (String(path).includes('/api/shops/s1/orders') && options?.method === 'POST')
         return Promise.resolve({ id: 'o1' })
       return Promise.resolve({})
     })

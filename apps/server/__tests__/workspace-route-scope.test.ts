@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
-import { createWorkspaceHandler } from '../src/handlers/workspace.handler'
+import { createWorkspaceHandler } from '../src/modules/storage/routes/workspace.handler'
 
 describe('workspace route scope', () => {
   it('does not intercept public server discovery routes mounted after workspace', async () => {

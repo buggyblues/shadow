@@ -11,20 +11,21 @@ rules:
       include:
         - apps/server/src/**/*.ts
       exclude:
-        - apps/server/src/gateways/safe-http-client.ts
+        - apps/server/src/infrastructure/safe-http-client.ts
 
   - id: no-handler-dao-import
     message: Handlers must not import DAO directly. Move logic into UseCase/AccessService.
     severity: ERROR
     languages: [typescript]
     patterns:
-      - pattern-regex: "from ['\"]\.\.\/dao\/"
+      - pattern-regex: >-
+          from ['"](?:\.{1,2}/)+(?:[^'"]+/)?(?:dao|data)/
     paths:
       include:
-        - apps/server/src/handlers/**/*.ts
+        - apps/server/src/modules/*/routes/**/*.ts
 
   - id: no-direct-k8s-dangerous-runtime
-    message: Dangerous Kubernetes operations must go through KubernetesOpsGateway.
+    message: Do not mount cluster credentials or manage Kubernetes workloads from the API.
     severity: ERROR
     languages: [typescript]
     pattern-either:
@@ -35,10 +36,6 @@ rules:
     paths:
       include:
         - apps/server/src/**/*.ts
-      exclude:
-        - apps/server/src/gateways/kubernetes-ops.gateway.ts
-        - apps/server/src/lib/cloud-deployment-processor.ts
-        - apps/server/src/lib/cloud-deployment-backup-runtime.ts
 
   - id: no-raw-object-stream-outside-media-gateway
     message: Private media must be served through MediaAccessGateway / signed token flow.
@@ -49,20 +46,20 @@ rules:
       include:
         - apps/server/src/**/*.ts
       exclude:
-        - apps/server/src/services/media.service.ts
-        - apps/server/src/gateways/media-access.gateway.ts
-        - apps/server/src/handlers/media.handler.ts
+        - apps/server/src/modules/storage/services/media.service.ts
+        - apps/server/src/modules/storage/access/media-access.gateway.ts
+        - apps/server/src/modules/storage/routes/media.handler.ts
 
   - id: review-global-id-write-methods
     message: Global-ID write method requires review. Prefer scoped update/delete methods.
     severity: WARNING
     languages: [typescript]
     pattern-either:
-      - pattern: async update(id: string, ...)
-      - pattern: async delete(id: string, ...)
+      - pattern: 'async update(id: string, ...)'
+      - pattern: 'async delete(id: string, ...)'
       - pattern: async updateById(...)
       - pattern: async deleteById(...)
     paths:
       include:
-        - apps/server/src/dao/**/*.ts
-        - apps/server/src/services/**/*.ts
+        - apps/server/src/modules/*/data/**/*.ts
+        - apps/server/src/modules/*/services/**/*.ts

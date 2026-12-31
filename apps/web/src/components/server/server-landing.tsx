@@ -1,7 +1,7 @@
 import {
   Button,
-  DecorativeImage,
   cn,
+  DecorativeImage,
   GlassPanel,
   Modal,
   ModalBody,
@@ -22,30 +22,6 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 const NEWCOMER_LANDING_DISMISSED_KEY = 'shadow.newcomerLanding.dismissed:v1'
-const PLAY_LAUNCH_ENTRY_KEY = 'shadow.playLaunch.redirected:v1'
-const PLAY_LAUNCH_ENTRY_TTL_MS = 10 * 60 * 1000
-
-export function markPlayLaunchRedirectEntry() {
-  if (typeof window === 'undefined') return
-  try {
-    window.sessionStorage.setItem(PLAY_LAUNCH_ENTRY_KEY, String(Date.now()))
-  } catch {
-    // Session storage is best-effort; the landing remains usable without it.
-  }
-}
-
-function consumePlayLaunchRedirectEntry() {
-  if (typeof window === 'undefined') return false
-  try {
-    const raw = window.sessionStorage.getItem(PLAY_LAUNCH_ENTRY_KEY)
-    if (!raw) return false
-    window.sessionStorage.removeItem(PLAY_LAUNCH_ENTRY_KEY)
-    const timestamp = Number(raw)
-    return Number.isFinite(timestamp) && Date.now() - timestamp < PLAY_LAUNCH_ENTRY_TTL_MS
-  } catch {
-    return false
-  }
-}
 
 function newcomerLandingDismissed(userId?: string | null) {
   if (typeof window === 'undefined' || !userId) return true
@@ -183,7 +159,6 @@ export function NewcomerLandingModal({
     }
     if (!userId) return
     if (newcomerLandingDismissed(userId)) return
-    if (consumePlayLaunchRedirectEntry()) return
     setOpen(true)
   }, [enabled, userId])
 

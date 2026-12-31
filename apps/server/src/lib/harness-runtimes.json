@@ -1,0 +1,33 @@
+{
+  "antigravity": {
+    "harnessId": "ninoid-antigravity",
+    "harnessVersion": "1.6.1",
+    "sdkVersion": "0.1.41",
+    "family": "gemini"
+  },
+  "claude": {
+    "harnessId": "ninoid-claude",
+    "harnessVersion": "2.1.358",
+    "sdkVersion": "0.1.41",
+    "family": "anthropic"
+  },
+  "codex": {
+    "harnessId": "ninoid-codex",
+    "harnessVersion": "0.180.0",
+    "sdkVersion": "0.1.41",
+    "family": "openai"
+  },
+  "deepseek-harness": {
+    "harnessId": "ninoid-deepseek",
+    "harnessVersion": "0.3.0-rc.4",
+    "sdkVersion": "0.1.41",
+    "family": "anthropic",
+    "standalone": true
+  },
+  "opencode": {
+    "harnessId": "ninoid-opencode",
+    "harnessVersion": "2.6.7",
+    "sdkVersion": "0.1.41",
+    "family": "openai"
+  }
+}

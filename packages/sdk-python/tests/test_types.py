@@ -1,48 +1,9 @@
 from shadowob_sdk import (
     ShadowChannelPolicy,
-    ShadowCloudComputerConfigurationQuote,
-    ShadowCloudComputerConfigurationQuoteDetails,
-    ShadowComputer,
-    ShadowComputerCapabilities,
-    ShadowComputerDevice,
     ShadowMessageAgentChainMetadata,
     ShadowMessageCopilotContext,
     ShadowRemoteChannel,
 )
-
-
-def test_cloud_computer_quote_exposes_deployment_revision():
-    details = ShadowCloudComputerConfigurationQuoteDetails(
-        cloud_computer_id="computer-1",
-        resource_tier="standard",
-        pricing_version="2026-07-14",
-        deployment_revision="revision-1",
-        buddy_count=2,
-        hourly_credits=4,
-        monthly_credits=2880,
-        storage_gi=25,
-        exp=1784000000,
-    )
-
-    quote = ShadowCloudComputerConfigurationQuote(quote_token="quote-token", quote=details)
-
-    assert quote.quote.deployment_revision == "revision-1"
-
-
-def test_unified_computer_model_supports_local_and_cloud_devices():
-    computer = ShadowComputer(
-        id="local:computer-1",
-        source_id="computer-1",
-        kind="local",
-        name="Studio Mac",
-        status="online",
-        device=ShadowComputerDevice(class_name="macbook", os="darwin", arch="arm64"),
-        capabilities=ShadowComputerCapabilities(buddies=True, terminal=True),
-        buddy_count=1,
-    )
-
-    assert computer.device.class_name == "macbook"
-    assert computer.capabilities.terminal is True
 
 
 def test_copilot_context_builds_message_metadata():
@@ -51,8 +12,8 @@ def test_copilot_context_builds_message_metadata():
         space_app_id="space-app-1",
         app_name="Kanban",
         server_slug="growth",
-        channel_id="inbox-1",
-        channel_kind="inbox",
+        channel_id="channel-1",
+        channel_kind="channel",
     )
 
     assert context.to_metadata() == {
@@ -62,8 +23,8 @@ def test_copilot_context_builds_message_metadata():
             "spaceAppId": "space-app-1",
             "appName": "Kanban",
             "serverSlug": "growth",
-            "channelId": "inbox-1",
-            "channelKind": "inbox",
+            "channelId": "channel-1",
+            "channelKind": "channel",
         }
     }
 
@@ -88,14 +49,14 @@ def test_agent_chain_builds_message_metadata():
     }
 
 
-def test_remote_channel_exposes_explicit_inbox_route_type():
+def test_remote_channel_exposes_channel_route_type():
     channel = ShadowRemoteChannel(
-        id="inbox-1",
-        name="Inbox",
+        id="channel-1",
+        name="General",
         type="text",
         kind="server",
-        route_type="buddy-inbox",
-        topic="shadow:buddy-inbox:agent-1",
+        route_type="channel",
+        topic="Project discussion",
         is_private=True,
         policy=ShadowChannelPolicy(
             listen=True,
@@ -104,5 +65,5 @@ def test_remote_channel_exposes_explicit_inbox_route_type():
         ),
     )
 
-    assert channel.route_type == "buddy-inbox"
+    assert channel.route_type == "channel"
     assert channel.kind == "server"

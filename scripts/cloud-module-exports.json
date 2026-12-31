@@ -1,0 +1,163 @@
+{
+  "agents/public-profile": [
+    "community",
+    "messaging"
+  ],
+  "agents/rental-access": [
+    "community"
+  ],
+  "agents/routes/agent-trigger.handler": [
+    "compute"
+  ],
+  "agents/routes/harness-hosting.handler": [
+    "compute"
+  ],
+  "agents/routes/studio-bot-control.handler": [
+    "compute"
+  ],
+  "agents/services/agent-trigger.service": [
+    "applications",
+    "projects"
+  ],
+  "agents/services/bot-access": [
+    "commerce",
+    "community",
+    "identity"
+  ],
+  "agents/services/bot.service": [
+    "identity",
+    "messaging"
+  ],
+  "agents/services/harness-checkpoint.service": [
+    "storage"
+  ],
+  "applications/routes/application-session.handler": [
+    "compute"
+  ],
+  "applications/routes/computer-apps.handler": [
+    "compute"
+  ],
+  "applications/services/application-domain.service": [
+    "compute"
+  ],
+  "applications/validation/space-app.schema": [
+    "admin"
+  ],
+  "commerce/grant-policy": [
+    "storage"
+  ],
+  "commerce/marketplace": [
+    "community"
+  ],
+  "community/bot-membership": [
+    "messaging"
+  ],
+  "community/services/server.service": [
+    "agents"
+  ],
+  "community/validation/server.schema": [
+    "admin",
+    "integrations"
+  ],
+  "compute/services/cloud-grants": [
+    "agents",
+    "identity"
+  ],
+  "compute/services/compute-capacity": [
+    "agents",
+    "applications"
+  ],
+  "compute/services/compute-fence": [
+    "agents",
+    "storage"
+  ],
+  "compute/services/computer-control.service": [
+    "agents",
+    "applications",
+    "projects"
+  ],
+  "identity/authorization": [
+    "admin",
+    "agents",
+    "commerce",
+    "integrations"
+  ],
+  "identity/profile-media": [
+    "community"
+  ],
+  "identity/services/account-access": [
+    "admin"
+  ],
+  "identity/services/platform-account.service": [
+    "integrations"
+  ],
+  "identity/sessions": [
+    "admin"
+  ],
+  "messaging/channel-visibility": [
+    "agents",
+    "community"
+  ],
+  "messaging/services/poll.service": [
+    "projects"
+  ],
+  "messaging/services/voice-channel.service": [
+    "projects"
+  ],
+  "messaging/services/voice-message.service": [
+    "projects"
+  ],
+  "messaging/validation/channel.schema": [
+    "integrations"
+  ],
+  "messaging/validation/message.schema": [
+    "applications",
+    "integrations"
+  ],
+  "projects/invitation-policy": [
+    "notifications"
+  ],
+  "projects/services/project-agent.service": [
+    "agents",
+    "applications",
+    "compute"
+  ],
+  "projects/services/project-channels": [
+    "notifications"
+  ],
+  "projects/services/project-services": [
+    "agents",
+    "notifications"
+  ],
+  "social/friend-access": [
+    "projects"
+  ],
+  "storage/access/workspace-access": [
+    "community"
+  ],
+  "storage/services/media.service": [
+    "commerce"
+  ],
+  "storage/services/message-files": [
+    "messaging",
+    "projects"
+  ],
+  "storage/services/sandbox-workspace.service": [
+    "agents",
+    "applications",
+    "compute",
+    "projects"
+  ],
+  "storage/services/shared-workspace.service": [
+    "agents"
+  ],
+  "storage/services/workspace-quota.service": [
+    "agents",
+    "applications",
+    "compute",
+    "projects"
+  ],
+  "storage/services/workspace-seed.service": [
+    "applications"
+  ]
+}
